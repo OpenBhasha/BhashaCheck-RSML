@@ -46,10 +46,6 @@ Format for new entries:
 
 - Status: open · Proposed default: annotators see only the projects they belong to, and within them only the tasks assigned to them.
 
-### D-032 — Where tag sets, the code-mixing language and speakers live
-
-- Status: open · Proposed default: the tag-set customisations and default code-mixing language are **per project** (consistent across its tasks); the speaker roster is **per task** (each recording has its own speakers).
-
 ### D-031 — How the reference spreadsheet's corpus features fit
 
 - Status: open
@@ -71,6 +67,21 @@ Format for new entries:
 ---
 
 ## Proposed, awaiting owner confirmation
+
+### D-041 — Schema implementation choices (increment 1)
+
+- Date: 2026-11-08 · Status: proposed
+- Decision:
+  - **Speaker reference:** `segments(task_id, speaker_id) → speakers(task_id, id)` uses `no action`, not `on delete set null (speaker_id)`, because Drizzle can't express Postgres's column-list `set null`. The database blocks deleting a referenced speaker; the speaker service unassigns those segments first, in the same transaction (D-007). Same guarantee, and it stays visible to Drizzle's snapshots.
+  - **Assignee membership** is enforced by the service, not by a foreign key to `project_members`, so completed tasks can keep their assignee after the annotator leaves the project (D-039).
+  - **Accounts are never hard-deleted** (they're deactivated), so foreign keys to `users` use `no action`, except tokens, preferences and memberships, which cascade.
+  - **Size limits live in the database too:** names 1–200 characters, `rsml` ≤ 20,000, `note` ≤ 2,000, plus range checks on preferences.
+  - **Cross-column invariants are CHECKs:**
+    - assignee ⇔ status ≠ unassigned;
+    - `completed_at` ⇔ completed;
+    - `finished_at` ⇔ a job has finished;
+    - `previous` ⇔ the revision isn't a create.
+  - **Naming:** Drizzle `casing: "snake_case"`, and every constraint and index is named explicitly.
 
 ### D-030 — Postgres runtime details
 
@@ -94,8 +105,7 @@ Format for new entries:
 
 ### D-014 — "No migrations yet" is an empty Drizzle journal
 
-- Date: 2026-11-04 · Status: proposed
-- Decision: `apps/api/drizzle/meta/_journal.json` (Postgres dialect) has `entries: []`. The first real migration comes from the schema via `pnpm db:generate`.
+- Date: 2026-11-04 · Status: superseded by `drizzle/0000_initial_schema.sql` (increment 1)
 
 ### D-013 — Toolchain versions
 
@@ -121,6 +131,21 @@ Format for new entries:
 
 ## Decided
 
+### D-040 — Git workflow
+
+- Date: 2026-11-08 · Status: decided
+- Decision: increments are committed straight to `main` on `github.com/OpenBhasha/BhashaCheck-RSML`, with no feature branches or PRs. Line endings are LF everywhere (`.gitattributes`).
+
+### D-039 — Removing an annotator from a project
+
+- Date: 2026-11-08 · Status: decided
+- Decision: their unfinished tasks (assigned or in progress) go back to `unassigned` in the same transaction; completed tasks keep them as the assignee.
+
+### D-032 — Where tag sets, the code-mixing language and speakers live
+
+- Date: 2026-11-08 · Status: decided
+- Decision: tag-set customisations and the default code-mixing language are per project; the speaker roster is per task.
+
 ### D-029 — JWT access + refresh tokens
 
 - Date: 2026-11-08 · Status: decided · Supersedes the session part of D-002
@@ -129,7 +154,7 @@ Format for new entries:
 ### D-028 — Segment revision history
 
 - Date: 2026-11-08 · Status: decided
-- Decision: every saved change to a segment (text, times, speaker, verified, flag, note, plus create, delete, merge and split) appends a revision row recording who, when, and the previous values. Autosave bursts collapse into one revision per editing burst.
+- Decision: every saved change to a segment (text, times, speaker, verified, flag, note, plus create, delete, merge and split) appends a revision row recording who, when, and the previous values. An `update` within 60 s of the same user's previous `update` on the same segment adds no new row, so autosave bursts collapse (confirmed 2026-11-08).
 
 ### D-027 — Test databases
 

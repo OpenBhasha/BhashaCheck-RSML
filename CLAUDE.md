@@ -42,8 +42,10 @@ The owner writes a lot of this code themselves and **owns every decision**. Clau
 
 ## 2. Status
 
-- Done: monorepo scaffold on PostgreSQL: tooling, app bootstrap, config, logging, error handling, `pg` Pool + migrations at boot, `/health`, `/meta`, per-file throwaway test databases.
-- Next (owner-led): DB schema from `docs/design.md` §4 (`apps/api/src/db/schema/`), then auth (JWT access + refresh, sign-up approval).
+- Done: monorepo scaffold on PostgreSQL (tooling, bootstrap, config, logging, errors, migrations at boot, `/health`, `/meta`, per-file test databases). Increment 1: the full schema (`src/db/schema/`, `drizzle/0000_initial_schema.sql`) with constraint tests.
+- Next: increment 2, auth and accounts (JWT access + refresh, sign-up approval, user admin, preferences). Blocked on D-036 (password hashing) and D-038 (first super admin), plus confirming D-029-a.
+- Git: commit increments straight to `main` (D-040). Push only when asked.
+- Test helpers: `useTestApp()` (app + throwaway DB), `factories.ts` (`insertUser`, `insertProject`, `insertTask`), `assertions.ts` (`expectViolation(query, constraintName)`).
 - Blocked: Step 0, `rsml/core` in the rsml library repo (not in this workspace). `/meta` will gain `rsmlVersion` then.
 - Not started: `apps/web` (Next.js frontend).
 
@@ -65,7 +67,7 @@ Run from the repo root.
 | `pnpm lint` / `pnpm lint:fix`       | ESLint (type-aware)                                                               |
 | `pnpm format` / `pnpm format:check` | Prettier                                                                          |
 | `pnpm check`                        | format check + lint + typecheck + test. **Must pass before you say you're done.** |
-| `pnpm db:generate`                  | Create a migration from schema changes (`apps/api/drizzle/`)                      |
+| `pnpm db:generate --name=<what>`    | Create a migration from schema changes (`apps/api/drizzle/`); review the SQL      |
 | `pnpm build` / `pnpm start`         | Production bundle (`apps/api/dist/server.js`) and run it                          |
 
 Environment: copy `apps/api/.env.example` to `apps/api/.env` (`DATABASE_URL` is required). Tests connect to the compose Postgres, or to `TEST_DATABASE_URL` if set.

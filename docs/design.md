@@ -124,7 +124,7 @@ speakers           (task_id → tasks cascade, id int) pk, gender('male'|'female
 
 segments           id, task_id → tasks cascade, start_ms, end_ms, rsml text '', speaker_id int null,
                    verified bool, flagged bool, note text '', updated_by → users, updated_at
-                   fk(task_id, speaker_id) → speakers(task_id, id) on delete set null (speaker_id)
+                   fk(task_id, speaker_id) → speakers(task_id, id) no action (D-041)
                    check(start_ms >= 0 and end_ms - start_ms >= 20)    idx(task_id, start_ms, id)
 
 segment_revisions  id bigint identity, task_id → tasks cascade, segment_id uuid (no fk: survives deletes),
@@ -139,10 +139,11 @@ segmentation_jobs  id, task_id → tasks cascade, status('queued'|'running'|'suc
 Rules:
 
 - **Speaker ids are never reused:** `tasks.next_speaker_id` only increases. Import raises it to the highest imported id + 1.
-- **Deleting a speaker** unassigns its segments (the FK's `set null (speaker_id)`, Postgres 15+); speaker 1 can't be deleted (D-007).
+- **Deleting a speaker:** in one transaction, the service sets `speaker_id = null` on its segments, then deletes the speaker. The FK blocks any delete that skips this step (D-041). Speaker 1 can't be deleted (D-007).
 - **Tag overrides** (`projects.tag_overrides`) map a category to a normalised value (D-032). A missing category follows `rsml/core` defaults; accents are app-level.
-- **Revisions (D-028):** each segment write inserts `previous` (the prior field values; `null` for create) in the same transaction. **(proposed)** An `update` within 60 s of the same user's last `update` on that segment doesn't add a row, so autosave bursts collapse.
-- **Assignment:** setting `assignee_id` moves `unassigned → assigned`; clearing it moves back to `unassigned`. Removing an annotator from a project unassigns their non-completed tasks **(proposed)**.
+- **Revisions (D-028):** each segment write inserts `previous` (the prior field values; `null` for create) in the same transaction. An `update` within 60 s of the same user's last `update` on that segment doesn't add a row, so autosave bursts collapse.
+- **Assignment:** setting `assignee_id` moves `unassigned → assigned`; clearing it moves back to `unassigned`. Removing an annotator from a project unassigns their unfinished tasks; completed tasks keep the assignee (D-039). Membership of the assignee is checked by the service (D-041).
+- **Database-level limits and invariants (D-041):** name lengths, `rsml`/`note` lengths, preference ranges, and the CHECKs tying status to assignee, `completed_at`, `finished_at` and revision `previous`.
 - Segment order everywhere is `start_ms, id`.
 
 ---
@@ -324,7 +325,7 @@ Segment rules are unchanged from v1:
 
 0. **`rsml/core`** in the rsml repo (D-005). Blocked on repo access.
 1. **Scaffold** ✅ on Postgres: workspace, tooling, config, Pool + migrations, middleware, `/health`, `/meta`, per-file test databases.
-2. **Schema** (owner-led): §4 tables + first migration.
+2. **Schema** ✅: §4 tables, `drizzle/0000_initial_schema.sql`, constraint tests.
 3. **Auth and accounts:** register/login/refresh/logout/me, approval and user admin, preferences, rate limiting, first super admin (D-038).
 4. **Projects and members**, project settings, tag sets.
 5. **Storage and tasks:** S3 module, presigned upload, probe, CRUD, assignment, lifecycle.

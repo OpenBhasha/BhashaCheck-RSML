@@ -15,7 +15,7 @@ export function openDatabase(connectionString: string, logger: Logger): Database
   const pool = new Pool({ connectionString });
   pool.on("error", (err) => logger.error({ err }, "idle database client error"));
   return {
-    db: drizzle({ client: pool, schema }),
+    db: drizzle({ client: pool, schema, casing: "snake_case" }),
     close: () => pool.end(),
   };
 }

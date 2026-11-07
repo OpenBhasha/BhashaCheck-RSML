@@ -1,0 +1,87 @@
+import { sql } from "drizzle-orm";
+import {
+  type AnyPgColumn,
+  boolean,
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+export const userRole = pgEnum("user_role", ["super_admin", "admin", "annotator"]);
+
+export const userStatus = pgEnum("user_status", ["pending", "approved", "rejected", "deactivated"]);
+
+export const renderMode = pgEnum("render_mode", ["normalized", "verbatim"]);
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    email: text().notNull(),
+    passwordHash: text().notNull(),
+    role: userRole().notNull().default("annotator"),
+    status: userStatus().notNull().default("pending"),
+    approvedBy: uuid().references((): AnyPgColumn => users.id),
+    approvedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    uniqueIndex("users_email_lower_unique").on(sql`lower(${t.email})`),
+    index("users_status_idx").on(t.status),
+    check("users_name_length", sql`char_length(${t.name}) between 1 and 200`),
+  ],
+);
+
+export const refreshTokens = pgTable(
+  "refresh_tokens",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    familyId: uuid().notNull(),
+    tokenHash: text().notNull().unique("refresh_tokens_token_hash_unique"),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    revokedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("refresh_tokens_user_idx").on(t.userId),
+    index("refresh_tokens_family_idx").on(t.familyId),
+  ],
+);
+
+export const userPreferences = pgTable(
+  "user_preferences",
+  {
+    userId: uuid()
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    zoom: integer().notNull().default(40),
+    speed: real().notNull().default(1),
+    fontSize: integer().notNull().default(16),
+    renderMode: renderMode().notNull().default("normalized"),
+    hideDisfluencies: boolean().notNull().default(true),
+    updatedAt: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    check("user_preferences_zoom_range", sql`${t.zoom} between 10 and 300`),
+    check("user_preferences_font_size_range", sql`${t.fontSize} between 12 and 20`),
+    check("user_preferences_speed_values", sql`${t.speed} in (0.5, 0.75, 1, 1.25, 1.5, 2)`),
+  ],
+);
