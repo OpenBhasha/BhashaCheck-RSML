@@ -3,6 +3,7 @@ import { createApp } from "./app";
 import { loadConfig } from "./config/env";
 import { migrateDatabase, openDatabase } from "./db/client";
 import { createLogger } from "./lib/logger";
+import { createServices } from "./services";
 
 const config = loadConfig(process.env);
 const logger = createLogger(config);
@@ -10,7 +11,16 @@ const logger = createLogger(config);
 const database = openDatabase(config.databaseUrl, logger);
 await migrateDatabase(database.db, path.resolve(import.meta.dirname, "../drizzle"));
 
-const app = createApp({ config, db: database.db, logger });
+const services = createServices(database.db, config.auth);
+
+if (config.superAdmin) {
+  const outcome = await services.users.seedSuperAdmin(config.superAdmin);
+  logger.info({ email: config.superAdmin.email, outcome }, "super admin seed");
+} else if (!(await services.users.hasSuperAdmin())) {
+  logger.warn("no super admin exists; set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD");
+}
+
+const app = createApp({ config, db: database.db, logger, services });
 const server = app.listen(config.port, () => {
   logger.info({ port: config.port }, "api listening");
 });

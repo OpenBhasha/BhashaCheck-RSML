@@ -20,17 +20,9 @@ Format for new entries:
 
 ## Open
 
-### D-038 — Bootstrapping the first super admin
-
-- Status: open · Proposed default: a one-off CLI script (`pnpm --filter @bhashacheck/api create-super-admin`) that creates an approved super admin from the terminal. No super admin can be created through the API.
-
 ### D-037 — Can admins and the super admin edit tasks themselves?
 
 - Status: open · Proposed default: admins can open and edit any task in projects they administer; the super admin can open and edit any task. Every edit is recorded in revisions (D-028) either way.
-
-### D-036 — Password hashing
-
-- Status: open · Options: `node:crypto` scrypt (no native dependency, our original plan) · bcrypt (the spreadsheet's choice; native or slower pure-JS). Proposed default: scrypt.
 
 ### D-035 — Storage provider and upload path
 
@@ -88,14 +80,27 @@ Format for new entries:
 - Date: 2026-11-08 · Status: proposed
 - Decision: local Postgres **17** via `docker-compose.yml` (`pnpm db:up` / `pnpm db:down`); `DATABASE_URL` is required, with no default; migrations still run at API boot; connections use a `pg` Pool with an idle-error handler.
 
-### D-029-a — JWT details
+### D-042 — Auth implementation choices (increment 2)
 
-- Date: 2026-11-08 · Status: proposed (D-029 itself is decided)
+- Date: 2026-11-09 · Status: proposed
 - Decision:
-  - **Access token:** 15 minutes, sent as `Authorization: Bearer`, held in memory by the web app (never in localStorage).
-  - **Refresh token:** 30 days, in an httpOnly, SameSite=Lax, Secure cookie scoped to `/api/v1/auth`; stored hashed in a `refresh_tokens` table; rotated on every refresh. Reusing a revoked token revokes that whole login's token family.
-  - **`requireAuth`:** verifies the JWT, then loads the user's current status and role from the database on every request, so approval, deactivation and role changes apply immediately (D-021).
-  - **Library:** `jose`.
+  - **Pending accounts can sign in.** With an approval-pending account, only `GET /auth/me`, `/auth/refresh` and `/auth/logout` work; everything else is 403 `FORBIDDEN`. Rejected and deactivated accounts get 403 at login and on every request. `FORBIDDEN` was added to `ERROR_CODES`.
+  - **The refresh token is itself a signed JWT** (claims: `sub`, `jti` = the `refresh_tokens.id`, `fam` = family). Its separate secret and audience mean it can never be used as an access token. Only its sha256 is stored; claiming a token is one atomic `UPDATE … WHERE revoked_at IS NULL`.
+  - **Reuse detection** revokes only that login's family. The user's other devices stay signed in.
+  - **Known limitation:** two tabs refreshing at the same instant with the same cookie look like reuse and sign that login out. The web app should refresh through a single shared promise.
+  - **Password change** (`PATCH /me/password`) revokes every refresh token, starts a new login, and returns `{accessToken}` plus a new cookie. A wrong current password is 422 `RULE_VIOLATION` (not 401, so the web app doesn't treat it as an expired session).
+  - **Accounts can't be created or modified as super admin through the API.** `approve`/`PATCH` accept only `admin|annotator`; actions on a super admin return 409.
+  - **Status transitions:**
+    - approve: pending|rejected → approved;
+    - reject: pending → rejected;
+    - deactivate: approved → deactivated (revokes all refresh tokens);
+    - reactivate: deactivated → approved;
+    - anything else returns 409.
+  - **Login** returns one identical 401 for an unknown email or a wrong password, and runs bcrypt against a dummy hash for unknown emails, so timing doesn't reveal which accounts exist.
+  - **Passwords:** 8 characters to 72 bytes (bcrypt's limit; longer passwords would be silently truncated). bcrypt cost is 12 (`BCRYPT_ROUNDS`; tests use 4).
+  - **Rate limit:** `/auth/register` and `/auth/login` allow 20 requests per 15 minutes per IP (`AUTH_RATE_LIMIT_MAX`), via `express-rate-limit`. No `trust proxy` yet; set that at deploy time behind a proxy.
+  - **Logs:** `Authorization`, `Cookie` and `Set-Cookie` headers are redacted from all logs.
+  - **Emails** are trimmed and lowercased before storage.
 
 ### D-015 — Validation inside controllers instead of a `validate` middleware
 
@@ -130,6 +135,25 @@ Format for new entries:
 ---
 
 ## Decided
+
+### D-038 — The super admin is seeded from environment variables
+
+- Date: 2026-11-09 · Status: decided
+- Decision: `SUPER_ADMIN_EMAIL` + `SUPER_ADMIN_PASSWORD` (+ optional `SUPER_ADMIN_NAME`) are read at boot, after migrations. If no account has that email, an approved super admin is created. If one exists without the role, it is promoted. The password is **never overwritten** on later boots, so a password changed in the app survives restarts. The API can never create or change a super admin. Without these variables, the server logs a warning when no super admin exists.
+
+### D-036 — Password hashing: bcrypt
+
+- Date: 2026-11-09 · Status: decided
+- Decision: `bcrypt` (native, with prebuilt binaries) at cost 12. Passwords are limited to 72 bytes.
+
+### D-029-a — Token details
+
+- Date: 2026-11-09 · Status: decided
+- Decision:
+  - **Signing:** both tokens are JWTs signed with `jsonwebtoken`, HS256, with separate secrets (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`).
+  - **Access token:** 15 minutes, sent as `Authorization: Bearer`, held in memory by the web app.
+  - **Refresh token:** 30 days, in the httpOnly SameSite=Lax cookie `bhashacheck_refresh` (Secure in production), scoped to `/api/v1/auth`; stored hashed; rotated on every refresh. Reusing a revoked token revokes that login's family.
+  - **`requireAuth`** re-reads the user's status and role from the database on every request.
 
 ### D-040 — Git workflow
 

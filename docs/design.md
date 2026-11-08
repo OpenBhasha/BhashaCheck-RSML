@@ -25,7 +25,7 @@ Every account has one fixed type (D-023) and a status (D-021).
 
 | Status                    | Can do                                                                         |
 | ------------------------- | ------------------------------------------------------------------------------ |
-| `pending`                 | Sign in; only `GET /auth/me` and `POST /auth/logout` work **(proposed)**       |
+| `pending`                 | Sign in; only `/auth/me`, `/auth/refresh` and `/auth/logout` work (D-042)      |
 | `approved`                | Everything their account type allows                                           |
 | `rejected`, `deactivated` | Nothing; requests return 403 **(proposed: login returns 403 with the status)** |
 
@@ -74,7 +74,8 @@ bhashacheck/
     src/app.ts         createApp(deps), no side effects
     src/config/env.ts  validated env
     src/db/            client.ts, schema/*.ts
-    src/http/middleware/  requireAuth, requireApproved, requireSuperAdmin, loadProject, loadTask, notFound, errorHandler
+    src/http/middleware/  auth.ts (requireAuth, requireApproved, requireRole, authUser), loadProject, loadTask, notFound, errorHandler
+    src/services.ts    createServices(db, config): the one place services are wired together
     src/lib/           errors, logger
     src/modules/
       auth/ users/ preferences/ projects/ members/ tasks/ storage/
@@ -156,33 +157,33 @@ JSON, camelCase, zod schemas from `packages/contracts`. Auth is `Authorization: 
 
 `{ "error": { "code", "message", "details"? } }`
 
-| HTTP | Code                                | When                                                                                                    |
-| ---- | ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 400  | `VALIDATION`                        | Malformed request                                                                                       |
-| 401  | `UNAUTHORIZED`                      | Missing/expired/invalid token, wrong credentials                                                        |
-| 403  | `FORBIDDEN` **(proposed new code)** | Account `pending`, `rejected` or `deactivated`                                                          |
-| 404  | `NOT_FOUND`                         | Missing **or not visible to the caller**                                                                |
-| 409  | `CONFLICT`                          | Email taken, speaker 1 delete, `replaceExisting` missing, VAD job active, illegal status transition     |
-| 413  | `PAYLOAD_TOO_LARGE`                 | Over a size limit                                                                                       |
-| 415  | `UNSUPPORTED_MEDIA`                 | Not audio / not `.rsml`/`.srt`                                                                          |
-| 422  | `RULE_VIOLATION`                    | Domain rule broken (tag conflict, times outside audio, bad split point, merge of last segment, no cues) |
-| 429  | `RATE_LIMITED`                      | Too many auth attempts                                                                                  |
-| 500  | `INTERNAL`                          | Unexpected                                                                                              |
+| HTTP | Code                | When                                                                                                    |
+| ---- | ------------------- | ------------------------------------------------------------------------------------------------------- |
+| 400  | `VALIDATION`        | Malformed request                                                                                       |
+| 401  | `UNAUTHORIZED`      | Missing/expired/invalid token, wrong credentials                                                        |
+| 403  | `FORBIDDEN`         | Account `pending`, `rejected` or `deactivated` (D-042)                                                  |
+| 404  | `NOT_FOUND`         | Missing **or not visible to the caller**                                                                |
+| 409  | `CONFLICT`          | Email taken, speaker 1 delete, `replaceExisting` missing, VAD job active, illegal status transition     |
+| 413  | `PAYLOAD_TOO_LARGE` | Over a size limit                                                                                       |
+| 415  | `UNSUPPORTED_MEDIA` | Not audio / not `.rsml`/`.srt`                                                                          |
+| 422  | `RULE_VIOLATION`    | Domain rule broken (tag conflict, times outside audio, bad split point, merge of last segment, no cues) |
+| 429  | `RATE_LIMITED`      | Too many auth attempts                                                                                  |
+| 500  | `INTERNAL`          | Unexpected                                                                                              |
 
 Limits: JSON 1 MB; audio 500 MB; transcript 10 MB; segment `rsml` 20,000 chars; `note` 2,000; names 200.
 
-### Auth and accounts (D-029, D-029-a)
+### Auth and accounts (D-029, D-029-a, D-042) ✅ implemented
 
-| Method  | Path              | Who                    | Notes                                                            |
-| ------- | ----------------- | ---------------------- | ---------------------------------------------------------------- |
-| POST    | `/auth/register`  | public                 | `{name, email, password}` → 201 `{user}`, status `pending`       |
-| POST    | `/auth/login`     | public                 | → 200 `{accessToken, user}` + refresh cookie                     |
-| POST    | `/auth/refresh`   | refresh cookie         | rotates the refresh token → `{accessToken}`                      |
-| POST    | `/auth/logout`    | signed in              | revokes the token family, clears the cookie → 204                |
-| GET     | `/auth/me`        | signed in (any status) | `{user}`                                                         |
-| PATCH   | `/me`             | approved               | `{name}`                                                         |
-| PATCH   | `/me/password`    | approved               | `{currentPassword, newPassword}`; revokes other refresh families |
-| GET/PUT | `/me/preferences` | approved               | zoom, speed, fontSize, renderMode, hideDisfluencies              |
+| Method  | Path              | Who                             | Notes                                                                                                                    |
+| ------- | ----------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| POST    | `/auth/register`  | public, rate-limited            | `{name, email, password}` → 201 `{user}`, status `pending`                                                               |
+| POST    | `/auth/login`     | public, rate-limited            | → 200 `{accessToken, user}` + refresh cookie; 401 bad credentials; 403 rejected/deactivated                              |
+| POST    | `/auth/refresh`   | refresh cookie                  | rotates the refresh token → `{accessToken}`; failure clears the cookie                                                   |
+| POST    | `/auth/logout`    | refresh cookie (optional)       | revokes the token family, clears the cookie → 204                                                                        |
+| GET     | `/auth/me`        | signed in (pending or approved) | `{user}`                                                                                                                 |
+| PATCH   | `/me`             | approved                        | `{name}` → `{user}`                                                                                                      |
+| PATCH   | `/me/password`    | approved                        | `{currentPassword, newPassword}` → `{accessToken}` + new cookie; revokes all other logins; 422 on wrong current password |
+| GET/PUT | `/me/preferences` | approved                        | zoom, speed, fontSize, renderMode, hideDisfluencies; GET returns defaults until first PUT                                |
 
 ### User administration (super admin)
 
@@ -311,8 +312,10 @@ Segment rules are unchanged from v1:
 
 ## 7. Cross-cutting
 
-- **Env:** now `NODE_ENV`, `PORT`, `DATABASE_URL` (required), `WEB_ORIGIN`, `LOG_LEVEL`. Later: `JWT_SECRET` (phase 3); `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `MAX_AUDIO_BYTES` (phase 5).
-- **Passwords:** scrypt **(D-036 open)**, with a per-user salt and `timingSafeEqual`.
+- **Env:**
+  - now: `NODE_ENV`, `PORT`, `DATABASE_URL`, `WEB_ORIGIN`, `LOG_LEVEL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (both required, ≥ 32 chars, different), `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS`, `BCRYPT_ROUNDS`, `AUTH_RATE_LIMIT_MAX`, and `SUPER_ADMIN_NAME`/`SUPER_ADMIN_EMAIL`/`SUPER_ADMIN_PASSWORD` (D-038);
+  - later (phase 5): `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `MAX_AUDIO_BYTES`.
+- **Passwords:** bcrypt, cost 12, at most 72 bytes (D-036); unknown emails are compared against a dummy hash so timing doesn't reveal accounts.
 - **Security:** helmet; CORS limited to `WEB_ORIGIN` with credentials (for the refresh cookie); rate limit on `/auth/*`; zod on every input; server-generated storage keys; `execFile` with argument arrays.
 - **Validation/errors:** controllers `schema.parse(...)` (D-015); `AppError` and `ZodError` go through one `errorHandler`.
 - **Transactions:** `db.transaction(async (tx) => …)`. Pass `tx` down to repositories; never mix in storage or network calls.
@@ -326,7 +329,7 @@ Segment rules are unchanged from v1:
 0. **`rsml/core`** in the rsml repo (D-005). Blocked on repo access.
 1. **Scaffold** ✅ on Postgres: workspace, tooling, config, Pool + migrations, middleware, `/health`, `/meta`, per-file test databases.
 2. **Schema** ✅: §4 tables, `drizzle/0000_initial_schema.sql`, constraint tests.
-3. **Auth and accounts:** register/login/refresh/logout/me, approval and user admin, preferences, rate limiting, first super admin (D-038).
+3. **Auth and accounts** ✅: register/login/refresh/logout/me, approval and user admin, profile and password, preferences, rate limiting, super admin seed (D-038).
 4. **Projects and members**, project settings, tag sets.
 5. **Storage and tasks:** S3 module, presigned upload, probe, CRUD, assignment, lifecycle.
 6. **Task editor:** speakers, segments, merge/split/verify-all, revisions.

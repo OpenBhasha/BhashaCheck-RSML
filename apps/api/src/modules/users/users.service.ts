@@ -1,0 +1,171 @@
+import type {
+  AssignableRole,
+  ChangePasswordRequest,
+  RegisterRequest,
+  UserRole,
+  UserStatus,
+} from "@bhashacheck/contracts";
+import type { SuperAdminSeed } from "../../config/env";
+import type { Db, Executor } from "../../db/client";
+import { isUniqueViolation } from "../../db/errors";
+import { ConflictError, NotFoundError, RuleViolationError } from "../../lib/errors";
+import type { PasswordHasher } from "../../lib/passwords";
+import type { Session, SessionService } from "../auth/auth.sessions";
+import {
+  type Credentials,
+  findCredentialsByEmail,
+  findPasswordHash,
+  findUserById,
+  insertUser,
+  listUsers,
+  type PublicUser,
+  superAdminExists,
+  updateUser,
+  type UserPatch,
+} from "./users.repository";
+
+type StatusAction = "approve" | "reject" | "deactivate" | "reactivate";
+
+const STATUS_TRANSITIONS: Record<StatusAction, { from: readonly UserStatus[]; to: UserStatus }> = {
+  approve: { from: ["pending", "rejected"], to: "approved" },
+  reject: { from: ["pending"], to: "rejected" },
+  deactivate: { from: ["approved"], to: "deactivated" },
+  reactivate: { from: ["deactivated"], to: "approved" },
+};
+
+export type SuperAdminSeedOutcome = "created" | "promoted" | "unchanged";
+
+export type UsersService = {
+  register: (input: RegisterRequest) => Promise<PublicUser>;
+  findById: (id: string) => Promise<PublicUser | undefined>;
+  findCredentials: (email: string) => Promise<Credentials | undefined>;
+  list: (filter: {
+    status?: UserStatus | undefined;
+    role?: UserRole | undefined;
+  }) => Promise<PublicUser[]>;
+  approve: (userId: string, role: AssignableRole, approvedBy: string) => Promise<PublicUser>;
+  reject: (userId: string) => Promise<PublicUser>;
+  deactivate: (userId: string) => Promise<PublicUser>;
+  reactivate: (userId: string) => Promise<PublicUser>;
+  changeRole: (userId: string, role: AssignableRole) => Promise<PublicUser>;
+  rename: (userId: string, name: string) => Promise<PublicUser>;
+  changePassword: (userId: string, input: ChangePasswordRequest) => Promise<Session>;
+  seedSuperAdmin: (seed: SuperAdminSeed) => Promise<SuperAdminSeedOutcome>;
+  hasSuperAdmin: () => Promise<boolean>;
+};
+
+export function createUsersService({
+  db,
+  passwords,
+  sessions,
+}: {
+  db: Db;
+  passwords: PasswordHasher;
+  sessions: SessionService;
+}): UsersService {
+  async function managedTarget(executor: Executor, userId: string): Promise<PublicUser> {
+    const user = await findUserById(executor, userId);
+    if (!user) throw new NotFoundError("User not found");
+    if (user.role === "super_admin") {
+      throw new ConflictError("Super admin accounts are managed through the server environment");
+    }
+    return user;
+  }
+
+  async function transition(
+    executor: Executor,
+    userId: string,
+    action: StatusAction,
+    patch: UserPatch = {},
+  ): Promise<PublicUser> {
+    const target = await managedTarget(executor, userId);
+    const rule = STATUS_TRANSITIONS[action];
+    const updated = await updateUser(executor, userId, { ...patch, status: rule.to }, rule.from);
+    if (!updated) throw new ConflictError(`Cannot ${action} an account that is ${target.status}`);
+    return updated;
+  }
+
+  return {
+    register: async ({ name, email, password }) => {
+      const passwordHash = await passwords.hash(password);
+      try {
+        return await insertUser(db, { name, email, passwordHash });
+      } catch (err) {
+        if (isUniqueViolation(err, "users_email_lower_unique")) {
+          throw new ConflictError("An account with this email already exists");
+        }
+        throw err;
+      }
+    },
+
+    findById: (id) => findUserById(db, id),
+
+    findCredentials: (email) => findCredentialsByEmail(db, email),
+
+    list: (filter) => listUsers(db, filter),
+
+    approve: (userId, role, approvedBy) =>
+      transition(db, userId, "approve", { role, approvedBy, approvedAt: new Date() }),
+
+    reject: (userId) => transition(db, userId, "reject"),
+
+    deactivate: (userId) =>
+      db.transaction(async (tx) => {
+        const user = await transition(tx, userId, "deactivate");
+        await sessions.revokeAllForUser(userId, tx);
+        return user;
+      }),
+
+    reactivate: (userId) => transition(db, userId, "reactivate"),
+
+    changeRole: async (userId, role) => {
+      await managedTarget(db, userId);
+      const updated = await updateUser(db, userId, { role });
+      if (!updated) throw new NotFoundError("User not found");
+      return updated;
+    },
+
+    rename: async (userId, name) => {
+      const updated = await updateUser(db, userId, { name });
+      if (!updated) throw new NotFoundError("User not found");
+      return updated;
+    },
+
+    changePassword: async (userId, { currentPassword, newPassword }) => {
+      const currentHash = await findPasswordHash(db, userId);
+      if (!(await passwords.verify(currentPassword, currentHash ?? null))) {
+        throw new RuleViolationError("Current password is incorrect");
+      }
+      const passwordHash = await passwords.hash(newPassword);
+      return db.transaction(async (tx) => {
+        await updateUser(tx, userId, { passwordHash });
+        await sessions.revokeAllForUser(userId, tx);
+        return sessions.start(userId, tx);
+      });
+    },
+
+    seedSuperAdmin: async ({ name, email, password }) => {
+      const existing = (await findCredentialsByEmail(db, email))?.user;
+      if (!existing) {
+        await insertUser(db, {
+          name,
+          email,
+          passwordHash: await passwords.hash(password),
+          role: "super_admin",
+          status: "approved",
+          approvedAt: new Date(),
+        });
+        return "created";
+      }
+      if (existing.role === "super_admin" && existing.status === "approved") return "unchanged";
+      await updateUser(db, existing.id, {
+        role: "super_admin",
+        status: "approved",
+        approvedAt: existing.approvedAt ?? new Date(),
+      });
+      return "promoted";
+    },
+
+    hasSuperAdmin: () => superAdminExists(db),
+  };
+}

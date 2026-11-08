@@ -1,14 +1,58 @@
+import { emailSchema, newPasswordSchema } from "@bhashacheck/contracts";
 import { z } from "zod";
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  WEB_ORIGIN: z.url().default("http://localhost:3000"),
-  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
-});
+function optional<T extends z.ZodType>(schema: T) {
+  return z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
+}
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    WEB_ORIGIN: z.url().default("http://localhost:3000"),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
+    JWT_ACCESS_SECRET: z.string().min(32),
+    JWT_REFRESH_SECRET: z.string().min(32),
+    ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).default(900),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).default(30),
+    BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
+    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(20),
+    SUPER_ADMIN_NAME: z.string().trim().min(1).max(200).default("Super Admin"),
+    SUPER_ADMIN_EMAIL: optional(emailSchema),
+    SUPER_ADMIN_PASSWORD: optional(newPasswordSchema),
+  })
+  .refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
+    message: "JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ",
+    path: ["JWT_REFRESH_SECRET"],
+  })
+  .refine(
+    (env) => (env.SUPER_ADMIN_EMAIL === undefined) === (env.SUPER_ADMIN_PASSWORD === undefined),
+    {
+      message: "Set both SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD, or neither",
+      path: ["SUPER_ADMIN_EMAIL"],
+    },
+  );
 
 type Env = z.infer<typeof envSchema>;
+
+export type AuthConfig = {
+  jwtAccessSecret: string;
+  jwtRefreshSecret: string;
+  accessTokenTtlSeconds: number;
+  refreshTokenTtlDays: number;
+  bcryptRounds: number;
+  rateLimitMax: number;
+  secureCookies: boolean;
+};
+
+export type SuperAdminSeed = {
+  name: string;
+  email: string;
+  password: string;
+};
 
 export type Config = {
   nodeEnv: Env["NODE_ENV"];
@@ -16,6 +60,8 @@ export type Config = {
   databaseUrl: string;
   webOrigin: string;
   logLevel: Env["LOG_LEVEL"];
+  auth: AuthConfig;
+  superAdmin: SuperAdminSeed | null;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -30,5 +76,22 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     databaseUrl: parsed.DATABASE_URL,
     webOrigin: parsed.WEB_ORIGIN,
     logLevel: parsed.LOG_LEVEL,
+    auth: {
+      jwtAccessSecret: parsed.JWT_ACCESS_SECRET,
+      jwtRefreshSecret: parsed.JWT_REFRESH_SECRET,
+      accessTokenTtlSeconds: parsed.ACCESS_TOKEN_TTL_SECONDS,
+      refreshTokenTtlDays: parsed.REFRESH_TOKEN_TTL_DAYS,
+      bcryptRounds: parsed.BCRYPT_ROUNDS,
+      rateLimitMax: parsed.AUTH_RATE_LIMIT_MAX,
+      secureCookies: parsed.NODE_ENV === "production",
+    },
+    superAdmin:
+      parsed.SUPER_ADMIN_EMAIL && parsed.SUPER_ADMIN_PASSWORD
+        ? {
+            name: parsed.SUPER_ADMIN_NAME,
+            email: parsed.SUPER_ADMIN_EMAIL,
+            password: parsed.SUPER_ADMIN_PASSWORD,
+          }
+        : null,
   };
 }

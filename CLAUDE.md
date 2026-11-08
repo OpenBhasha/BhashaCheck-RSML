@@ -43,7 +43,16 @@ The owner writes a lot of this code themselves and **owns every decision**. Clau
 ## 2. Status
 
 - Done: monorepo scaffold on PostgreSQL (tooling, bootstrap, config, logging, errors, migrations at boot, `/health`, `/meta`, per-file test databases). Increment 1: the full schema (`src/db/schema/`, `drizzle/0000_initial_schema.sql`) with constraint tests.
-- Next: increment 2, auth and accounts (JWT access + refresh, sign-up approval, user admin, preferences). Blocked on D-036 (password hashing) and D-038 (first super admin), plus confirming D-029-a.
+- Done, increment 2: auth and accounts:
+  - `auth/` module: JWT access + rotating refresh tokens, register/login/refresh/logout/me;
+  - `users/` module: approval and user admin, profile and password;
+  - `preferences/` module;
+  - `http/middleware/auth.ts`;
+  - super admin seed at boot.
+- Next: increment 3, projects and members, project settings, tag sets (tag sets need Step 0 `rsml/core`; projects and members don't).
+- Wiring: services are created once in `src/services.ts` (`createServices`). `createApp` receives them, and so do `server.ts` and tests. New modules add their service there.
+- Protected routes: `router.use(authenticate, requireApproved, requireRole(...))`; read the caller with `authUser(req)`.
+- Docker is started by the owner (it needs admin rights). If Postgres is unreachable, ask them; never launch Docker Desktop yourself.
 - Git: commit increments straight to `main` (D-040). Push only when asked.
 - Test helpers: `useTestApp()` (app + throwaway DB), `factories.ts` (`insertUser`, `insertProject`, `insertTask`), `assertions.ts` (`expectViolation(query, constraintName)`).
 - Blocked: Step 0, `rsml/core` in the rsml library repo (not in this workspace). `/meta` will gain `rsmlVersion` then.
@@ -191,7 +200,7 @@ Workspace packages export TypeScript source (`"exports": "./src/index.ts"`). The
 
 ## 10. Security rules
 
-- Passwords: hashing algorithm is open (D-036, default scrypt); always constant-time comparison. Never log or return hashes.
+- Passwords: bcrypt via `src/lib/passwords.ts` only (D-036); max 72 bytes; never log or return hashes (repositories select `publicColumns`, without `password_hash`).
 - Tokens (D-029):
   - access JWTs are short-lived and sent as `Authorization: Bearer`; the web app keeps them in memory, never in localStorage;
   - refresh tokens live only in an httpOnly cookie scoped to `/api/v1/auth`; store only their hash; rotate on use; revoke the family on reuse;

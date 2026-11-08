@@ -6,18 +6,26 @@ import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import type { Config } from "./config/env";
 import type { Db } from "./db/client";
+import { requireAuth } from "./http/middleware/auth";
 import { errorHandler } from "./http/middleware/errorHandler";
 import { notFound } from "./http/middleware/notFound";
 import type { Logger } from "./lib/logger";
+import { authRoutes } from "./modules/auth/auth.routes";
 import { metaRoutes } from "./modules/meta/meta.routes";
+import { preferencesRoutes } from "./modules/preferences/preferences.routes";
+import { meRoutes, userAdminRoutes } from "./modules/users/users.routes";
+import type { Services } from "./services";
+
+export type AppConfig = Pick<Config, "webOrigin" | "auth">;
 
 export type AppDeps = {
-  config: Pick<Config, "webOrigin">;
+  config: AppConfig;
   db: Db;
   logger: Logger;
+  services: Services;
 };
 
-export function createApp({ config, db, logger }: AppDeps): Express {
+export function createApp({ config, db, logger, services }: AppDeps): Express {
   const app = express();
 
   app.use(
@@ -35,8 +43,16 @@ export function createApp({ config, db, logger }: AppDeps): Express {
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
+  const authenticate = requireAuth(services.users, services.tokens);
   const api = express.Router();
   api.use(metaRoutes(db));
+  api.use("/auth", authRoutes({ auth: services.auth, authenticate, config: config.auth }));
+  api.use(
+    "/me/preferences",
+    preferencesRoutes({ preferences: services.preferences, authenticate }),
+  );
+  api.use("/me", meRoutes({ users: services.users, authenticate, config: config.auth }));
+  api.use("/users", userAdminRoutes({ users: services.users, authenticate }));
   app.use("/api/v1", api);
 
   app.use(notFound);

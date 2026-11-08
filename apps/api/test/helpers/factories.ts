@@ -1,16 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "../../src/db/client";
+import { single } from "../../src/db/rows";
 import { projects, tasks, users } from "../../src/db/schema";
 
 type NewUser = typeof users.$inferInsert;
 type NewProject = typeof projects.$inferInsert;
 type NewTask = typeof tasks.$inferInsert;
-
-export function single<T>(rows: T[]): T {
-  const [row] = rows;
-  if (row === undefined) throw new Error("Expected exactly one row");
-  return row;
-}
 
 export async function insertUser(db: Db, overrides: Partial<NewUser> = {}) {
   const values: NewUser = {

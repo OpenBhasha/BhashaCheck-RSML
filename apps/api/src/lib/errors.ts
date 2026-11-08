@@ -26,6 +26,12 @@ export class UnauthorizedError extends AppError {
   }
 }
 
+export class ForbiddenError extends AppError {
+  constructor(message: string) {
+    super(403, "FORBIDDEN", message);
+  }
+}
+
 export class NotFoundError extends AppError {
   constructor(message = "Not found") {
     super(404, "NOT_FOUND", message);
@@ -47,6 +53,12 @@ export class PayloadTooLargeError extends AppError {
 export class UnsupportedMediaError extends AppError {
   constructor(message: string) {
     super(415, "UNSUPPORTED_MEDIA", message);
+  }
+}
+
+export class RateLimitedError extends AppError {
+  constructor(message = "Too many attempts, try again later") {
+    super(429, "RATE_LIMITED", message);
   }
 }
 

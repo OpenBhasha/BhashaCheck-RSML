@@ -1,3 +1,4 @@
+import { RENDER_MODES, USER_ROLES, USER_STATUSES } from "@bhashacheck/contracts";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -14,11 +15,11 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-export const userRole = pgEnum("user_role", ["super_admin", "admin", "annotator"]);
+export const userRole = pgEnum("user_role", USER_ROLES);
 
-export const userStatus = pgEnum("user_status", ["pending", "approved", "rejected", "deactivated"]);
+export const userStatus = pgEnum("user_status", USER_STATUSES);
 
-export const renderMode = pgEnum("render_mode", ["normalized", "verbatim"]);
+export const renderMode = pgEnum("render_mode", RENDER_MODES);
 
 export const users = pgTable(
   "users",
