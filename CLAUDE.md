@@ -8,8 +8,11 @@ BhashaCheck is an RSML speech-annotation platform:
 
 This repo is the full-stack rebuild of BhashaCheck Lite (a browser-only, single-user app). It must stay **simple, fast and infra-light**: one API process, PostgreSQL, S3-compatible storage for audio.
 
+Sessions usually start one level up, in the `BashaCheck/` workspace, whose `CLAUDE.md` imports this file. Paths here are relative to this repo (`bhashacheck/`).
+
 Read before doing anything non-trivial:
 
+- `docs/handoff.md`: where the last session stopped and what comes next. **Start here.**
 - `docs/design.md`: the design (roles, data model, API contracts, flows). **Source of truth.**
 - `docs/decisions.md`: decisions the owner has made (binding), proposed defaults, and open questions. Never treat a `proposed` or `open` item as settled. Ask.
 - `../RSML_Annotation_Platform_System_Design.xlsx`: reference design supplied to the project (MERN-based). Informative, not binding.
