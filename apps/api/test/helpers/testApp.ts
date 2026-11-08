@@ -1,11 +1,19 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import {
+  DeleteBucketCommand,
+  DeleteObjectsCommand,
+  ListObjectsV2Command,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import type { Express } from "express";
 import { Client } from "pg";
 import { pino } from "pino";
 import { afterAll, beforeAll } from "vitest";
 import { type AppConfig, createApp } from "../../src/app";
+import type { StorageConfig } from "../../src/config/env";
 import { type Db, migrateDatabase, openDatabase } from "../../src/db/client";
+import { createObjectStorage } from "../../src/lib/storage";
 import { createServices, type Services } from "../../src/services";
 
 const ADMIN_URL =
@@ -25,10 +33,28 @@ export const testConfig: AppConfig = {
   },
 };
 
+export const TEST_MAX_AUDIO_BYTES = 2 * 1024 * 1024;
+
+function testStorageConfig(bucket: string): StorageConfig {
+  return {
+    endpoint: process.env.TEST_S3_ENDPOINT ?? "http://localhost:9000",
+    publicEndpoint: undefined,
+    region: "us-east-1",
+    bucket,
+    accessKeyId: process.env.TEST_S3_ACCESS_KEY_ID ?? "bhashacheck",
+    secretAccessKey: process.env.TEST_S3_SECRET_ACCESS_KEY ?? "bhashacheck-dev-secret",
+    forcePathStyle: true,
+    maxAudioBytes: TEST_MAX_AUDIO_BYTES,
+    uploadUrlTtlSeconds: 900,
+    audioUrlTtlSeconds: 900,
+  };
+}
+
 export type TestApp = {
   app: Express;
   db: Db;
   services: Services;
+  storageConfig: StorageConfig;
 };
 
 async function adminQuery(sql: string): Promise<void> {
@@ -41,27 +67,57 @@ async function adminQuery(sql: string): Promise<void> {
   }
 }
 
+async function dropBucket(config: StorageConfig): Promise<void> {
+  const client = new S3Client({
+    region: config.region,
+    forcePathStyle: true,
+    credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+    ...(config.endpoint ? { endpoint: config.endpoint } : {}),
+  });
+  const listed = await client.send(new ListObjectsV2Command({ Bucket: config.bucket }));
+  const objects = (listed.Contents ?? []).flatMap((item) => (item.Key ? [{ Key: item.Key }] : []));
+  if (objects.length > 0) {
+    await client.send(
+      new DeleteObjectsCommand({ Bucket: config.bucket, Delete: { Objects: objects } }),
+    );
+  }
+  await client.send(new DeleteBucketCommand({ Bucket: config.bucket }));
+}
+
 async function createTestApp(
   config: AppConfig,
 ): Promise<TestApp & { cleanup: () => Promise<void> }> {
-  const name = `test_${randomUUID().replaceAll("-", "")}`;
+  const id = randomUUID().replaceAll("-", "");
+  const name = `test_${id}`;
   await adminQuery(`create database ${name}`);
   const url = new URL(ADMIN_URL);
   url.pathname = `/${name}`;
 
+  const storageConfig = testStorageConfig(`test-${id}`);
+  const storage = createObjectStorage(storageConfig);
+  await storage.ensureBucket([config.webOrigin]);
+
   const logger = pino({ level: "silent" });
   const database = openDatabase(url.toString(), logger);
   await migrateDatabase(database.db, path.resolve(import.meta.dirname, "../../drizzle"));
-  const services = createServices(database.db, config.auth);
+  const services = createServices({
+    db: database.db,
+    storage,
+    logger,
+    auth: config.auth,
+    storageConfig,
+  });
   const app = createApp({ config, db: database.db, logger, services });
 
   return {
     app,
     db: database.db,
     services,
+    storageConfig,
     cleanup: async () => {
       await database.close();
       await adminQuery(`drop database if exists ${name} with (force)`);
+      await dropBucket(storageConfig);
     },
   };
 }
@@ -75,7 +131,9 @@ export function useTestApp(config: AppConfig = testConfig): () => TestApp {
     await current?.cleanup();
   });
   return () => {
-    if (!current) throw new Error("Test app is not ready: is Postgres running (pnpm db:up)?");
+    if (!current) {
+      throw new Error("Test app is not ready: are Postgres and S3 running (pnpm db:up)?");
+    }
     return current;
   };
 }

@@ -1,0 +1,139 @@
+import {
+  BucketLocationConstraint,
+  CreateBucketCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  HeadObjectCommand,
+  PutBucketCorsCommand,
+  PutObjectCommand,
+  S3Client,
+  S3ServiceException,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import type { StorageConfig } from "../config/env";
+
+export type SignedUrl = { url: string; expiresAt: Date };
+
+export type StoredObject = { sizeBytes: number; contentType: string | undefined };
+
+export type ObjectStorage = {
+  presignUpload: (key: string, contentType: string, sizeBytes: number) => Promise<SignedUrl>;
+  presignDownload: (key: string) => Promise<SignedUrl>;
+  stat: (key: string) => Promise<StoredObject | null>;
+  openStream: (key: string) => Promise<ReadableStream<Uint8Array>>;
+  remove: (keys: readonly string[]) => Promise<void>;
+  ensureBucket: (allowedOrigins: readonly string[]) => Promise<void>;
+};
+
+const DELETE_BATCH_SIZE = 1000;
+
+function isNotFound(err: unknown): boolean {
+  return err instanceof S3ServiceException && err.$metadata.httpStatusCode === 404;
+}
+
+function createClient(config: StorageConfig, endpoint: string | undefined): S3Client {
+  return new S3Client({
+    region: config.region,
+    forcePathStyle: config.forcePathStyle,
+    credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+    ...(endpoint ? { endpoint } : {}),
+  });
+}
+
+function locationConstraint(region: string): BucketLocationConstraint | undefined {
+  if (region === "us-east-1") return undefined;
+  return Object.values(BucketLocationConstraint).find((value) => value === region);
+}
+
+function expiresIn(seconds: number): Date {
+  return new Date(Date.now() + seconds * 1000);
+}
+
+export function createObjectStorage(config: StorageConfig): ObjectStorage {
+  const client = createClient(config, config.endpoint);
+  const signer = createClient(config, config.publicEndpoint ?? config.endpoint);
+  const Bucket = config.bucket;
+
+  return {
+    presignUpload: async (key, contentType, sizeBytes) => ({
+      url: await getSignedUrl(
+        signer,
+        new PutObjectCommand({
+          Bucket,
+          Key: key,
+          ContentType: contentType,
+          ContentLength: sizeBytes,
+        }),
+        { expiresIn: config.uploadUrlTtlSeconds },
+      ),
+      expiresAt: expiresIn(config.uploadUrlTtlSeconds),
+    }),
+
+    presignDownload: async (key) => ({
+      url: await getSignedUrl(signer, new GetObjectCommand({ Bucket, Key: key }), {
+        expiresIn: config.audioUrlTtlSeconds,
+      }),
+      expiresAt: expiresIn(config.audioUrlTtlSeconds),
+    }),
+
+    stat: async (key) => {
+      try {
+        const head = await client.send(new HeadObjectCommand({ Bucket, Key: key }));
+        return { sizeBytes: head.ContentLength ?? 0, contentType: head.ContentType };
+      } catch (err) {
+        if (isNotFound(err)) return null;
+        throw err;
+      }
+    },
+
+    openStream: async (key) => {
+      const object = await client.send(new GetObjectCommand({ Bucket, Key: key }));
+      if (!object.Body) throw new Error(`Object ${key} has no body`);
+      return object.Body.transformToWebStream();
+    },
+
+    remove: async (keys) => {
+      for (let start = 0; start < keys.length; start += DELETE_BATCH_SIZE) {
+        const batch = keys.slice(start, start + DELETE_BATCH_SIZE);
+        await client.send(
+          new DeleteObjectsCommand({
+            Bucket,
+            Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
+          }),
+        );
+      }
+    },
+
+    ensureBucket: async (allowedOrigins) => {
+      try {
+        await client.send(new HeadBucketCommand({ Bucket }));
+      } catch (err) {
+        if (!isNotFound(err)) throw err;
+        const LocationConstraint = locationConstraint(config.region);
+        await client.send(
+          new CreateBucketCommand({
+            Bucket,
+            ...(LocationConstraint ? { CreateBucketConfiguration: { LocationConstraint } } : {}),
+          }),
+        );
+      }
+      await client.send(
+        new PutBucketCorsCommand({
+          Bucket,
+          CORSConfiguration: {
+            CORSRules: [
+              {
+                AllowedOrigins: [...allowedOrigins],
+                AllowedMethods: ["GET", "HEAD", "PUT"],
+                AllowedHeaders: ["*"],
+                ExposeHeaders: ["ETag", "Content-Length", "Content-Range", "Accept-Ranges"],
+                MaxAgeSeconds: 3600,
+              },
+            ],
+          },
+        }),
+      );
+    },
+  };
+}

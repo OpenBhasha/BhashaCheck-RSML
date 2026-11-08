@@ -1,0 +1,76 @@
+import { z } from "zod";
+
+export const TASK_STATUSES = ["unassigned", "assigned", "in_progress", "completed"] as const;
+export const taskStatusSchema = z.enum(TASK_STATUSES);
+export type TaskStatus = z.infer<typeof taskStatusSchema>;
+
+export const AUDIO_CONTENT_TYPE = /^(audio\/[\w.+-]+|video\/webm|application\/ogg)$/;
+
+export const taskNameSchema = z.string().trim().min(1).max(200);
+
+export const taskSchema = z.object({
+  id: z.uuid(),
+  projectId: z.uuid(),
+  name: z.string(),
+  status: taskStatusSchema,
+  assignee: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  audio: z.object({
+    originalName: z.string(),
+    mimeType: z.string(),
+    sizeBytes: z.int().min(0),
+    durationMs: z.int().min(0),
+  }),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  completedAt: z.iso.datetime().nullable(),
+});
+export type Task = z.infer<typeof taskSchema>;
+
+export const taskResponseSchema = z.object({ task: taskSchema });
+export type TaskResponse = z.infer<typeof taskResponseSchema>;
+
+export const tasksResponseSchema = z.object({ tasks: z.array(taskSchema) });
+export type TasksResponse = z.infer<typeof tasksResponseSchema>;
+
+export const taskDetailResponseSchema = z.object({
+  task: taskSchema,
+  project: z.object({ id: z.uuid(), name: z.string(), access: z.enum(["manage", "annotate"]) }),
+  audio: z.object({ url: z.string(), expiresAt: z.iso.datetime() }),
+});
+export type TaskDetailResponse = z.infer<typeof taskDetailResponseSchema>;
+
+export const taskIdParamsSchema = z.object({ taskId: z.uuid() });
+
+export const listTasksQuerySchema = z.object({
+  status: taskStatusSchema.optional(),
+  assigneeId: z.uuid().optional(),
+});
+export type ListTasksQuery = z.infer<typeof listTasksQuerySchema>;
+
+export const taskUploadRequestSchema = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.string().regex(AUDIO_CONTENT_TYPE, "Only audio files can be uploaded"),
+  sizeBytes: z.int().positive(),
+});
+export type TaskUploadRequest = z.infer<typeof taskUploadRequestSchema>;
+
+export const taskUploadResponseSchema = z.object({
+  uploadUrl: z.string(),
+  storageKey: z.string(),
+  headers: z.record(z.string(), z.string()),
+  expiresAt: z.iso.datetime(),
+});
+export type TaskUploadResponse = z.infer<typeof taskUploadResponseSchema>;
+
+export const createTaskRequestSchema = z.object({
+  storageKey: z.string().min(1).max(500),
+  originalName: z.string().trim().min(1).max(255),
+  name: taskNameSchema.optional(),
+});
+export type CreateTaskRequest = z.infer<typeof createTaskRequestSchema>;
+
+export const updateTaskRequestSchema = z.object({ name: taskNameSchema });
+export type UpdateTaskRequest = z.infer<typeof updateTaskRequestSchema>;
+
+export const assignTaskRequestSchema = z.object({ userId: z.uuid().nullable() });
+export type AssignTaskRequest = z.infer<typeof assignTaskRequestSchema>;

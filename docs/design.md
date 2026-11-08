@@ -157,18 +157,18 @@ JSON, camelCase, zod schemas from `packages/contracts`. Auth is `Authorization: 
 
 `{ "error": { "code", "message", "details"? } }`
 
-| HTTP | Code                | When                                                                                                    |
-| ---- | ------------------- | ------------------------------------------------------------------------------------------------------- |
-| 400  | `VALIDATION`        | Malformed request                                                                                       |
-| 401  | `UNAUTHORIZED`      | Missing/expired/invalid token, wrong credentials                                                        |
-| 403  | `FORBIDDEN`         | Account `pending`, `rejected` or `deactivated` (D-042)                                                  |
-| 404  | `NOT_FOUND`         | Missing **or not visible to the caller**                                                                |
-| 409  | `CONFLICT`          | Email taken, speaker 1 delete, `replaceExisting` missing, VAD job active, illegal status transition     |
-| 413  | `PAYLOAD_TOO_LARGE` | Over a size limit                                                                                       |
-| 415  | `UNSUPPORTED_MEDIA` | Not audio / not `.rsml`/`.srt`                                                                          |
-| 422  | `RULE_VIOLATION`    | Domain rule broken (tag conflict, times outside audio, bad split point, merge of last segment, no cues) |
-| 429  | `RATE_LIMITED`      | Too many auth attempts                                                                                  |
-| 500  | `INTERNAL`          | Unexpected                                                                                              |
+| HTTP | Code                | When                                                                                                            |
+| ---- | ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 400  | `VALIDATION`        | Malformed request                                                                                               |
+| 401  | `UNAUTHORIZED`      | Missing/expired/invalid token, wrong credentials                                                                |
+| 403  | `FORBIDDEN`         | Account `pending`, `rejected` or `deactivated` (D-042); or a visible resource the caller may not change (D-052) |
+| 404  | `NOT_FOUND`         | Missing **or not visible to the caller**                                                                        |
+| 409  | `CONFLICT`          | Email taken, speaker 1 delete, `replaceExisting` missing, VAD job active, illegal status transition             |
+| 413  | `PAYLOAD_TOO_LARGE` | Over a size limit                                                                                               |
+| 415  | `UNSUPPORTED_MEDIA` | Not audio / not `.rsml`/`.srt`                                                                                  |
+| 422  | `RULE_VIOLATION`    | Domain rule broken (tag conflict, times outside audio, bad split point, merge of last segment, no cues)         |
+| 429  | `RATE_LIMITED`      | Too many auth attempts                                                                                          |
+| 500  | `INTERNAL`          | Unexpected                                                                                                      |
 
 Limits: JSON 1 MB; audio 500 MB; transcript 10 MB; segment `rsml` 20,000 chars; `note` 2,000; names 200.
 
@@ -196,37 +196,42 @@ Limits: JSON 1 MB; audio 500 MB; transcript 10 MB; segment `rsml` 20,000 chars; 
 | POST   | `/users/:userId/reactivate` |                                          |
 | PATCH  | `/users/:userId`            | `{role}`                                 |
 
-### Projects and members
+### Projects and members ✅ implemented (D-052)
 
-| Method          | Path                                   | Who                                | Notes                                                                                                                               |
-| --------------- | -------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| GET             | `/projects`                            | approved                           | super admin: all; others: member projects, with task counts                                                                         |
-| POST            | `/projects`                            | super admin                        | `{name, description?}`                                                                                                              |
-| GET             | `/projects/:projectId`                 | member/SA                          | project + settings                                                                                                                  |
-| PATCH           | `/projects/:projectId`                 | SA; admin for settings             | `{name?, description?, defaultCodeMixLanguage?}`                                                                                    |
-| DELETE          | `/projects/:projectId`                 | SA                                 | deletes tasks and their audio                                                                                                       |
-| GET             | `/projects/:projectId/members`         | admin/SA                           |                                                                                                                                     |
-| POST            | `/projects/:projectId/members`         | SA (admins), admin/SA (annotators) | `{userId}`                                                                                                                          |
-| DELETE          | `/projects/:projectId/members/:userId` | as above                           |                                                                                                                                     |
-| GET/POST/DELETE | `/projects/:projectId/tag-sets…`       | admin/SA (GET: members)            | as v1: `GET`, `POST :category/entries`, `DELETE :category/entries/:value`, `POST :category/reset`; writes return the full `TagSets` |
-| GET             | `/projects/:projectId/export`          | admin/SA                           | zip of `.rsml` **(D-034 proposed)**                                                                                                 |
+Every project in a response carries `access` (`manage` | `annotate`) and `taskCounts` (`total`, `unassigned`, `assigned`, `inProgress`, `completed`). For annotators, the counts cover only their own tasks.
 
-### Tasks
+| Method          | Path                                           | Who                                     | Notes                                                                                                                               |
+| --------------- | ---------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| GET             | `/projects`                                    | approved                                | super admin: all; others: member projects → `{projects}`                                                                            |
+| POST            | `/projects`                                    | super admin                             | `{name, description?}` → 201 `{project}`                                                                                            |
+| GET             | `/projects/:projectId`                         | member/SA                               | `{project}`                                                                                                                         |
+| PATCH           | `/projects/:projectId`                         | SA; admin only `defaultCodeMixLanguage` | `{name?, description?, defaultCodeMixLanguage?}`; 403 if an admin renames                                                           |
+| DELETE          | `/projects/:projectId`                         | SA                                      | 204; deletes tasks, then their audio objects                                                                                        |
+| GET             | `/projects/:projectId/members`                 | admin/SA                                | `{members: [{user, addedAt}]}`                                                                                                      |
+| GET             | `/projects/:projectId/member-candidates?role=` | admin/SA (role=admin: SA only)          | approved users of that role not yet in the project → `{users}`                                                                      |
+| POST            | `/projects/:projectId/members`                 | SA (admins), admin/SA (annotators)      | `{userId}` → 201 `{member}`; 422 pending or super admin; 409 already a member                                                       |
+| DELETE          | `/projects/:projectId/members/:userId`         | as above                                | → `{unassignedTasks}`; the person's unfinished tasks become unassigned (D-039)                                                      |
+| GET/POST/DELETE | `/projects/:projectId/tag-sets…`               | admin/SA (GET: members)                 | as v1: `GET`, `POST :category/entries`, `DELETE :category/entries/:value`, `POST :category/reset`; writes return the full `TagSets` |
+| GET             | `/projects/:projectId/export`                  | admin/SA                                | zip of `.rsml` **(D-034 proposed)**                                                                                                 |
 
-| Method | Path                                             | Who               | Notes                                                                        |
-| ------ | ------------------------------------------------ | ----------------- | ---------------------------------------------------------------------------- |
-| GET    | `/projects/:projectId/tasks?status=&assigneeId=` | member/SA         | annotators get only their own                                                |
-| POST   | `/projects/:projectId/task-uploads`              | admin/SA          | `{fileName, contentType, sizeBytes}` → `{uploadUrl, storageKey}` **(D-035)** |
-| POST   | `/projects/:projectId/tasks`                     | admin/SA          | `{storageKey, originalName, name?}` → probes duration and type → 201 `Task`  |
-| GET    | `/tasks/:taskId`                                 | can open          | aggregate `{task, project settings, speakers, segments, tagSets, audioUrl}`  |
-| PATCH  | `/tasks/:taskId`                                 | admin/SA          | `{name}`                                                                     |
-| DELETE | `/tasks/:taskId`                                 | admin/SA          | deletes the audio object too                                                 |
-| POST   | `/tasks/:taskId/assign`                          | admin/SA          | `{userId \| null}`; the user must be an annotator member of the project      |
-| POST   | `/tasks/:taskId/start`                           | assignee/admin/SA | `assigned → in_progress`                                                     |
-| POST   | `/tasks/:taskId/submit`                          | assignee/admin/SA | `in_progress → completed`                                                    |
-| POST   | `/tasks/:taskId/reopen`                          | admin/SA          | `completed → assigned`                                                       |
+### Tasks ✅ implemented (D-035, D-050, D-052)
 
-Illegal transitions return 409. Editing segments of an `assigned` task moves it to `in_progress` automatically **(proposed)**. A `completed` task is read-only until reopened **(proposed)**.
+| Method | Path                                             | Who               | Notes                                                                                                                           |
+| ------ | ------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/projects/:projectId/tasks?status=&assigneeId=` | member/SA         | `{tasks}`; annotators get only their own                                                                                        |
+| POST   | `/projects/:projectId/task-uploads`              | admin/SA          | `{fileName, contentType, sizeBytes}` → 201 `{uploadUrl, storageKey, headers, expiresAt}`; 413 over `MAX_AUDIO_BYTES`            |
+| POST   | `/projects/:projectId/tasks`                     | admin/SA          | `{storageKey, originalName, name?}` → probes the object → 201 `{task}`; 415 not audio; 422 foreign/missing key; 409 key reused  |
+| GET    | `/tasks/:taskId`                                 | can open          | now: `{task, project: {id, name, access}, audio: {url, expiresAt}}`. Slice 4 adds `speakers`, `segments`, `tagSets`, `settings` |
+| PATCH  | `/tasks/:taskId`                                 | admin/SA          | `{name}`                                                                                                                        |
+| DELETE | `/tasks/:taskId`                                 | admin/SA          | deletes the audio object too                                                                                                    |
+| POST   | `/tasks/:taskId/assign`                          | admin/SA          | `{userId \| null}`; the user must be an annotator member of the project                                                         |
+| POST   | `/tasks/:taskId/start`                           | assignee/admin/SA | `assigned → in_progress`                                                                                                        |
+| POST   | `/tasks/:taskId/submit`                          | assignee/admin/SA | `in_progress → completed`                                                                                                       |
+| POST   | `/tasks/:taskId/reopen`                          | admin/SA          | `completed → assigned`                                                                                                          |
+
+A task response carries `{id, projectId, name, status, assignee: {id, name} | null, audio: {originalName, mimeType, sizeBytes, durationMs}, createdAt, updatedAt, completedAt}`.
+
+Illegal transitions return 409. Reassigning an in-progress task resets it to `assigned`; a completed task must be reopened before it can be reassigned. For slice 4: editing segments of an `assigned` task moves it to `in_progress` automatically **(proposed)**, and a `completed` task is read-only until reopened **(proposed)**.
 
 ### Inside a task (Lite parity, v1 contracts moved under `/tasks/:taskId`)
 
@@ -281,12 +286,12 @@ Segment rules are unchanged from v1:
 1. The super admin creates a project and adds admins.
 2. An admin adds annotators and sets the code-mixing language and tag sets.
 
-**Task upload (D-035 proposed)**
+**Task upload (D-035, D-050) ✅**
 
-1. The admin asks for a presigned URL; the API generates `audio/<projectId>/<uuid>.<ext>`.
-2. The browser PUTs the file.
-3. The admin confirms with `POST /tasks`: the API runs ffprobe on a signed GET URL (415 if not audio) and inserts the task as `unassigned`.
-4. Orphaned objects (uploaded but never confirmed) are deleted by a periodic sweep **(proposed)**.
+1. The admin asks for a presigned URL; the API checks the size and content type and generates `projects/<projectId>/audio/<uuid>.<ext>`.
+2. The browser PUTs the file straight to S3, sending the returned `headers`. The bucket's CORS rule (from `pnpm storage:setup`) allows `WEB_ORIGIN`.
+3. The admin confirms with `POST /projects/:projectId/tasks`: the API checks the key belongs to the project, HEADs the object, then streams it through `music-metadata` for type and duration. Non-audio is deleted with a 415; otherwise the task is inserted as `unassigned`.
+4. Objects uploaded but never confirmed stay in the bucket. A periodic orphan sweep is **(proposed)** for later.
 
 **Assignment and annotation**
 
@@ -314,7 +319,7 @@ Segment rules are unchanged from v1:
 
 - **Env:**
   - now: `NODE_ENV`, `PORT`, `DATABASE_URL`, `WEB_ORIGIN`, `LOG_LEVEL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (both required, ≥ 32 chars, different), `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS`, `BCRYPT_ROUNDS`, `AUTH_RATE_LIMIT_MAX`, and `SUPER_ADMIN_NAME`/`SUPER_ADMIN_EMAIL`/`SUPER_ADMIN_PASSWORD` (D-038);
-  - later (phase 5): `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `MAX_AUDIO_BYTES`.
+  - storage: `S3_ENDPOINT` (S3-compatible servers only), `S3_PUBLIC_ENDPOINT` (only if browsers reach storage at a different host than the API does), `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE`, `MAX_AUDIO_BYTES`, `UPLOAD_URL_TTL_SECONDS`, `AUDIO_URL_TTL_SECONDS`.
 - **Passwords:** bcrypt, cost 12, at most 72 bytes (D-036); unknown emails are compared against a dummy hash so timing doesn't reveal accounts.
 - **Security:** helmet; CORS limited to `WEB_ORIGIN` with credentials (for the refresh cookie); rate limit on `/auth/*`; zod on every input; server-generated storage keys; `execFile` with argument arrays.
 - **Validation/errors:** controllers `schema.parse(...)` (D-015); `AppError` and `ZodError` go through one `errorHandler`.
@@ -330,8 +335,8 @@ Segment rules are unchanged from v1:
 1. **Scaffold** ✅ on Postgres: workspace, tooling, config, Pool + migrations, middleware, `/health`, `/meta`, per-file test databases.
 2. **Schema** ✅: §4 tables, `drizzle/0000_initial_schema.sql`, constraint tests.
 3. **Auth and accounts** ✅: register/login/refresh/logout/me, approval and user admin, profile and password, preferences, rate limiting, super admin seed (D-038).
-4. **Projects and members**, project settings, tag sets.
-5. **Storage and tasks:** S3 module, presigned upload, probe, CRUD, assignment, lifecycle.
+4. **Projects and members** ✅, project settings ✅; tag sets moved to slice 5 (needs Step 0).
+5. **Storage and tasks** ✅: S3 module, presigned upload, probe, CRUD, assignment, lifecycle.
 6. **Task editor:** speakers, segments, merge/split/verify-all, revisions.
 7. **`rsml-format`, then import/export** (task and project).
 8. **Insights.**
@@ -343,8 +348,8 @@ From phase 3 onward, work ships as **vertical slices** (D-047): each backend pha
 | Slice | API                                                           | Web                                                  |
 | ----- | ------------------------------------------------------------- | ---------------------------------------------------- |
 | 1 ✅  | auth, accounts (phase 3)                                      | sign in/up, awaiting approval, profile, user admin   |
-| 2     | projects and members (phase 4, without tag sets)              | projects list, project page, member management       |
-| 3     | storage and tasks (phase 5)                                   | task upload, task list, assignment                   |
+| 2 ✅  | projects and members (phase 4, without tag sets)              | projects list, project page, member management       |
+| 3 ✅  | storage and tasks (phase 5)                                   | task upload, task list, assignment, task page        |
 | 4     | task editor (phase 6)                                         | the ported Lite editor: waveform, segments, speakers |
 | 5     | rsml-format, import/export, tag sets, insights (needs Step 0) | setup screen, settings drawer, insights              |
 | 6     | segmentation (phase 9)                                        | "auto-segment" with progress                         |

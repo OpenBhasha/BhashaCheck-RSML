@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "../../src/db/client";
 import { single } from "../../src/db/rows";
-import { projects, tasks, users } from "../../src/db/schema";
+import { projectMembers, projects, tasks, users } from "../../src/db/schema";
 
 type NewUser = typeof users.$inferInsert;
 type NewProject = typeof projects.$inferInsert;
@@ -26,6 +26,10 @@ export async function insertProject(
   return single(await db.insert(projects).values(values).returning());
 }
 
+export async function insertMember(db: Db, projectId: string, userId: string, addedBy: string) {
+  await db.insert(projectMembers).values({ projectId, userId, addedBy });
+}
+
 export async function insertTask(
   db: Db,
   refs: { projectId: string; createdBy: string },
@@ -34,7 +38,7 @@ export async function insertTask(
   const values: NewTask = {
     ...refs,
     name: "Test Task",
-    audioStorageKey: `audio/${refs.projectId}/${randomUUID()}.wav`,
+    audioStorageKey: `projects/${refs.projectId}/audio/${randomUUID()}.wav`,
     audioOriginalName: "clip.wav",
     audioMimeType: "audio/wav",
     audioSizeBytes: 1024,

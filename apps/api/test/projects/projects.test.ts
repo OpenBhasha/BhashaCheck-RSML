@@ -1,0 +1,257 @@
+import {
+  apiErrorSchema,
+  projectResponseSchema,
+  projectsResponseSchema,
+} from "@bhashacheck/contracts";
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+import { createObjectStorage } from "../../src/lib/storage";
+import { bearer, signedInAccount } from "../helpers/auth";
+import { insertMember, insertProject, insertTask } from "../helpers/factories";
+import { projectWithTeam } from "../helpers/scenario";
+import { useTestApp } from "../helpers/testApp";
+import { uploadTask } from "../helpers/uploads";
+
+const testApp = useTestApp();
+
+describe("projects", () => {
+  it("lets only the super admin create projects", async () => {
+    const ctx = testApp();
+    const superAdmin = await signedInAccount(ctx, { role: "super_admin" });
+    const created = await request(ctx.app)
+      .post("/api/v1/projects")
+      .set("Authorization", bearer(superAdmin.accessToken))
+      .send({ name: "  Hindi podcasts ", description: "Season one" });
+    expect(created.status).toBe(201);
+    expect(projectResponseSchema.parse(created.body).project).toMatchObject({
+      name: "Hindi podcasts",
+      access: "manage",
+      taskCounts: { total: 0, unassigned: 0, assigned: 0, inProgress: 0, completed: 0 },
+    });
+
+    for (const role of ["admin", "annotator"] as const) {
+      const { accessToken } = await signedInAccount(ctx, { role });
+      const res = await request(ctx.app)
+        .post("/api/v1/projects")
+        .set("Authorization", bearer(accessToken))
+        .send({ name: "Not allowed" });
+      expect(res.status).toBe(404);
+    }
+  });
+
+  it("shows each person only the projects they belong to", async () => {
+    const ctx = testApp();
+    const { project, superAdmin, admin, annotator } = await projectWithTeam(ctx);
+    const other = await insertProject(ctx.db, superAdmin.user.id, { name: "Other project" });
+
+    const list = async (auth: string) => {
+      const res = await request(ctx.app).get("/api/v1/projects").set("Authorization", auth);
+      return projectsResponseSchema.parse(res.body).projects.map((item) => item.id);
+    };
+    expect(await list(admin.auth)).toEqual([project.id]);
+    expect(await list(annotator.auth)).toEqual([project.id]);
+    expect(await list(superAdmin.auth)).toEqual(expect.arrayContaining([project.id, other.id]));
+
+    const hidden = await request(ctx.app)
+      .get(`/api/v1/projects/${other.id}`)
+      .set("Authorization", admin.auth);
+    expect(hidden.status).toBe(404);
+  });
+
+  it("counts only an annotator's own tasks", async () => {
+    const ctx = testApp();
+    const { project, superAdmin, admin, annotator } = await projectWithTeam(ctx);
+    const refs = { projectId: project.id, createdBy: superAdmin.user.id };
+    await insertTask(ctx.db, refs, { status: "assigned", assigneeId: annotator.user.id });
+    await insertTask(ctx.db, refs);
+
+    const counts = async (auth: string) => {
+      const res = await request(ctx.app)
+        .get(`/api/v1/projects/${project.id}`)
+        .set("Authorization", auth);
+      return projectResponseSchema.parse(res.body).project.taskCounts;
+    };
+    expect(await counts(annotator.auth)).toMatchObject({ total: 1, assigned: 1 });
+    expect(await counts(admin.auth)).toMatchObject({ total: 2, assigned: 1, unassigned: 1 });
+  });
+
+  it("lets project admins set the code-mixing language but not rename the project", async () => {
+    const ctx = testApp();
+    const { project, admin } = await projectWithTeam(ctx);
+
+    const language = await request(ctx.app)
+      .patch(`/api/v1/projects/${project.id}`)
+      .set("Authorization", admin.auth)
+      .send({ defaultCodeMixLanguage: "en" });
+    expect(language.status).toBe(200);
+    expect(projectResponseSchema.parse(language.body).project.defaultCodeMixLanguage).toBe("en");
+
+    const rename = await request(ctx.app)
+      .patch(`/api/v1/projects/${project.id}`)
+      .set("Authorization", admin.auth)
+      .send({ name: "Renamed" });
+    expect(rename.status).toBe(403);
+    expect(apiErrorSchema.parse(rename.body).error.code).toBe("FORBIDDEN");
+  });
+
+  it("keeps project administration away from annotators", async () => {
+    const ctx = testApp();
+    const { project, annotator } = await projectWithTeam(ctx);
+    for (const path of ["members", "member-candidates?role=annotator"]) {
+      const res = await request(ctx.app)
+        .get(`/api/v1/projects/${project.id}/${path}`)
+        .set("Authorization", annotator.auth);
+      expect(res.status).toBe(403);
+    }
+    const update = await request(ctx.app)
+      .patch(`/api/v1/projects/${project.id}`)
+      .set("Authorization", annotator.auth)
+      .send({ defaultCodeMixLanguage: "hi" });
+    expect(update.status).toBe(403);
+  });
+
+  it("deletes a project together with its tasks and their audio", async () => {
+    const ctx = testApp();
+    const { project, superAdmin, admin } = await projectWithTeam(ctx);
+    const task = await uploadTask(ctx, admin.auth, project.id);
+    const storage = createObjectStorage(ctx.storageConfig);
+    const [key] = await ctx.services.tasks.storageKeysForProject(project.id);
+    expect(key).toBeDefined();
+
+    const removed = await request(ctx.app)
+      .delete(`/api/v1/projects/${project.id}`)
+      .set("Authorization", superAdmin.auth);
+    expect(removed.status).toBe(204);
+
+    await request(ctx.app)
+      .get(`/api/v1/tasks/${task.id}`)
+      .set("Authorization", superAdmin.auth)
+      .expect(404);
+    expect(await storage.stat(key ?? "")).toBeNull();
+  });
+
+  it("lets only the super admin delete a project", async () => {
+    const ctx = testApp();
+    const { project, admin } = await projectWithTeam(ctx);
+    const res = await request(ctx.app)
+      .delete(`/api/v1/projects/${project.id}`)
+      .set("Authorization", admin.auth);
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("project members", () => {
+  it("lets the super admin add admins and annotators", async () => {
+    const ctx = testApp();
+    const { project, superAdmin } = await projectWithTeam(ctx);
+    for (const role of ["admin", "annotator"] as const) {
+      const { user } = await signedInAccount(ctx, { role });
+      const res = await request(ctx.app)
+        .post(`/api/v1/projects/${project.id}/members`)
+        .set("Authorization", superAdmin.auth)
+        .send({ userId: user.id });
+      expect(res.status).toBe(201);
+    }
+  });
+
+  it("lets project admins add annotators but not other admins", async () => {
+    const ctx = testApp();
+    const { project, admin } = await projectWithTeam(ctx);
+    const newcomer = await signedInAccount(ctx, { role: "annotator" });
+    const otherAdmin = await signedInAccount(ctx, { role: "admin" });
+
+    const candidates = await request(ctx.app)
+      .get(`/api/v1/projects/${project.id}/member-candidates?role=annotator`)
+      .set("Authorization", admin.auth);
+    expect(candidates.status).toBe(200);
+    expect(JSON.stringify(candidates.body)).toContain(newcomer.user.id);
+
+    await request(ctx.app)
+      .post(`/api/v1/projects/${project.id}/members`)
+      .set("Authorization", admin.auth)
+      .send({ userId: newcomer.user.id })
+      .expect(201);
+
+    const addAdmin = await request(ctx.app)
+      .post(`/api/v1/projects/${project.id}/members`)
+      .set("Authorization", admin.auth)
+      .send({ userId: otherAdmin.user.id });
+    expect(addAdmin.status).toBe(403);
+
+    const adminCandidates = await request(ctx.app)
+      .get(`/api/v1/projects/${project.id}/member-candidates?role=admin`)
+      .set("Authorization", admin.auth);
+    expect(adminCandidates.status).toBe(403);
+  });
+
+  it("refuses pending accounts, super admins and people who are already members", async () => {
+    const ctx = testApp();
+    const { project, superAdmin, annotator } = await projectWithTeam(ctx);
+    const pending = await signedInAccount(ctx, { role: "annotator", status: "pending" });
+
+    const add = (userId: string) =>
+      request(ctx.app)
+        .post(`/api/v1/projects/${project.id}/members`)
+        .set("Authorization", superAdmin.auth)
+        .send({ userId });
+
+    expect((await add(pending.user.id)).status).toBe(422);
+    expect((await add(superAdmin.user.id)).status).toBe(422);
+    expect((await add(annotator.user.id)).status).toBe(409);
+  });
+
+  it("unassigns an annotator's unfinished tasks when they leave, keeping completed ones", async () => {
+    const ctx = testApp();
+    const { project, superAdmin, admin, annotator } = await projectWithTeam(ctx);
+    const refs = { projectId: project.id, createdBy: superAdmin.user.id };
+    const mine = { assigneeId: annotator.user.id };
+    const assigned = await insertTask(ctx.db, refs, { ...mine, status: "assigned" });
+    const started = await insertTask(ctx.db, refs, { ...mine, status: "in_progress" });
+    const done = await insertTask(ctx.db, refs, {
+      ...mine,
+      status: "completed",
+      completedAt: new Date(),
+    });
+
+    const res = await request(ctx.app)
+      .delete(`/api/v1/projects/${project.id}/members/${annotator.user.id}`)
+      .set("Authorization", admin.auth);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ unassignedTasks: 2 });
+
+    for (const task of [assigned, started]) {
+      const record = await ctx.services.tasks.findAccessible(task.id, superAdmin.user);
+      expect(record?.task).toMatchObject({ status: "unassigned", assigneeId: null });
+    }
+    const kept = await ctx.services.tasks.findAccessible(done.id, superAdmin.user);
+    expect(kept?.task).toMatchObject({ status: "completed", assigneeId: annotator.user.id });
+
+    await request(ctx.app)
+      .get(`/api/v1/projects/${project.id}`)
+      .set("Authorization", annotator.auth)
+      .expect(404);
+  });
+
+  it("lists members with their roles", async () => {
+    const ctx = testApp();
+    const { project, admin, annotator } = await projectWithTeam(ctx);
+    const res = await request(ctx.app)
+      .get(`/api/v1/projects/${project.id}/members`)
+      .set("Authorization", admin.auth);
+    expect(res.status).toBe(200);
+    const ids = (res.body as { members: { user: { id: string } }[] }).members.map((m) => m.user.id);
+    expect(ids).toEqual(expect.arrayContaining([admin.user.id, annotator.user.id]));
+  });
+
+  it("lets a project admin remove only annotators", async () => {
+    const ctx = testApp();
+    const { project, superAdmin, admin } = await projectWithTeam(ctx);
+    const secondAdmin = await signedInAccount(ctx, { role: "admin" });
+    await insertMember(ctx.db, project.id, secondAdmin.user.id, superAdmin.user.id);
+
+    const res = await request(ctx.app)
+      .delete(`/api/v1/projects/${project.id}/members/${secondAdmin.user.id}`)
+      .set("Authorization", admin.auth);
+    expect(res.status).toBe(403);
+  });
+});

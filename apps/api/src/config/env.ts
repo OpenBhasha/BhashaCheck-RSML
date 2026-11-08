@@ -5,6 +5,13 @@ function optional<T extends z.ZodType>(schema: T) {
   return z.preprocess((value) => (value === "" ? undefined : value), schema.optional());
 }
 
+const booleanFlag = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((value) => value === "true");
+
+const MEBIBYTE = 1024 * 1024;
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -24,6 +31,20 @@ const envSchema = z
     SUPER_ADMIN_NAME: z.string().trim().min(1).max(200).default("Super Admin"),
     SUPER_ADMIN_EMAIL: optional(emailSchema),
     SUPER_ADMIN_PASSWORD: optional(newPasswordSchema),
+    S3_ENDPOINT: optional(z.url()),
+    S3_PUBLIC_ENDPOINT: optional(z.url()),
+    S3_REGION: z.string().min(1).default("us-east-1"),
+    S3_BUCKET: z.string().min(3).max(63),
+    S3_ACCESS_KEY_ID: z.string().min(1),
+    S3_SECRET_ACCESS_KEY: z.string().min(1),
+    S3_FORCE_PATH_STYLE: booleanFlag,
+    MAX_AUDIO_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(500 * MEBIBYTE),
+    UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+    AUDIO_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(43200).default(3600),
   })
   .refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
     message: "JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ",
@@ -49,6 +70,19 @@ export type AuthConfig = {
   secureCookies: boolean;
 };
 
+export type StorageConfig = {
+  endpoint: string | undefined;
+  publicEndpoint: string | undefined;
+  region: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  forcePathStyle: boolean;
+  maxAudioBytes: number;
+  uploadUrlTtlSeconds: number;
+  audioUrlTtlSeconds: number;
+};
+
 export type SuperAdminSeed = {
   name: string;
   email: string;
@@ -63,6 +97,7 @@ export type Config = {
   trustProxyHops: number;
   logLevel: Env["LOG_LEVEL"];
   auth: AuthConfig;
+  storage: StorageConfig;
   superAdmin: SuperAdminSeed | null;
 };
 
@@ -87,6 +122,18 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
       bcryptRounds: parsed.BCRYPT_ROUNDS,
       rateLimitMax: parsed.AUTH_RATE_LIMIT_MAX,
       secureCookies: parsed.NODE_ENV === "production",
+    },
+    storage: {
+      endpoint: parsed.S3_ENDPOINT,
+      publicEndpoint: parsed.S3_PUBLIC_ENDPOINT,
+      region: parsed.S3_REGION,
+      bucket: parsed.S3_BUCKET,
+      accessKeyId: parsed.S3_ACCESS_KEY_ID,
+      secretAccessKey: parsed.S3_SECRET_ACCESS_KEY,
+      forcePathStyle: parsed.S3_FORCE_PATH_STYLE,
+      maxAudioBytes: parsed.MAX_AUDIO_BYTES,
+      uploadUrlTtlSeconds: parsed.UPLOAD_URL_TTL_SECONDS,
+      audioUrlTtlSeconds: parsed.AUDIO_URL_TTL_SECONDS,
     },
     superAdmin:
       parsed.SUPER_ADMIN_EMAIL && parsed.SUPER_ADMIN_PASSWORD

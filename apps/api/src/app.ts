@@ -13,6 +13,8 @@ import type { Logger } from "./lib/logger";
 import { authRoutes } from "./modules/auth/auth.routes";
 import { metaRoutes } from "./modules/meta/meta.routes";
 import { preferencesRoutes } from "./modules/preferences/preferences.routes";
+import { projectRoutes } from "./modules/projects/projects.routes";
+import { projectTaskRoutes, taskRoutes } from "./modules/tasks/tasks.routes";
 import { meRoutes, userAdminRoutes } from "./modules/users/users.routes";
 import type { Services } from "./services";
 
@@ -54,6 +56,15 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
   );
   api.use("/me", meRoutes({ users: services.users, authenticate, config: config.auth }));
   api.use("/users", userAdminRoutes({ users: services.users, authenticate }));
+  api.use(
+    "/projects",
+    projectRoutes({
+      projects: services.projects,
+      authenticate,
+      nested: [projectTaskRoutes({ tasks: services.tasks })],
+    }),
+  );
+  api.use("/tasks", taskRoutes({ tasks: services.tasks, authenticate }));
   app.use("/api/v1", api);
 
   app.use(notFound);

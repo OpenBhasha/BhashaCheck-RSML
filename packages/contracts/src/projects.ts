@@ -1,0 +1,95 @@
+import { z } from "zod";
+import { assignableRoleSchema, userRoleSchema, userStatusSchema } from "./users";
+
+export const PROJECT_ACCESS = ["manage", "annotate"] as const;
+export const projectAccessSchema = z.enum(PROJECT_ACCESS);
+export type ProjectAccess = z.infer<typeof projectAccessSchema>;
+
+export const projectNameSchema = z.string().trim().min(1).max(200);
+export const projectDescriptionSchema = z.string().trim().max(2000);
+export const languageCodeSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(32)
+  .regex(/^[\w-]+$/, "Use letters, digits, - and _ only");
+
+export const taskCountsSchema = z.object({
+  total: z.int().min(0),
+  unassigned: z.int().min(0),
+  assigned: z.int().min(0),
+  inProgress: z.int().min(0),
+  completed: z.int().min(0),
+});
+export type TaskCounts = z.infer<typeof taskCountsSchema>;
+
+export const projectSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  description: z.string(),
+  defaultCodeMixLanguage: z.string().nullable(),
+  access: projectAccessSchema,
+  taskCounts: taskCountsSchema,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export type Project = z.infer<typeof projectSchema>;
+
+export const projectResponseSchema = z.object({ project: projectSchema });
+export type ProjectResponse = z.infer<typeof projectResponseSchema>;
+
+export const projectsResponseSchema = z.object({ projects: z.array(projectSchema) });
+export type ProjectsResponse = z.infer<typeof projectsResponseSchema>;
+
+export const projectIdParamsSchema = z.object({ projectId: z.uuid() });
+
+export const createProjectRequestSchema = z.object({
+  name: projectNameSchema,
+  description: projectDescriptionSchema.default(""),
+});
+export type CreateProjectRequest = z.infer<typeof createProjectRequestSchema>;
+
+export const updateProjectRequestSchema = z
+  .object({
+    name: projectNameSchema.optional(),
+    description: projectDescriptionSchema.optional(),
+    defaultCodeMixLanguage: languageCodeSchema.nullable().optional(),
+  })
+  .refine((patch) => Object.values(patch).some((value) => value !== undefined), {
+    message: "Change at least one field",
+  });
+export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;
+
+export const memberUserSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.string(),
+  role: userRoleSchema,
+  status: userStatusSchema,
+});
+export type MemberUser = z.infer<typeof memberUserSchema>;
+
+export const memberSchema = z.object({
+  user: memberUserSchema,
+  addedAt: z.iso.datetime(),
+});
+export type Member = z.infer<typeof memberSchema>;
+
+export const membersResponseSchema = z.object({ members: z.array(memberSchema) });
+export type MembersResponse = z.infer<typeof membersResponseSchema>;
+
+export const memberResponseSchema = z.object({ member: memberSchema });
+export type MemberResponse = z.infer<typeof memberResponseSchema>;
+
+export const addMemberRequestSchema = z.object({ userId: z.uuid() });
+export type AddMemberRequest = z.infer<typeof addMemberRequestSchema>;
+
+export const memberParamsSchema = z.object({ projectId: z.uuid(), userId: z.uuid() });
+
+export const memberCandidatesQuerySchema = z.object({ role: assignableRoleSchema });
+
+export const memberCandidatesResponseSchema = z.object({ users: z.array(memberUserSchema) });
+export type MemberCandidatesResponse = z.infer<typeof memberCandidatesResponseSchema>;
+
+export const removeMemberResponseSchema = z.object({ unassignedTasks: z.int().min(0) });
+export type RemoveMemberResponse = z.infer<typeof removeMemberResponseSchema>;

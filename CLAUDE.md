@@ -56,13 +56,23 @@ The owner writes a lot of this code themselves and **owns every decision**. Clau
   - `apps/web` Next.js app: sign in, sign up, awaiting approval, profile, user admin, projects placeholder;
   - Dockerfiles for both apps;
   - `docs/deploy.md` (Dokploy, two subdomains, watch paths).
-- Next: slice 2, projects and members (API increment 3 + its UI). Tag sets need Step 0 `rsml/core`; projects and members don't.
+- Done, slices 2 + 3: projects, members, storage, tasks:
+  - API: `modules/{access,projects,tasks}`, `lib/storage.ts` (S3), `lib/audioProbe.ts` (music-metadata), `http/middleware/scope.ts` (`loadProject`, `loadTask`, `requireManage`);
+  - web: projects list, project page (tasks + upload, members, settings), task page with audio player;
+  - local S3 = RustFS in docker compose; `pnpm storage:setup` creates the bucket and its CORS rule.
+- Next: slice 4, the task editor. Start from `docs/handoff.md` §2.
+- Scoped routes: project routes run `loadProject`, task routes run `loadTask`. Read them with `projectScope(req)` / `taskScope(req)` (`{project|task, access}`); guard admin actions with `requireManage`. New routes under `/projects/:projectId` go into the `nested` list in `app.ts`.
 - Build order: vertical slices (D-047). Each slice ships a backend increment together with its UI.
 - Wiring: services are created once in `src/services.ts` (`createServices`). `createApp` receives them, and so do `server.ts` and tests. New modules add their service there.
 - Protected routes: `router.use(authenticate, requireApproved, requireRole(...))`; read the caller with `authUser(req)`.
 - Docker is started by the owner (it needs admin rights). If Postgres is unreachable, ask them; never launch Docker Desktop yourself.
 - Git: commit increments straight to `main` (D-040). Push only when asked.
-- Test helpers: `useTestApp()` (app + throwaway DB), `factories.ts` (`insertUser`, `insertProject`, `insertTask`), `assertions.ts` (`expectViolation(query, constraintName)`).
+- Test helpers:
+  - `useTestApp()`: app + throwaway DB + throwaway S3 bucket;
+  - `factories.ts`: `insertUser`, `insertProject`, `insertMember`, `insertTask`;
+  - `scenario.ts`: `projectWithTeam()` gives a project with a signed-in super admin, admin and annotator, each with `.auth`;
+  - `uploads.ts`: `makeWav(ms)`, `uploadTask()`, the real presign → PUT → confirm flow;
+  - `assertions.ts`: `expectViolation(query, constraintName)`.
 - Blocked: Step 0, `rsml/core` in the rsml library repo (not in this workspace). `/meta` will gain `rsmlVersion` then.
 
 Update this section when a phase completes.
@@ -76,7 +86,8 @@ Run from the repo root.
 | Command                             | What it does                                                                      |
 | ----------------------------------- | --------------------------------------------------------------------------------- |
 | `pnpm install`                      | Install everything                                                                |
-| `pnpm db:up` / `pnpm db:down`       | Start / stop local Postgres (Docker). Needed for `dev` and `test`.                |
+| `pnpm db:up` / `pnpm db:down`       | Start / stop local Postgres + S3 (RustFS on :9000). Needed for `dev` and `test`.  |
+| `pnpm storage:setup`                | Create the S3 bucket from `.env` and apply its CORS rule (once per environment)   |
 | `pnpm dev`                          | API with watch mode on `PORT` (default 4000)                                      |
 | `pnpm dev:web`                      | Next.js web app on port 3000 (talks to the API at `API_PUBLIC_URL`)               |
 | `pnpm docker:api` / `docker:web`    | Build the production images locally (same Dockerfiles Dokploy uses)               |

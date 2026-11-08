@@ -1,0 +1,174 @@
+import type { AssignableRole, TaskCounts } from "@bhashacheck/contracts";
+import { and, asc, desc, eq, getTableColumns, notExists, type SQL, sql } from "drizzle-orm";
+import type { Executor } from "../../db/client";
+import { single } from "../../db/rows";
+import { projectMembers, projects, tasks, users } from "../../db/schema";
+
+export type ProjectRow = typeof projects.$inferSelect;
+export type NewProject = typeof projects.$inferInsert;
+export type ProjectPatch = Partial<
+  Pick<NewProject, "name" | "description" | "defaultCodeMixLanguage">
+>;
+export type ProjectWithCounts = ProjectRow & { taskCounts: TaskCounts };
+
+export type MemberRecord = {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    role: (typeof users.$inferSelect)["role"];
+    status: (typeof users.$inferSelect)["status"];
+  };
+  addedAt: Date;
+};
+
+const memberUserColumns = {
+  id: users.id,
+  name: users.name,
+  email: users.email,
+  role: users.role,
+  status: users.status,
+};
+
+function countWhere(status: string): SQL<number> {
+  return sql<number>`(count(${tasks.id}) filter (where ${tasks.status} = ${status}))::int`;
+}
+
+const countColumns = {
+  total: sql<number>`count(${tasks.id})::int`,
+  unassigned: countWhere("unassigned"),
+  assigned: countWhere("assigned"),
+  inProgress: countWhere("in_progress"),
+  completed: countWhere("completed"),
+};
+
+export type ProjectListScope =
+  { kind: "all" } | { kind: "member"; userId: string; onlyOwnTasks: boolean };
+
+export async function listProjectsWithCounts(
+  executor: Executor,
+  scope: ProjectListScope,
+  projectId?: string,
+): Promise<ProjectWithCounts[]> {
+  const taskJoin =
+    scope.kind === "member" && scope.onlyOwnTasks
+      ? and(eq(tasks.projectId, projects.id), eq(tasks.assigneeId, scope.userId))
+      : eq(tasks.projectId, projects.id);
+  const conditions: SQL[] = [];
+  if (projectId) conditions.push(eq(projects.id, projectId));
+
+  const base = executor
+    .select({ project: getTableColumns(projects), counts: countColumns })
+    .from(projects)
+    .leftJoin(tasks, taskJoin);
+  const scoped =
+    scope.kind === "member"
+      ? base.innerJoin(
+          projectMembers,
+          and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, scope.userId)),
+        )
+      : base;
+  const rows = await scoped
+    .where(and(...conditions))
+    .groupBy(projects.id)
+    .orderBy(desc(projects.updatedAt));
+  return rows.map((row) => ({ ...row.project, taskCounts: row.counts }));
+}
+
+export async function findProject(executor: Executor, id: string): Promise<ProjectRow | undefined> {
+  const [project] = await executor.select().from(projects).where(eq(projects.id, id));
+  return project;
+}
+
+export async function insertProject(executor: Executor, values: NewProject): Promise<ProjectRow> {
+  return single(await executor.insert(projects).values(values).returning());
+}
+
+export async function updateProject(
+  executor: Executor,
+  id: string,
+  patch: ProjectPatch,
+): Promise<ProjectRow | undefined> {
+  const [project] = await executor
+    .update(projects)
+    .set(patch)
+    .where(eq(projects.id, id))
+    .returning();
+  return project;
+}
+
+export async function deleteProject(executor: Executor, id: string): Promise<void> {
+  await executor.delete(projects).where(eq(projects.id, id));
+}
+
+export async function listMembers(executor: Executor, projectId: string): Promise<MemberRecord[]> {
+  return executor
+    .select({ user: memberUserColumns, addedAt: projectMembers.addedAt })
+    .from(projectMembers)
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(eq(projectMembers.projectId, projectId))
+    .orderBy(asc(users.role), asc(users.name));
+}
+
+export async function findMember(
+  executor: Executor,
+  projectId: string,
+  userId: string,
+): Promise<MemberRecord | undefined> {
+  const [member] = await executor
+    .select({ user: memberUserColumns, addedAt: projectMembers.addedAt })
+    .from(projectMembers)
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+  return member;
+}
+
+export async function insertMember(
+  executor: Executor,
+  values: typeof projectMembers.$inferInsert,
+): Promise<void> {
+  await executor.insert(projectMembers).values(values);
+}
+
+export async function deleteMember(
+  executor: Executor,
+  projectId: string,
+  userId: string,
+): Promise<void> {
+  await executor
+    .delete(projectMembers)
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+}
+
+export async function listMemberCandidates(
+  executor: Executor,
+  projectId: string,
+  role: AssignableRole,
+): Promise<MemberRecord["user"][]> {
+  return executor
+    .select(memberUserColumns)
+    .from(users)
+    .where(
+      and(
+        eq(users.role, role),
+        eq(users.status, "approved"),
+        notExists(
+          executor
+            .select({ userId: projectMembers.userId })
+            .from(projectMembers)
+            .where(
+              and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, users.id)),
+            ),
+        ),
+      ),
+    )
+    .orderBy(asc(users.name));
+}
+
+export async function findMemberUser(
+  executor: Executor,
+  userId: string,
+): Promise<MemberRecord["user"] | undefined> {
+  const [user] = await executor.select(memberUserColumns).from(users).where(eq(users.id, userId));
+  return user;
+}

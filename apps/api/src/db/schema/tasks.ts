@@ -1,3 +1,4 @@
+import { TASK_STATUSES } from "@bhashacheck/contracts";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -13,12 +14,7 @@ import {
 import { users } from "./accounts";
 import { projects } from "./projects";
 
-export const taskStatus = pgEnum("task_status", [
-  "unassigned",
-  "assigned",
-  "in_progress",
-  "completed",
-]);
+export const taskStatus = pgEnum("task_status", TASK_STATUSES);
 
 export const tasks = pgTable(
   "tasks",

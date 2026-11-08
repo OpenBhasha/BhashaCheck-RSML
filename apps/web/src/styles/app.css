@@ -418,3 +418,210 @@ main {
 .toast-warn {
   background: #7a4a00;
 }
+
+.dropzone {
+  border: 2px dashed #c9c3da;
+  border-radius: var(--radius);
+  padding: 28px 18px;
+  cursor: pointer;
+  transition: 0.15s;
+  background: #fbfaff;
+  text-align: center;
+}
+
+.dropzone:hover,
+.dropzone.dragover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dropzone .bi {
+  font-size: 34px;
+  color: var(--accent);
+}
+
+.dz-title {
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.dz-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.upload-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upload-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+
+.upload-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-state {
+  color: var(--muted);
+}
+
+.upload-failed .upload-state {
+  color: var(--err);
+}
+
+.upload-done .upload-state {
+  color: var(--ok);
+}
+
+.upload-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  background: var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.upload-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+.upload-failed .upload-bar span {
+  background: var(--err);
+}
+
+.upload-done .upload-bar span {
+  background: var(--ok);
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.project-card {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  color: inherit;
+  text-decoration: none;
+  transition: 0.15s;
+}
+
+.project-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 4px 16px rgba(91, 60, 196, 0.08);
+}
+
+.project-card-name {
+  font-weight: 650;
+  font-size: 16px;
+}
+
+.project-card-desc {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.project-card-stats,
+.count-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.project-card-stats {
+  margin-top: 12px;
+}
+
+.project-card-stats strong,
+.count-strip strong {
+  color: var(--ink);
+}
+
+.section-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+
+.section-tabs a {
+  padding: 8px 14px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.section-tabs a:hover {
+  color: var(--accent-ink);
+}
+
+.section-tabs a.active {
+  color: var(--accent-ink);
+  border-bottom-color: var(--accent);
+}
+
+.status-badge.task-unassigned {
+  background: var(--paper);
+  color: var(--muted);
+}
+
+.status-badge.task-assigned {
+  background: #e8f0fe;
+  color: #2457c5;
+}
+
+.status-badge.task-in_progress {
+  background: #fff3df;
+  color: var(--warn);
+}
+
+.status-badge.task-completed {
+  background: #e3f5ec;
+  color: var(--ok);
+}
+
+.add-member-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.add-member-row > .form-select {
+  width: auto;
+}
+
+.settings-stack {
+  max-width: 560px;
+}
+
+.danger-panel {
+  border-color: #f0c9c9;
+}
+
+.task-audio {
+  width: 100%;
+}

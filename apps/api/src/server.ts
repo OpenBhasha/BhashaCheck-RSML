@@ -3,6 +3,7 @@ import { createApp } from "./app";
 import { loadConfig } from "./config/env";
 import { migrateDatabase, openDatabase } from "./db/client";
 import { createLogger } from "./lib/logger";
+import { createObjectStorage } from "./lib/storage";
 import { createServices } from "./services";
 
 const config = loadConfig(process.env);
@@ -11,7 +12,13 @@ const logger = createLogger(config);
 const database = openDatabase(config.databaseUrl, logger);
 await migrateDatabase(database.db, path.resolve(import.meta.dirname, "../drizzle"));
 
-const services = createServices(database.db, config.auth);
+const services = createServices({
+  db: database.db,
+  storage: createObjectStorage(config.storage),
+  logger,
+  auth: config.auth,
+  storageConfig: config.storage,
+});
 
 if (config.superAdmin) {
   const outcome = await services.users.seedSuperAdmin(config.superAdmin);

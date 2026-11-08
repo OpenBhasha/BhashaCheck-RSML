@@ -15,5 +15,16 @@ services:
       timeout: 3s
       retries: 30
 
+  s3:
+    image: rustfs/rustfs:1.0.4
+    environment:
+      RUSTFS_ACCESS_KEY: bhashacheck
+      RUSTFS_SECRET_KEY: bhashacheck-dev-secret
+    ports:
+      - "9000:9000"
+    volumes:
+      - s3data:/data
+
 volumes:
   pgdata:
+  s3data:
