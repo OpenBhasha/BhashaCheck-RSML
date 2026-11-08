@@ -11,6 +11,7 @@ const envSchema = z
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     WEB_ORIGIN: z.url().default("http://localhost:3000"),
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
@@ -59,6 +60,7 @@ export type Config = {
   port: number;
   databaseUrl: string;
   webOrigin: string;
+  trustProxyHops: number;
   logLevel: Env["LOG_LEVEL"];
   auth: AuthConfig;
   superAdmin: SuperAdminSeed | null;
@@ -75,6 +77,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     port: parsed.PORT,
     databaseUrl: parsed.DATABASE_URL,
     webOrigin: parsed.WEB_ORIGIN,
+    trustProxyHops: parsed.TRUST_PROXY_HOPS,
     logLevel: parsed.LOG_LEVEL,
     auth: {
       jwtAccessSecret: parsed.JWT_ACCESS_SECRET,

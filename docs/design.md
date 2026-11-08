@@ -187,14 +187,14 @@ Limits: JSON 1 MB; audio 500 MB; transcript 10 MB; segment `rsml` 20,000 chars; 
 
 ### User administration (super admin)
 
-| Method | Path                        | Notes                      |
-| ------ | --------------------------- | -------------------------- |
-| GET    | `/users?status=&role=`      | list                       |
-| POST   | `/users/:userId/approve`    | `{role: 'admin'            | 'annotator'}` **(proposed)** |
-| POST   | `/users/:userId/reject`     |                            |
-| POST   | `/users/:userId/deactivate` | revokes all refresh tokens |
-| POST   | `/users/:userId/reactivate` |                            |
-| PATCH  | `/users/:userId`            | `{role}`                   |
+| Method | Path                        | Notes                                    |
+| ------ | --------------------------- | ---------------------------------------- |
+| GET    | `/users?status=&role=`      | list                                     |
+| POST   | `/users/:userId/approve`    | `{role: 'admin' \| 'annotator'}` (D-042) |
+| POST   | `/users/:userId/reject`     |                                          |
+| POST   | `/users/:userId/deactivate` | revokes all refresh tokens               |
+| POST   | `/users/:userId/reactivate` |                                          |
+| PATCH  | `/users/:userId`            | `{role}`                                 |
 
 ### Projects and members
 
@@ -221,7 +221,7 @@ Limits: JSON 1 MB; audio 500 MB; transcript 10 MB; segment `rsml` 20,000 chars; 
 | GET    | `/tasks/:taskId`                                 | can open          | aggregate `{task, project settings, speakers, segments, tagSets, audioUrl}`  |
 | PATCH  | `/tasks/:taskId`                                 | admin/SA          | `{name}`                                                                     |
 | DELETE | `/tasks/:taskId`                                 | admin/SA          | deletes the audio object too                                                 |
-| POST   | `/tasks/:taskId/assign`                          | admin/SA          | `{userId                                                                     | null}`; the user must be an annotator member of the project |
+| POST   | `/tasks/:taskId/assign`                          | admin/SA          | `{userId \| null}`; the user must be an annotator member of the project      |
 | POST   | `/tasks/:taskId/start`                           | assignee/admin/SA | `assigned → in_progress`                                                     |
 | POST   | `/tasks/:taskId/submit`                          | assignee/admin/SA | `in_progress → completed`                                                    |
 | POST   | `/tasks/:taskId/reopen`                          | admin/SA          | `completed → assigned`                                                       |
@@ -243,7 +243,7 @@ Illegal transitions return 409. Editing segments of an `assigned` task moves it 
 | GET            | `/tasks/:taskId/segments/:segmentId/revisions`       | newest first                                                                                       |
 | GET            | `/tasks/:taskId/revisions?cursor=`                   | task-wide activity, paginated                                                                      |
 | POST           | `/tasks/:taskId/transcript-import`                   | multipart `file` + `replaceExisting` → `{segmentsImported, configApplied, configError?, warnings}` |
-| GET            | `/tasks/:taskId/export?format=rsml                   | srt`                                                                                               | attachment |
+| GET            | `/tasks/:taskId/export?format=rsml\|srt`             | attachment                                                                                         |
 | GET            | `/tasks/:taskId/insights`                            | tag frequencies                                                                                    |
 | POST           | `/tasks/:taskId/segmentation-jobs`                   | `{replaceExisting}` → 202 `Job`                                                                    |
 | GET            | `/tasks/:taskId/segmentation-jobs/:jobId`            | status                                                                                             |
@@ -336,7 +336,25 @@ Segment rules are unchanged from v1:
 7. **`rsml-format`, then import/export** (task and project).
 8. **Insights.**
 9. **Segmentation** (runner, decode, detector).
-10. **Dockerfile, CI** (Postgres service), deploy notes.
+10. **CI** (Postgres service). Dockerfiles and Dokploy notes ✅ (`docs/deploy.md`).
+
+From phase 3 onward, work ships as **vertical slices** (D-047): each backend phase lands with its web UI.
+
+| Slice | API                                                           | Web                                                  |
+| ----- | ------------------------------------------------------------- | ---------------------------------------------------- |
+| 1 ✅  | auth, accounts (phase 3)                                      | sign in/up, awaiting approval, profile, user admin   |
+| 2     | projects and members (phase 4, without tag sets)              | projects list, project page, member management       |
+| 3     | storage and tasks (phase 5)                                   | task upload, task list, assignment                   |
+| 4     | task editor (phase 6)                                         | the ported Lite editor: waveform, segments, speakers |
+| 5     | rsml-format, import/export, tag sets, insights (needs Step 0) | setup screen, settings drawer, insights              |
+| 6     | segmentation (phase 9)                                        | "auto-segment" with progress                         |
+
+## 8a. Web app (`apps/web`)
+
+- Next.js 16 App Router; signed-in pages render on the client because the refresh cookie lives on the API host (D-045, D-049).
+- Talks to the API only through `src/lib/api` (REST + JSON; Bearer access token; refresh cookie for `/auth/*`). Audio will stream from signed storage URLs; VAD progress is polled.
+- UI is a faithful port of Lite with Bootstrap 5 (D-046); data via TanStack Query; forms via react-hook-form + contracts schemas (D-048).
+- Deployment: `docs/deploy.md` (Dokploy, `app.<domain>` + `api.<domain>`, watch paths).
 
 ---
 
@@ -350,7 +368,7 @@ Segment rules are unchanged from v1:
 | Client VAD                                                 | Server job per task                     |
 | Segments: add/delete/edit/merge/split/verify-all/flag/note | Per task, transactional, with revisions |
 | Speakers, fill-unassigned                                  | Per task                                |
-| Tag sets, accents, code-mix language                       | Per project (D-032 proposed)            |
+| Tag sets, accents, code-mix language                       | Per project (D-032)                     |
 | Insights                                                   | Per task                                |
 | UI preferences in localStorage                             | Per user                                |
 

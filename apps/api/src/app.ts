@@ -16,7 +16,7 @@ import { preferencesRoutes } from "./modules/preferences/preferences.routes";
 import { meRoutes, userAdminRoutes } from "./modules/users/users.routes";
 import type { Services } from "./services";
 
-export type AppConfig = Pick<Config, "webOrigin" | "auth">;
+export type AppConfig = Pick<Config, "webOrigin" | "trustProxyHops" | "auth">;
 
 export type AppDeps = {
   config: AppConfig;
@@ -27,6 +27,7 @@ export type AppDeps = {
 
 export function createApp({ config, db, logger, services }: AppDeps): Express {
   const app = express();
+  app.set("trust proxy", config.trustProxyHops);
 
   app.use(
     pinoHttp({

@@ -60,6 +60,23 @@ Format for new entries:
 
 ## Proposed, awaiting owner confirmation
 
+### D-049 — Web app and deployment implementation choices (slice 1)
+
+- Date: 2026-11-09 · Status: proposed
+- Decision:
+  - **Framework:** Next.js 16 App Router, React 19, TypeScript, in `apps/web`. Linted with the root ESLint config, extended with `@next/eslint-plugin-next` (core-web-vitals) and `eslint-plugin-react-hooks` (React Compiler rules).
+  - **Signed-in pages render in the browser.** The refresh cookie lives on the API host (D-044), so the Next.js server can't see it. Route guards are client components: `(app)/layout.tsx` sends signed-out users to `/login` and unapproved ones to `/pending`.
+  - **The API URL is read at runtime** from `API_PUBLIC_URL` in the root layout, so one image works in every environment.
+  - **Auth client** (`src/lib/api/client.ts`):
+    - the access token is held in memory only;
+    - a 401 triggers one refresh and a retry;
+    - refreshes are deduplicated within a tab and serialised across tabs with `navigator.locks` (fixes D-042's two-tab race).
+  - **Session** (`src/lib/session.tsx`) is a TanStack query (`["session"]`) restored from the refresh cookie on load; no effects.
+  - **Sign-up then signs in automatically** and lands on `/pending`.
+  - **Styling:** Bootstrap 5.3 + bootstrap-icons from npm, plus `src/styles/app.css` ported from Lite (same tokens, header, cards, toasts), with Bootstrap's primary colour mapped to Lite's purple.
+  - **Docker:** both images build from the repo root on `node:24-slim` and run as the non-root `node` user. The API image uses `pnpm deploy --prod`; the web image uses Next.js `standalone` output. The API image has a built-in health check.
+  - **API changes for hosting:** `TRUST_PROXY_HOPS` (1 behind Dokploy) for correct client IPs; CORS with credentials is limited to `WEB_ORIGIN` (tested).
+
 ### D-041 — Schema implementation choices (increment 1)
 
 - Date: 2026-11-08 · Status: proposed
@@ -87,7 +104,7 @@ Format for new entries:
   - **Pending accounts can sign in.** With an approval-pending account, only `GET /auth/me`, `/auth/refresh` and `/auth/logout` work; everything else is 403 `FORBIDDEN`. Rejected and deactivated accounts get 403 at login and on every request. `FORBIDDEN` was added to `ERROR_CODES`.
   - **The refresh token is itself a signed JWT** (claims: `sub`, `jti` = the `refresh_tokens.id`, `fam` = family). Its separate secret and audience mean it can never be used as an access token. Only its sha256 is stored; claiming a token is one atomic `UPDATE … WHERE revoked_at IS NULL`.
   - **Reuse detection** revokes only that login's family. The user's other devices stay signed in.
-  - **Known limitation:** two tabs refreshing at the same instant with the same cookie look like reuse and sign that login out. The web app should refresh through a single shared promise.
+  - **Two tabs refreshing at once** would look like reuse. Resolved in the web app (D-049): refreshes are serialised across tabs with the Web Locks API, so the second tab always presents the already-rotated cookie.
   - **Password change** (`PATCH /me/password`) revokes every refresh token, starts a new login, and returns `{accessToken}` plus a new cookie. A wrong current password is 422 `RULE_VIOLATION` (not 401, so the web app doesn't treat it as an expired session).
   - **Accounts can't be created or modified as super admin through the API.** `approve`/`PATCH` accept only `admin|annotator`; actions on a super admin return 409.
   - **Status transitions:**
@@ -135,6 +152,37 @@ Format for new entries:
 ---
 
 ## Decided
+
+### D-048 — Frontend libraries
+
+- Date: 2026-11-09 · Status: decided
+- Decision: TanStack Query for server data; react-hook-form + zod (the shared contract schemas) for forms; react-select styled like Bootstrap for searchable dropdowns (replaces Lite's jQuery + select2; added when the first searchable dropdown is built).
+
+### D-047 — Build order: vertical slices
+
+- Date: 2026-11-09 · Status: decided
+- Decision: each slice delivers a backend increment together with its UI and is deployable. Slice 1 is the auth screens and user admin. Then come projects and members, tasks and upload, the editor, import/export, and VAD.
+
+### D-046 — UI port: faithful, Bootstrap 5
+
+- Date: 2026-11-09 · Status: decided
+- Decision: rebuild Lite's interface as React components with Bootstrap 5 and Lite's own CSS, so annotators keep the editor they know.
+
+### D-045 — Web and API on two subdomains
+
+- Date: 2026-11-09 · Status: decided
+- Decision: `app.<domain>` serves the web app and `api.<domain>` the API. They must share a parent domain (same-site), so the `SameSite=Lax` refresh cookie works; CORS with credentials allows only `WEB_ORIGIN`.
+
+### D-044 — Deployment target: Dokploy
+
+- Date: 2026-11-09 · Status: decided
+- Decision: the API and web app are deployed as two Dokploy applications with Dockerfile builds, plus a Dokploy-managed PostgreSQL. Setup: `docs/deploy.md`.
+
+### D-043 — Monorepo with Dokploy watch paths
+
+- Date: 2026-11-09 · Status: decided
+- Context: a commit to the monorepo shouldn't redeploy both apps.
+- Decision: keep one repository. Each Dokploy app watches only its own folder plus shared files (`apps/api/**` or `apps/web/**`, `packages/**`, lockfile and root configs), so unrelated commits don't redeploy it. Keeping one repo preserves the shared `@bhashacheck/contracts` package.
 
 ### D-038 — The super admin is seeded from environment variables
 

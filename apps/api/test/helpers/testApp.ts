@@ -13,6 +13,7 @@ const ADMIN_URL =
 
 export const testConfig: AppConfig = {
   webOrigin: "http://localhost:3000",
+  trustProxyHops: 0,
   auth: {
     jwtAccessSecret: "test-access-secret-that-is-long-enough-123",
     jwtRefreshSecret: "test-refresh-secret-that-is-long-enough-456",

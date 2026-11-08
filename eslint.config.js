@@ -1,5 +1,7 @@
 import js from "@eslint/js";
+import nextPlugin from "@next/eslint-plugin-next";
 import prettier from "eslint-config-prettier";
+import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
@@ -10,6 +12,8 @@ export default tseslint.config(
       "**/coverage/**",
       "**/data/**",
       "apps/api/drizzle/**",
+      "apps/web/.next/**",
+      "apps/web/next-env.d.ts",
     ],
   },
   js.configs.recommended,
@@ -31,6 +35,15 @@ export default tseslint.config(
       "no-console": "error",
       eqeqeq: ["error", "always"],
     },
+  },
+  {
+    files: ["apps/web/**/*.{ts,tsx}"],
+    ...reactHooks.configs.flat.recommended,
+  },
+  {
+    files: ["apps/web/**/*.{ts,tsx}"],
+    ...nextPlugin.configs["core-web-vitals"],
+    settings: { next: { rootDir: "apps/web" } },
   },
   {
     files: ["**/*.js"],

@@ -49,14 +49,18 @@ The owner writes a lot of this code themselves and **owns every decision**. Clau
   - `preferences/` module;
   - `http/middleware/auth.ts`;
   - super admin seed at boot.
-- Next: increment 3, projects and members, project settings, tag sets (tag sets need Step 0 `rsml/core`; projects and members don't).
+- Done, slice 1 (web + deploy):
+  - `apps/web` Next.js app: sign in, sign up, awaiting approval, profile, user admin, projects placeholder;
+  - Dockerfiles for both apps;
+  - `docs/deploy.md` (Dokploy, two subdomains, watch paths).
+- Next: slice 2, projects and members (API increment 3 + its UI). Tag sets need Step 0 `rsml/core`; projects and members don't.
+- Build order: vertical slices (D-047). Each slice ships a backend increment together with its UI.
 - Wiring: services are created once in `src/services.ts` (`createServices`). `createApp` receives them, and so do `server.ts` and tests. New modules add their service there.
 - Protected routes: `router.use(authenticate, requireApproved, requireRole(...))`; read the caller with `authUser(req)`.
 - Docker is started by the owner (it needs admin rights). If Postgres is unreachable, ask them; never launch Docker Desktop yourself.
 - Git: commit increments straight to `main` (D-040). Push only when asked.
 - Test helpers: `useTestApp()` (app + throwaway DB), `factories.ts` (`insertUser`, `insertProject`, `insertTask`), `assertions.ts` (`expectViolation(query, constraintName)`).
 - Blocked: Step 0, `rsml/core` in the rsml library repo (not in this workspace). `/meta` will gain `rsmlVersion` then.
-- Not started: `apps/web` (Next.js frontend).
 
 Update this section when a phase completes.
 
@@ -71,6 +75,8 @@ Run from the repo root.
 | `pnpm install`                      | Install everything                                                                |
 | `pnpm db:up` / `pnpm db:down`       | Start / stop local Postgres (Docker). Needed for `dev` and `test`.                |
 | `pnpm dev`                          | API with watch mode on `PORT` (default 4000)                                      |
+| `pnpm dev:web`                      | Next.js web app on port 3000 (talks to the API at `API_PUBLIC_URL`)               |
+| `pnpm docker:api` / `docker:web`    | Build the production images locally (same Dockerfiles Dokploy uses)               |
 | `pnpm test`                         | All tests (Vitest)                                                                |
 | `pnpm typecheck`                    | `tsc --noEmit` in every package                                                   |
 | `pnpm lint` / `pnpm lint:fix`       | ESLint (type-aware)                                                               |
@@ -86,7 +92,13 @@ Environment: copy `apps/api/.env.example` to `apps/api/.env` (`DATABASE_URL` is 
 ## 4. Repository layout
 
 ```
-apps/api/                 Express API (the only deployable)
+apps/web/                 Next.js 16 web app (App Router), deployed separately
+  src/app/                routes; (app)/ = signed-in area guarded by (app)/layout.tsx
+  src/lib/api/            client.ts (fetch + token refresh), endpoints.ts (typed API calls), context.tsx
+  src/lib/session.tsx     session as a TanStack query; useSession()
+  src/components/         shared UI (header, forms, toasts, navigation)
+  src/styles/app.css      Lite's design tokens and components, ported
+apps/api/                 Express API, deployed separately
   src/server.ts           process entry: config → logger → Pool + migrations → listen → shutdown
   src/app.ts              createApp(deps): middleware chain + routers. No side effects.
   src/config/env.ts       zod-validated env → typed Config (camelCase)
@@ -99,9 +111,18 @@ apps/api/                 Express API (the only deployable)
   test/                   Vitest + supertest; helpers/ for shared setup
 packages/contracts/       zod schemas + inferred types shared by API and web. No runtime deps besides zod.
 packages/rsml-format/     pure RSML/SRT codec. No I/O, no DB, no Express.
-docs/                     design.md, decisions.md
+docs/                     design.md, decisions.md, deploy.md
 docker-compose.yml        local Postgres for dev and tests
 ```
+
+**Web app rules**
+
+- Every call to the API goes through `endpoints.ts` with a contracts schema for the response. Never call `fetch` directly from a component.
+- Server data lives in TanStack Query (query keys start with the resource name, e.g. `["users", filter]`); mutations invalidate the keys they change.
+- Forms use react-hook-form with `zodResolver(<contracts schema>)`; show server errors with `errorMessage(error)` or map them to a field.
+- Pages under `(app)/` are client components; the layout already guarantees an approved, signed-in user.
+- Port UI from `../BhashaCheck-Lite/web/` faithfully (D-046): reuse its markup structure, class names and CSS in `app.css`, swapping jQuery and DOM code for React.
+- No `useEffect` that sets state on mount; use queries, event handlers or derived values (the React Compiler lint rules enforce this).
 
 Workspace packages export TypeScript source (`"exports": "./src/index.ts"`). There is no package build step: `tsx` runs them in dev and `tsup` bundles them into the API.
 
