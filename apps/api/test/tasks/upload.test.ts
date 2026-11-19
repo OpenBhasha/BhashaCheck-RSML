@@ -44,7 +44,13 @@ describe("task upload", () => {
       .set("Authorization", admin.auth);
     expect(detail.status).toBe(200);
     const { audio, project: summary } = taskDetailResponseSchema.parse(detail.body);
-    expect(summary).toEqual({ id: project.id, name: project.name, access: "manage" });
+    expect(summary).toEqual({
+      id: project.id,
+      name: project.name,
+      access: "manage",
+      defaultCodeMixLanguage: null,
+      tagOverrides: {},
+    });
 
     const range = await fetch(audio.url, { headers: { Range: "bytes=0-43" } });
     expect(range.status).toBe(206);

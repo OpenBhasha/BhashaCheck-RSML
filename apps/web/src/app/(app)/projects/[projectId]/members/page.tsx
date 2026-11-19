@@ -1,6 +1,6 @@
 "use client";
 
-import type { AssignableRole, Member, MemberUser } from "@bhashacheck/contracts";
+import type { AssignableRole, Member, MemberRole, MemberUser } from "@bhashacheck/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -10,25 +10,36 @@ import { LoadingScreen } from "@/components/navigation";
 import { useToast } from "@/components/toasts";
 import { useApi } from "@/lib/api/context";
 import { projectsApi } from "@/lib/api/endpoints";
-import { ROLE_LABELS } from "@/lib/labels";
+import { MEMBER_ROLE_LABELS } from "@/lib/labels";
 import { queryKeys, useProject, useProjectMembers } from "@/lib/queries";
 import { selectTheme } from "@/lib/selectTheme";
 import { useSession } from "@/lib/session";
 
 type CandidateOption = { value: string; label: string; user: MemberUser };
 
+const ACCOUNT_ROLE: Record<MemberRole, AssignableRole> = {
+  admin: "admin",
+  annotator: "annotator",
+  reviewer: "annotator",
+};
+
+function parseMemberRole(value: string): MemberRole {
+  return value === "admin" || value === "reviewer" ? value : "annotator";
+}
+
 function AddMember({ projectId, canAddAdmins }: { projectId: string; canAddAdmins: boolean }) {
   const api = useApi();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [role, setRole] = useState<AssignableRole>("annotator");
+  const [role, setRole] = useState<MemberRole>("annotator");
   const [selected, setSelected] = useState<CandidateOption | null>(null);
+  const accountRole = ACCOUNT_ROLE[role];
   const candidates = useQuery({
-    queryKey: queryKeys.candidates(projectId, role),
-    queryFn: () => projectsApi.candidates(api, projectId, role),
+    queryKey: queryKeys.candidates(projectId, accountRole),
+    queryFn: () => projectsApi.candidates(api, projectId, accountRole),
   });
   const add = useMutation({
-    mutationFn: (userId: string) => projectsApi.addMember(api, projectId, userId),
+    mutationFn: (userId: string) => projectsApi.addMember(api, projectId, { userId, role }),
     onSuccess: async ({ member }) => {
       toast(`${member.user.name} joined the project.`, "success");
       setSelected(null);
@@ -47,20 +58,19 @@ function AddMember({ projectId, canAddAdmins }: { projectId: string; canAddAdmin
     <div className="panel mb-3">
       <h3>Add people</h3>
       <div className="add-member-row">
-        {canAddAdmins ? (
-          <select
-            className="form-select"
-            aria-label="Role to add"
-            value={role}
-            onChange={(event) => {
-              setRole(event.target.value === "admin" ? "admin" : "annotator");
-              setSelected(null);
-            }}
-          >
-            <option value="annotator">Annotators</option>
-            <option value="admin">Admins</option>
-          </select>
-        ) : null}
+        <select
+          className="form-select"
+          aria-label="Role to add"
+          value={role}
+          onChange={(event) => {
+            setRole(parseMemberRole(event.target.value));
+            setSelected(null);
+          }}
+        >
+          <option value="annotator">Annotators</option>
+          <option value="reviewer">Reviewers</option>
+          {canAddAdmins ? <option value="admin">Admins</option> : null}
+        </select>
         <div className="flex-grow-1">
           <Select<CandidateOption>
             inputId="member-search"
@@ -69,7 +79,7 @@ function AddMember({ projectId, canAddAdmins }: { projectId: string; canAddAdmin
             value={selected}
             onChange={setSelected}
             isLoading={candidates.isPending}
-            placeholder={`Search approved ${role === "admin" ? "admins" : "annotators"}…`}
+            placeholder={`Search approved ${accountRole === "admin" ? "admins" : "annotator accounts"}…`}
             noOptionsMessage={() => "Nobody left to add"}
             theme={selectTheme}
           />
@@ -102,7 +112,7 @@ function MemberRow({
         <div className="fw-semibold">{member.user.name}</div>
         <div className="small muted">{member.user.email}</div>
       </td>
-      <td>{ROLE_LABELS[member.user.role]}</td>
+      <td>{MEMBER_ROLE_LABELS[member.role]}</td>
       <td className="small muted">{new Date(member.addedAt).toLocaleDateString()}</td>
       <td>
         <div className="row-actions">
@@ -174,7 +184,7 @@ export default function ProjectMembersPage() {
                 <MemberRow
                   key={member.user.id}
                   member={member}
-                  removable={isSuperAdmin || member.user.role === "annotator"}
+                  removable={isSuperAdmin || member.role !== "admin"}
                   onRemove={(target) => {
                     const message = `Remove ${target.user.name} from this project? Their unfinished tasks will be unassigned.`;
                     if (window.confirm(message)) remove.mutate(target);

@@ -1,3 +1,4 @@
+import { REVISION_ACTIONS, SPEAKER_GENDERS, type SegmentSnapshot } from "@bhashacheck/contracts";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -17,25 +18,9 @@ import {
 import { users } from "./accounts";
 import { tasks } from "./tasks";
 
-export const speakerGender = pgEnum("speaker_gender", ["male", "female", "other", "unspecified"]);
+export const speakerGender = pgEnum("speaker_gender", SPEAKER_GENDERS);
 
-export const revisionAction = pgEnum("revision_action", [
-  "create",
-  "update",
-  "delete",
-  "merge",
-  "split",
-]);
-
-export type SegmentSnapshot = {
-  startMs: number;
-  endMs: number;
-  rsml: string;
-  speakerId: number | null;
-  verified: boolean;
-  flagged: boolean;
-  note: string;
-};
+export const revisionAction = pgEnum("revision_action", REVISION_ACTIONS);
 
 export const speakers = pgTable(
   "speakers",

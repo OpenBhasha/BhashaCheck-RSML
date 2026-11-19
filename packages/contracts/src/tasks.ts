@@ -1,19 +1,30 @@
 import { z } from "zod";
+import { projectAccessSchema, tagOverridesSchema } from "./projects";
+import { segmentSchema } from "./segments";
+import { speakerSchema } from "./speakers";
 
 export const TASK_STATUSES = ["unassigned", "assigned", "in_progress", "completed"] as const;
 export const taskStatusSchema = z.enum(TASK_STATUSES);
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 
+export const TASK_STAGES = ["transcription", "verification"] as const;
+export const taskStageSchema = z.enum(TASK_STAGES);
+export type TaskStage = z.infer<typeof taskStageSchema>;
+
 export const AUDIO_CONTENT_TYPE = /^(audio\/[\w.+-]+|video\/webm|application\/ogg)$/;
 
 export const taskNameSchema = z.string().trim().min(1).max(200);
+
+const taskPersonSchema = z.object({ id: z.uuid(), name: z.string() });
 
 export const taskSchema = z.object({
   id: z.uuid(),
   projectId: z.uuid(),
   name: z.string(),
+  stage: taskStageSchema,
   status: taskStatusSchema,
-  assignee: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  assignee: taskPersonSchema.nullable(),
+  reviewer: taskPersonSchema.nullable(),
   audio: z.object({
     originalName: z.string(),
     mimeType: z.string(),
@@ -34,14 +45,24 @@ export type TasksResponse = z.infer<typeof tasksResponseSchema>;
 
 export const taskDetailResponseSchema = z.object({
   task: taskSchema,
-  project: z.object({ id: z.uuid(), name: z.string(), access: z.enum(["manage", "annotate"]) }),
+  project: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    access: projectAccessSchema,
+    defaultCodeMixLanguage: z.string().nullable(),
+    tagOverrides: tagOverridesSchema,
+  }),
   audio: z.object({ url: z.string(), expiresAt: z.iso.datetime() }),
+  speakers: z.array(speakerSchema),
+  segments: z.array(segmentSchema),
+  canEdit: z.boolean(),
 });
 export type TaskDetailResponse = z.infer<typeof taskDetailResponseSchema>;
 
 export const taskIdParamsSchema = z.object({ taskId: z.uuid() });
 
 export const listTasksQuerySchema = z.object({
+  stage: taskStageSchema.optional(),
   status: taskStatusSchema.optional(),
   assigneeId: z.uuid().optional(),
 });

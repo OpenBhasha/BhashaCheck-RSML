@@ -1,28 +1,46 @@
-import type { TaskStatus } from "@bhashacheck/contracts";
-import { and, asc, eq, getTableColumns, inArray, type SQL } from "drizzle-orm";
-import type { Executor } from "../../db/client";
+import type { TaskStage, TaskStatus } from "@bhashacheck/contracts";
+import { and, asc, eq, getTableColumns, inArray, type SQL, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import type { Executor, Tx } from "../../db/client";
 import { single } from "../../db/rows";
-import { projectMembers, projects, tasks, users } from "../../db/schema";
+import { projects, tasks, users } from "../../db/schema";
 
 export type NewTask = typeof tasks.$inferInsert;
-export type TaskPatch = Partial<Pick<NewTask, "name" | "status" | "assigneeId" | "completedAt">>;
+export type TaskPatch = Partial<
+  Pick<NewTask, "name" | "stage" | "status" | "assigneeId" | "reviewerId" | "completedAt">
+>;
+export type TaskGuard = { stage: TaskStage; statuses: readonly TaskStatus[] };
+export type LockedTask = Pick<
+  typeof tasks.$inferSelect,
+  "id" | "projectId" | "stage" | "status" | "assigneeId" | "reviewerId" | "audioDurationMs"
+>;
 export type TaskRecord = typeof tasks.$inferSelect & {
   assigneeName: string | null;
+  reviewerName: string | null;
   projectName: string;
 };
-
-const recordColumns = {
-  ...getTableColumns(tasks),
-  assigneeName: users.name,
-  projectName: projects.name,
+export type TaskFilter = {
+  stage?: TaskStage | undefined;
+  status?: TaskStatus | undefined;
+  assigneeId?: string | undefined;
+  reviewerId?: string | undefined;
 };
+
+const assignee = alias(users, "assignee");
+const reviewer = alias(users, "reviewer");
 
 function selectRecords(executor: Executor) {
   return executor
-    .select(recordColumns)
+    .select({
+      ...getTableColumns(tasks),
+      assigneeName: assignee.name,
+      reviewerName: reviewer.name,
+      projectName: projects.name,
+    })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .leftJoin(users, eq(users.id, tasks.assigneeId));
+    .leftJoin(assignee, eq(assignee.id, tasks.assigneeId))
+    .leftJoin(reviewer, eq(reviewer.id, tasks.reviewerId));
 }
 
 export async function insertTask(executor: Executor, values: NewTask): Promise<string> {
@@ -40,24 +58,54 @@ export async function findTaskRecord(
 export async function listTaskRecords(
   executor: Executor,
   projectId: string,
-  filter: { status?: TaskStatus | undefined; assigneeId?: string | undefined },
+  filter: TaskFilter,
 ): Promise<TaskRecord[]> {
   const conditions: SQL[] = [eq(tasks.projectId, projectId)];
+  if (filter.stage) conditions.push(eq(tasks.stage, filter.stage));
   if (filter.status) conditions.push(eq(tasks.status, filter.status));
   if (filter.assigneeId) conditions.push(eq(tasks.assigneeId, filter.assigneeId));
+  if (filter.reviewerId) conditions.push(eq(tasks.reviewerId, filter.reviewerId));
   return selectRecords(executor)
     .where(and(...conditions))
     .orderBy(asc(tasks.createdAt), asc(tasks.id));
+}
+
+export async function lockTask(tx: Tx, id: string): Promise<LockedTask | undefined> {
+  const [task] = await tx
+    .select({
+      id: tasks.id,
+      projectId: tasks.projectId,
+      stage: tasks.stage,
+      status: tasks.status,
+      assigneeId: tasks.assigneeId,
+      reviewerId: tasks.reviewerId,
+      audioDurationMs: tasks.audioDurationMs,
+    })
+    .from(tasks)
+    .where(eq(tasks.id, id))
+    .for("update");
+  return task;
+}
+
+export async function takeNextSpeakerId(tx: Tx, id: string): Promise<number> {
+  const rows = await tx
+    .update(tasks)
+    .set({ nextSpeakerId: sql`${tasks.nextSpeakerId} + 1` })
+    .where(eq(tasks.id, id))
+    .returning({ speakerId: sql<number>`${tasks.nextSpeakerId} - 1` });
+  return single(rows).speakerId;
 }
 
 export async function updateTask(
   executor: Executor,
   id: string,
   patch: TaskPatch,
-  onlyIfStatusIn?: readonly TaskStatus[],
+  guard?: TaskGuard,
 ): Promise<boolean> {
   const conditions: SQL[] = [eq(tasks.id, id)];
-  if (onlyIfStatusIn) conditions.push(inArray(tasks.status, [...onlyIfStatusIn]));
+  if (guard) {
+    conditions.push(eq(tasks.stage, guard.stage), inArray(tasks.status, [...guard.statuses]));
+  }
   const updated = await executor
     .update(tasks)
     .set(patch)
@@ -74,53 +122,68 @@ export async function deleteTask(executor: Executor, id: string): Promise<string
   return deleted?.storageKey;
 }
 
-export async function unassignUnfinishedTasks(
+const UNFINISHED: readonly TaskStatus[] = ["assigned", "in_progress"];
+
+export async function releaseAnnotator(
   executor: Executor,
   projectId: string,
   userId: string,
 ): Promise<number> {
-  const unassigned = await executor
+  const released = await executor
     .update(tasks)
     .set({ status: "unassigned", assigneeId: null })
     .where(
       and(
         eq(tasks.projectId, projectId),
         eq(tasks.assigneeId, userId),
-        inArray(tasks.status, ["assigned", "in_progress"]),
+        eq(tasks.stage, "transcription"),
+        inArray(tasks.status, [...UNFINISHED]),
       ),
     )
     .returning({ id: tasks.id });
-  return unassigned.length;
+  return released.length;
 }
 
-export async function storageKeysForProject(
+export async function releaseReviewer(
   executor: Executor,
   projectId: string,
-): Promise<string[]> {
-  const rows = await executor
-    .select({ key: tasks.audioStorageKey })
+  userId: string,
+): Promise<number> {
+  const reviewing = await executor
+    .update(tasks)
+    .set({ status: "unassigned", reviewerId: null })
+    .where(
+      and(
+        eq(tasks.projectId, projectId),
+        eq(tasks.reviewerId, userId),
+        eq(tasks.stage, "verification"),
+        inArray(tasks.status, [...UNFINISHED]),
+      ),
+    )
+    .returning({ id: tasks.id });
+  await executor
+    .update(tasks)
+    .set({ reviewerId: null })
+    .where(
+      and(
+        eq(tasks.projectId, projectId),
+        eq(tasks.reviewerId, userId),
+        eq(tasks.stage, "transcription"),
+      ),
+    );
+  return reviewing.length;
+}
+
+export async function listTaskFiles(
+  executor: Executor,
+  projectId: string,
+): Promise<{ id: string; audioStorageKey: string }[]> {
+  return executor
+    .select({ id: tasks.id, audioStorageKey: tasks.audioStorageKey })
     .from(tasks)
     .where(eq(tasks.projectId, projectId));
-  return rows.map((row) => row.key);
 }
 
 export async function storageKeyInUse(executor: Executor, key: string): Promise<boolean> {
   return (await executor.$count(tasks, eq(tasks.audioStorageKey, key))) > 0;
-}
-
-export async function isAssignableAnnotator(
-  executor: Executor,
-  projectId: string,
-  userId: string,
-): Promise<boolean> {
-  const [match] = await executor
-    .select({ id: users.id })
-    .from(users)
-    .innerJoin(
-      projectMembers,
-      and(eq(projectMembers.userId, users.id), eq(projectMembers.projectId, projectId)),
-    )
-    .where(and(eq(users.id, userId), eq(users.role, "annotator"), eq(users.status, "approved")))
-    .limit(1);
-  return match !== undefined;
 }

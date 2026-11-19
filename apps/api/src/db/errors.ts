@@ -9,3 +9,8 @@ export function isUniqueViolation(err: unknown, constraint: string): boolean {
   const cause = postgresCause(err);
   return cause?.code === "23505" && cause.constraint === constraint;
 }
+
+export function isForeignKeyViolation(err: unknown, constraint: string): boolean {
+  const cause = postgresCause(err);
+  return cause?.code === "23503" && cause.constraint === constraint;
+}

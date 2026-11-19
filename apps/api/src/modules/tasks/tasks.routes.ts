@@ -16,9 +16,11 @@ export function projectTaskRoutes({ tasks }: { tasks: TasksService }): Router {
 export function taskRoutes({
   tasks,
   authenticate,
+  nested,
 }: {
   tasks: TasksService;
   authenticate: RequestHandler;
+  nested: readonly Router[];
 }): Router {
   const router = Router();
   const controller = createTaskController(tasks);
@@ -26,13 +28,9 @@ export function taskRoutes({
 
   router.use(authenticate, requireApproved);
   scoped.use(loadTask(tasks));
-  scoped.get("/", controller.get);
   scoped.patch("/", requireManage, controller.rename);
   scoped.delete("/", requireManage, controller.remove);
-  scoped.post("/assign", requireManage, controller.assign);
-  scoped.post("/start", controller.start);
-  scoped.post("/submit", controller.submit);
-  scoped.post("/reopen", requireManage, controller.reopen);
+  for (const child of nested) scoped.use(child);
   router.use("/:taskId", scoped);
   return router;
 }

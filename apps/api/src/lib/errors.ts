@@ -67,3 +67,9 @@ export class RuleViolationError extends AppError {
     super(422, "RULE_VIOLATION", message, details);
   }
 }
+
+export class StorageWriteError extends AppError {
+  constructor(message: string) {
+    super(500, "INTERNAL", message);
+  }
+}

@@ -1,0 +1,36 @@
+1
+00:00:00,000 --> 00:00:01,234
+primary=1|verified=1|flagged=0|note=
+నమస్కారం !en[hello](hello)
+
+2
+00:00:04,500 --> 00:00:06,250
+primary=2|verified=0|flagged=1|note=check\nthis \\ one
+second line @umm
+
+3
+01:02:05,007 --> 01:02:06,000
+primary=|verified=0|flagged=0|note=
+
+
+# BhashaCheck config
+[versions]
+bhashacheck = 0.1.0
+rsml = 3.4.0
+
+[settings]
+default_code_mixing_language = en
+
+[speakers]
+1 = female, te
+2 = male
+
+[tags]
+hesitations = @umm, @uhh
+
+[languages]
+en = English
+te = Telugu
+
+[entities]
+GPE = Geo Political Entity

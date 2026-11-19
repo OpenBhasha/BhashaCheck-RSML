@@ -22,6 +22,7 @@ export type ObjectStorage = {
   presignDownload: (key: string) => Promise<SignedUrl>;
   stat: (key: string) => Promise<StoredObject | null>;
   openStream: (key: string) => Promise<ReadableStream<Uint8Array>>;
+  putText: (key: string, text: string, contentType: string) => Promise<void>;
   remove: (keys: readonly string[]) => Promise<void>;
   ensureBucket: (allowedOrigins: readonly string[]) => Promise<void>;
 };
@@ -91,6 +92,12 @@ export function createObjectStorage(config: StorageConfig): ObjectStorage {
       const object = await client.send(new GetObjectCommand({ Bucket, Key: key }));
       if (!object.Body) throw new Error(`Object ${key} has no body`);
       return object.Body.transformToWebStream();
+    },
+
+    putText: async (key, text, contentType) => {
+      await client.send(
+        new PutObjectCommand({ Bucket, Key: key, Body: text, ContentType: contentType }),
+      );
     },
 
     remove: async (keys) => {

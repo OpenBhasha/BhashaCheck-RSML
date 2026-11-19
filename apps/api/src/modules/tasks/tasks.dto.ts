@@ -1,16 +1,19 @@
 import type { Task } from "@bhashacheck/contracts";
 import type { TaskRecord } from "./tasks.repository";
 
+function person(id: string | null, name: string | null): Task["assignee"] {
+  return id && name ? { id, name } : null;
+}
+
 export function toTaskDto(record: TaskRecord): Task {
   return {
     id: record.id,
     projectId: record.projectId,
     name: record.name,
+    stage: record.stage,
     status: record.status,
-    assignee:
-      record.assigneeId && record.assigneeName
-        ? { id: record.assigneeId, name: record.assigneeName }
-        : null,
+    assignee: person(record.assigneeId, record.assigneeName),
+    reviewer: person(record.reviewerId, record.reviewerName),
     audio: {
       originalName: record.audioOriginalName,
       mimeType: record.audioMimeType,

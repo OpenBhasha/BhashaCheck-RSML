@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { MemberRole } from "@bhashacheck/contracts";
 import type { Db } from "../../src/db/client";
 import { single } from "../../src/db/rows";
 import { projectMembers, projects, tasks, users } from "../../src/db/schema";
@@ -26,8 +27,11 @@ export async function insertProject(
   return single(await db.insert(projects).values(values).returning());
 }
 
-export async function insertMember(db: Db, projectId: string, userId: string, addedBy: string) {
-  await db.insert(projectMembers).values({ projectId, userId, addedBy });
+export async function insertMember(
+  db: Db,
+  member: { projectId: string; userId: string; role: MemberRole; addedBy: string },
+) {
+  await db.insert(projectMembers).values(member);
 }
 
 export async function insertTask(

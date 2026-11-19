@@ -1,0 +1,210 @@
+import type {
+  CreateSegmentRequest,
+  SegmentSnapshot,
+  UpdateSegmentRequest,
+} from "@bhashacheck/contracts";
+import type { Db, Executor, Tx } from "../../db/client";
+import { isForeignKeyViolation } from "../../db/errors";
+import { NotFoundError, RuleViolationError } from "../../lib/errors";
+import type { RevisionEntry, RevisionsService } from "../revisions/revisions.service";
+import type { TaskScope, TasksService } from "../tasks/tasks.service";
+import type { PublicUser } from "../users/users.repository";
+import {
+  deleteSegment,
+  findNextSegment,
+  findSegment,
+  findSegmentsWithSpeaker,
+  findSegmentsWithVerified,
+  insertSegment,
+  listSegments,
+  type SegmentRow,
+  snapshotOf,
+  updateSegment,
+  updateSegments,
+} from "./segments.repository";
+import {
+  applyPatch,
+  assertMinimumLength,
+  assertSplitPoint,
+  clampTime,
+  mergeSnapshots,
+  sameSnapshot,
+} from "./segments.rules";
+
+export type SegmentsService = {
+  list: (taskId: string, executor?: Executor) => Promise<SegmentRow[]>;
+  create: (
+    scope: TaskScope,
+    editor: PublicUser,
+    input: CreateSegmentRequest,
+  ) => Promise<SegmentRow>;
+  update: (
+    scope: TaskScope,
+    editor: PublicUser,
+    segmentId: string,
+    patch: UpdateSegmentRequest,
+  ) => Promise<SegmentRow>;
+  remove: (scope: TaskScope, editor: PublicUser, segmentId: string) => Promise<void>;
+  mergeNext: (
+    scope: TaskScope,
+    editor: PublicUser,
+    segmentId: string,
+  ) => Promise<{ segment: SegmentRow; removedId: string }>;
+  split: (
+    scope: TaskScope,
+    editor: PublicUser,
+    segmentId: string,
+    atMs: number,
+  ) => Promise<{ updated: SegmentRow; created: SegmentRow }>;
+  verifyAll: (scope: TaskScope, editor: PublicUser, verified: boolean) => Promise<number>;
+  reassignSpeaker: (
+    tx: Tx,
+    taskId: string,
+    editorId: string,
+    from: number | null,
+    to: number | null,
+  ) => Promise<number>;
+};
+
+async function withSpeakerCheck<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (err) {
+    if (isForeignKeyViolation(err, "segments_speaker_fk")) {
+      throw new RuleViolationError("That speaker isn't part of this task");
+    }
+    throw err;
+  }
+}
+
+function updateEntry(row: SegmentRow): RevisionEntry {
+  return { segmentId: row.id, action: "update", previous: snapshotOf(row) };
+}
+
+export function createSegmentsService({
+  db,
+  tasks,
+  revisions,
+}: {
+  db: Db;
+  tasks: TasksService;
+  revisions: RevisionsService;
+}): SegmentsService {
+  async function requireSegment(tx: Tx, taskId: string, segmentId: string): Promise<SegmentRow> {
+    const segment = await findSegment(tx, taskId, segmentId);
+    if (!segment) throw new NotFoundError("Segment not found");
+    return segment;
+  }
+
+  async function changeMany(
+    tx: Tx,
+    taskId: string,
+    editorId: string,
+    targets: SegmentRow[],
+    change: Partial<SegmentSnapshot>,
+  ): Promise<number> {
+    await revisions.record(tx, taskId, editorId, targets.map(updateEntry));
+    await updateSegments(
+      tx,
+      taskId,
+      targets.map((row) => row.id),
+      { ...change, updatedBy: editorId },
+    );
+    return targets.length;
+  }
+
+  return {
+    list: (taskId, executor = db) => listSegments(executor, taskId),
+
+    create: (scope, editor, input) =>
+      withSpeakerCheck(
+        tasks.edit(scope, editor, async (tx, locked) => {
+          const startMs = clampTime(input.startMs, locked.audioDurationMs);
+          const endMs = clampTime(input.endMs, locked.audioDurationMs);
+          assertMinimumLength(startMs, endMs);
+          const segment = await insertSegment(tx, {
+            taskId: locked.id,
+            startMs,
+            endMs,
+            speakerId: input.speakerId === undefined ? "default" : input.speakerId,
+            updatedBy: editor.id,
+          });
+          await revisions.record(tx, locked.id, editor.id, [
+            { segmentId: segment.id, action: "create", previous: null },
+          ]);
+          return segment;
+        }),
+      ),
+
+    update: (scope, editor, segmentId, patch) =>
+      withSpeakerCheck(
+        tasks.edit(scope, editor, async (tx, locked) => {
+          const current = await requireSegment(tx, locked.id, segmentId);
+          const next = applyPatch(snapshotOf(current), patch, locked.audioDurationMs);
+          if (sameSnapshot(snapshotOf(current), next)) return current;
+          await revisions.record(tx, locked.id, editor.id, [updateEntry(current)]);
+          return updateSegment(tx, locked.id, segmentId, { ...next, updatedBy: editor.id });
+        }),
+      ),
+
+    remove: (scope, editor, segmentId) =>
+      tasks.edit(scope, editor, async (tx, locked) => {
+        const current = await requireSegment(tx, locked.id, segmentId);
+        await revisions.record(tx, locked.id, editor.id, [
+          { segmentId, action: "delete", previous: snapshotOf(current) },
+        ]);
+        await deleteSegment(tx, locked.id, segmentId);
+      }),
+
+    mergeNext: (scope, editor, segmentId) =>
+      tasks.edit(scope, editor, async (tx, locked) => {
+        const current = await requireSegment(tx, locked.id, segmentId);
+        const next = await findNextSegment(tx, current);
+        if (!next) throw new RuleViolationError("The last segment has nothing after it to merge");
+        await revisions.record(tx, locked.id, editor.id, [
+          { segmentId: current.id, action: "merge", previous: snapshotOf(current) },
+          { segmentId: next.id, action: "delete", previous: snapshotOf(next) },
+        ]);
+        await deleteSegment(tx, locked.id, next.id);
+        const segment = await updateSegment(tx, locked.id, current.id, {
+          ...mergeSnapshots(snapshotOf(current), snapshotOf(next)),
+          updatedBy: editor.id,
+        });
+        return { segment, removedId: next.id };
+      }),
+
+    split: (scope, editor, segmentId, atMs) =>
+      tasks.edit(scope, editor, async (tx, locked) => {
+        const current = await requireSegment(tx, locked.id, segmentId);
+        assertSplitPoint(snapshotOf(current), atMs);
+        const updated = await updateSegment(tx, locked.id, current.id, {
+          endMs: atMs,
+          verified: false,
+          updatedBy: editor.id,
+        });
+        const created = await insertSegment(tx, {
+          taskId: locked.id,
+          startMs: atMs,
+          endMs: current.endMs,
+          speakerId: current.speakerId,
+          updatedBy: editor.id,
+        });
+        await revisions.record(tx, locked.id, editor.id, [
+          { segmentId: current.id, action: "split", previous: snapshotOf(current) },
+          { segmentId: created.id, action: "create", previous: null },
+        ]);
+        return { updated, created };
+      }),
+
+    verifyAll: (scope, editor, verified) =>
+      tasks.edit(scope, editor, async (tx, locked) => {
+        const targets = await findSegmentsWithVerified(tx, locked.id, !verified);
+        return changeMany(tx, locked.id, editor.id, targets, { verified });
+      }),
+
+    reassignSpeaker: async (tx, taskId, editorId, from, to) => {
+      const targets = await findSegmentsWithSpeaker(tx, taskId, from);
+      return changeMany(tx, taskId, editorId, targets, { speakerId: to });
+    },
+  };
+}

@@ -1,0 +1,390 @@
+"use client";
+
+import {
+  MIN_SEGMENT_MS,
+  PLAYBACK_SPEEDS,
+  type Segment,
+  type Speaker,
+  type TaskDetailResponse,
+} from "@bhashacheck/contracts";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { errorMessage } from "@/components/forms";
+import { useToast } from "@/components/toasts";
+import { usePreferences } from "@/lib/preferences";
+import { queryKeys } from "@/lib/queries";
+import { EditorToolbar } from "./editorToolbar";
+import { FlagModal } from "./flagModal";
+import { regionLabel } from "./labels";
+import { createPlayheadStore } from "./playhead";
+import { SegmentList } from "./segmentList";
+import type { RowHandlers } from "./segmentRow";
+import { ShortcutsModal } from "./shortcutsModal";
+import { SpeakerModal } from "./speakerModal";
+import { SpeakersDrawer } from "./speakersDrawer";
+import { TaskHeader } from "./taskHeader";
+import { useAutosave } from "./useAutosave";
+import { useEditorActions } from "./useEditorActions";
+import { useEditorShortcuts } from "./useEditorShortcuts";
+import { useRowActivation } from "./useRowActivation";
+import { type EditorSnapshot, useSegmentNavigation } from "./useSegmentNavigation";
+import { useWaveform } from "./useWaveform";
+import { WaveformPanel } from "./waveformPanel";
+import type { WaveformPlayer } from "./waveformPlayer";
+
+const NEW_SEGMENT_MIN_SPAN_MS = 1000;
+const FIRST_SEGMENT_SPAN_MS = 2000;
+
+type Modal =
+  | { kind: "shortcuts" }
+  | { kind: "settings" }
+  | { kind: "flag"; segmentId: string }
+  | {
+      kind: "speaker";
+      speaker: Speaker | null;
+      forSegmentId: string | null;
+      languages: Record<string, string>;
+    };
+
+function knownLanguages(
+  detail: TaskDetailResponse,
+  fromAnnotator: Record<string, string>,
+): Record<string, string> {
+  const fromProject = detail.project.tagOverrides.languages;
+  const projectLanguages = Array.isArray(fromProject) ? {} : (fromProject ?? {});
+  const languages: Record<string, string> = { ...fromAnnotator, ...projectLanguages };
+  for (const speaker of detail.speakers) {
+    if (speaker.language && !(speaker.language in languages)) {
+      languages[speaker.language] = speaker.language;
+    }
+  }
+  return languages;
+}
+
+function segmentAt(segments: readonly Segment[], timeMs: number): Segment | undefined {
+  return segments.find(
+    (segment) =>
+      timeMs > segment.startMs + MIN_SEGMENT_MS && timeMs < segment.endMs - MIN_SEGMENT_MS,
+  );
+}
+
+export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; userId: string }) {
+  const { task, segments, speakers, project } = detail;
+  const readOnly = !detail.canEdit;
+  const durationMs = task.audio.durationMs;
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { preferences, update: updatePreferences } = usePreferences();
+  const [playhead] = useState(() => createPlayheadStore(durationMs));
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [flaggedOnly, setFlaggedOnly] = useState(false);
+  const [looping, setLooping] = useState(false);
+  const [modal, setModal] = useState<Modal | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const annotatorLanguages = useRef<Record<string, string>>({});
+  const snapshot = useRef<EditorSnapshot>({ segments, activeId, flaggedOnly });
+  const latestDetail = useRef(detail);
+
+  useLayoutEffect(() => {
+    snapshot.current = { segments, activeId, flaggedOnly };
+    latestDetail.current = detail;
+  });
+
+  const onSaveError = useCallback(
+    (error: unknown) => {
+      toast(errorMessage(error), "error");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.task(task.id) });
+    },
+    [toast, queryClient, task.id],
+  );
+  const autosave = useAutosave({ taskId: task.id, onError: onSaveError });
+  const actions = useEditorActions(task.id, autosave);
+  const { live, register } = useRowActivation(listRef);
+
+  const playerRef = useRef<WaveformPlayer | null>(null);
+  const navigation = useSegmentNavigation({
+    listRef,
+    snapshot,
+    playerRef,
+    setActiveId,
+    setFlaggedOnly,
+  });
+
+  const addSegment = useCallback(
+    async (startMs: number, endMs: number, speakerId?: number | null) => {
+      const created = await actions.addSegment(startMs, endMs, speakerId);
+      if (created) navigation.select(created.id, { focus: true });
+    },
+    [actions, navigation],
+  );
+
+  const { containerRef, status } = useWaveform({
+    taskId: task.id,
+    playerRef,
+    audioUrl: detail.audio.url,
+    zoom: preferences.zoom,
+    speed: preferences.speed,
+    handlers: {
+      onRegionUpdate: (segmentId, startMs, endMs) => {
+        const start = Math.max(0, startMs);
+        autosave.edit(segmentId, {
+          startMs: start,
+          endMs: Math.max(start + MIN_SEGMENT_MS, endMs),
+        });
+      },
+      onRegionClick: (segmentId) => navigation.select(segmentId, { scroll: true }),
+      onRegionCreate: (startMs, endMs) => void addSegment(startMs, endMs),
+      onTime: (timeMs) => {
+        playhead.set({ timeMs });
+        if (playhead.get().playing) navigation.followPlayback(timeMs);
+      },
+      onView: (viewStartMs, viewEndMs) => playhead.set({ viewStartMs, viewEndMs }),
+      onPlayState: (playing, playingSegmentId) => playhead.set({ playing, playingSegmentId }),
+    },
+  });
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    playerRef.current?.syncRegions(
+      segments.map((segment, index) => ({
+        id: segment.id,
+        startMs: segment.startMs,
+        endMs: segment.endMs,
+        verified: segment.verified,
+        flagged: segment.flagged,
+        label: regionLabel(segment, index, speakers),
+      })),
+    );
+  }, [segments, speakers, status, playerRef]);
+
+  useEffect(() => {
+    if (status === "ready") playerRef.current?.highlight(activeId);
+  }, [activeId, status, playerRef]);
+
+  useEffect(() => {
+    if (status === "ready") playerRef.current?.setLoop(looping ? activeId : null);
+  }, [looping, activeId, status, playerRef]);
+
+  const openSpeakerModal = useCallback((speaker: Speaker | null, forSegmentId: string | null) => {
+    const languages = knownLanguages(latestDetail.current, annotatorLanguages.current);
+    setModal({ kind: "speaker", speaker, forSegmentId, languages });
+  }, []);
+
+  const handlers = useMemo<RowHandlers>(
+    () => ({
+      select: (segmentId, options) => navigation.select(segmentId, options),
+      edit: (segmentId, patch, debounce = false) => autosave.edit(segmentId, patch, { debounce }),
+      editTime: (segmentId, edge, ms) => {
+        const segment = snapshot.current.segments.find((candidate) => candidate.id === segmentId);
+        if (!segment) return;
+        const value = Math.max(0, Math.min(ms, durationMs));
+        autosave.edit(
+          segmentId,
+          edge === "start"
+            ? { startMs: Math.max(0, Math.min(value, segment.endMs - MIN_SEGMENT_MS)) }
+            : { endMs: Math.max(value, segment.startMs + MIN_SEGMENT_MS) },
+        );
+      },
+      addSpeakerFor: (segmentId) => openSpeakerModal(null, segmentId),
+      openFlag: (segmentId) => setModal({ kind: "flag", segmentId }),
+      togglePlay: (segmentId) => {
+        navigation.select(segmentId);
+        playerRef.current?.toggleSegment(segmentId);
+      },
+      remove: (segmentId) => void actions.removeSegment(segmentId),
+      addAfter: (segmentId) => {
+        const segment = snapshot.current.segments.find((candidate) => candidate.id === segmentId);
+        if (!segment) return;
+        const span = Math.max(NEW_SEGMENT_MIN_SPAN_MS, segment.endMs - segment.startMs);
+        void addSegment(segment.endMs, Math.min(segment.endMs + span, durationMs));
+      },
+      mergeNext: (segmentId) => {
+        void actions.mergeNext(segmentId).then((merged) => {
+          if (merged) navigation.select(merged.id, { focus: true });
+        });
+      },
+      reportLanguages: (languages) => {
+        if (Object.keys(annotatorLanguages.current).length === 0) {
+          annotatorLanguages.current = languages;
+        }
+      },
+    }),
+    [navigation, autosave, actions, addSegment, openSpeakerModal, playerRef, durationMs],
+  );
+
+  function addFirstSegment(): void {
+    const [first] = segments;
+    if (first) {
+      const span = Math.max(NEW_SEGMENT_MIN_SPAN_MS, first.endMs - first.startMs);
+      void addSegment(Math.max(0, first.startMs - span), first.startMs);
+      return;
+    }
+    const start = playerRef.current?.currentTimeMs() ?? 0;
+    void addSegment(start, Math.min(start + FIRST_SEGMENT_SPAN_MS, durationMs));
+  }
+
+  function splitAtPlayhead(): void {
+    const timeMs = playerRef.current?.currentTimeMs() ?? 0;
+    const segment = segmentAt(segments, timeMs);
+    if (!segment) {
+      toast("Move the playhead inside a segment to split it there.", "info");
+      return;
+    }
+    void actions.split(segment.id, timeMs).then((created) => {
+      if (created) navigation.select(created.id, { focus: true });
+    });
+  }
+
+  function toggleFlaggedOnly(): void {
+    if (!flaggedOnly && !segments.some((segment) => segment.flagged)) {
+      toast("No flagged segments.", "info");
+      return;
+    }
+    setFlaggedOnly(!flaggedOnly);
+    if (flaggedOnly && activeId) navigation.select(activeId, { scroll: true });
+    else listRef.current?.scrollTo({ top: 0 });
+  }
+
+  function stepSpeed(direction: 1 | -1): void {
+    const index = PLAYBACK_SPEEDS.indexOf(preferences.speed);
+    const next = PLAYBACK_SPEEDS[index + direction];
+    if (next !== undefined) updatePreferences({ speed: next });
+  }
+
+  function setSpeed(value: number): void {
+    const speed = PLAYBACK_SPEEDS.find((candidate) => candidate === value);
+    if (speed !== undefined) updatePreferences({ speed });
+  }
+
+  useEditorShortcuts(
+    {
+      toggleHelp: () => setModal(modal?.kind === "shortcuts" ? null : { kind: "shortcuts" }),
+      playPause: () => playerRef.current?.playPause(),
+      playActiveSegment: () => {
+        if (activeId) playerRef.current?.toggleSegment(activeId);
+      },
+      stepSpeed,
+      verifyAndNext: () => {
+        const active = segments.find((segment) => segment.id === activeId);
+        if (active && !active.verified && !readOnly) autosave.edit(active.id, { verified: true });
+        navigation.stepSegment(1);
+      },
+      stepSegment: navigation.stepSegment,
+    },
+    modal !== null,
+  );
+
+  const closeModal = useCallback(() => setModal(null), []);
+  const flagTarget =
+    modal?.kind === "flag" ? segments.find((segment) => segment.id === modal.segmentId) : null;
+
+  return (
+    <div
+      className="task-editor"
+      style={{ "--rsml-font-size": `${preferences.fontSize}px` } as CSSProperties}
+    >
+      <TaskHeader detail={detail} userId={userId} onTransition={actions.transition} />
+      <EditorToolbar
+        segments={segments}
+        readOnly={readOnly}
+        flaggedOnly={flaggedOnly}
+        saveState={autosave.state}
+        fontSize={preferences.fontSize}
+        onVerifyAll={(verified) => void actions.verifyAll(verified)}
+        onToggleFlagged={toggleFlaggedOnly}
+        onFontSize={(fontSize) => updatePreferences({ fontSize })}
+        onJumpToLatest={navigation.jumpToLatest}
+        onOpenSettings={() => setModal({ kind: "settings" })}
+      />
+      <SegmentList
+        listRef={listRef}
+        segments={segments}
+        speakers={speakers}
+        tagOverrides={project.tagOverrides}
+        activeId={activeId}
+        live={live}
+        register={register}
+        readOnly={readOnly}
+        flaggedOnly={flaggedOnly}
+        playhead={playhead}
+        handlers={handlers}
+        onAddFirst={addFirstSegment}
+      />
+      <div className="editor-bottom">
+        <WaveformPanel
+          status={status}
+          containerRef={containerRef}
+          playerRef={playerRef}
+          playhead={playhead}
+          segments={segments}
+          readOnly={readOnly}
+          looping={looping}
+          speed={preferences.speed}
+          zoom={preferences.zoom}
+          onToggleLoop={() => setLooping(!looping)}
+          onSplit={splitAtPlayhead}
+          onSpeed={setSpeed}
+          onZoom={(zoom) => updatePreferences({ zoom })}
+        />
+        <div className="editor-foot">
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-secondary"
+            title="Keyboard shortcuts (Ctrl+/)"
+            onClick={() => setModal({ kind: "shortcuts" })}
+          >
+            <i className="bi bi-keyboard" /> Shortcuts
+          </button>
+        </div>
+      </div>
+      {modal?.kind === "shortcuts" ? <ShortcutsModal onClose={closeModal} /> : null}
+      {modal?.kind === "settings" ? (
+        <SpeakersDrawer
+          speakers={speakers}
+          readOnly={readOnly}
+          onAdd={() => openSpeakerModal(null, null)}
+          onEdit={(speaker) => openSpeakerModal(speaker, null)}
+          onRemove={(speaker) => void actions.removeSpeaker(speaker.id)}
+          onFill={(speaker) => void actions.fillUnassigned(speaker.id)}
+          onClose={closeModal}
+        />
+      ) : null}
+      {modal?.kind === "speaker" ? (
+        <SpeakerModal
+          speaker={modal.speaker}
+          languages={modal.languages}
+          onClose={closeModal}
+          onSave={(input) => {
+            const { speaker, forSegmentId } = modal;
+            setModal(null);
+            if (speaker) {
+              void actions.updateSpeaker(speaker.id, input);
+              return;
+            }
+            void actions.createSpeaker(input).then((created) => {
+              if (created && forSegmentId) autosave.edit(forSegmentId, { speakerId: created.id });
+            });
+          }}
+        />
+      ) : null}
+      {flagTarget ? (
+        <FlagModal
+          segment={flagTarget}
+          onClose={closeModal}
+          onSave={(flag) => {
+            setModal(null);
+            autosave.edit(flagTarget.id, flag);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

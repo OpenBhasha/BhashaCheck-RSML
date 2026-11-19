@@ -11,11 +11,16 @@ import { errorHandler } from "./http/middleware/errorHandler";
 import { notFound } from "./http/middleware/notFound";
 import type { Logger } from "./lib/logger";
 import { authRoutes } from "./modules/auth/auth.routes";
+import { editorRoutes } from "./modules/editor/editor.routes";
 import { metaRoutes } from "./modules/meta/meta.routes";
 import { preferencesRoutes } from "./modules/preferences/preferences.routes";
 import { projectRoutes } from "./modules/projects/projects.routes";
+import { revisionRoutes } from "./modules/revisions/revisions.routes";
+import { segmentRoutes } from "./modules/segments/segments.routes";
+import { speakerRoutes } from "./modules/speakers/speakers.routes";
 import { projectTaskRoutes, taskRoutes } from "./modules/tasks/tasks.routes";
 import { meRoutes, userAdminRoutes } from "./modules/users/users.routes";
+import { workflowRoutes } from "./modules/workflow/workflow.routes";
 import type { Services } from "./services";
 
 export type AppConfig = Pick<Config, "webOrigin" | "trustProxyHops" | "auth">;
@@ -64,7 +69,20 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
       nested: [projectTaskRoutes({ tasks: services.tasks })],
     }),
   );
-  api.use("/tasks", taskRoutes({ tasks: services.tasks, authenticate }));
+  api.use(
+    "/tasks",
+    taskRoutes({
+      tasks: services.tasks,
+      authenticate,
+      nested: [
+        editorRoutes({ editor: services.editor }),
+        workflowRoutes({ workflow: services.workflow }),
+        speakerRoutes({ speakers: services.speakers }),
+        segmentRoutes({ segments: services.segments }),
+        revisionRoutes({ revisions: services.revisions }),
+      ],
+    }),
+  );
   app.use("/api/v1", api);
 
   app.use(notFound);

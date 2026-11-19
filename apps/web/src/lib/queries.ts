@@ -12,6 +12,7 @@ export const queryKeys = {
     ["projects", projectId, "candidates", role] as const,
   projectTasks: (projectId: string) => ["projects", projectId, "tasks"] as const,
   task: (taskId: string) => ["tasks", taskId] as const,
+  preferences: () => ["preferences"] as const,
 };
 
 export function useProjects() {
@@ -46,5 +47,11 @@ export function useProjectTasks(projectId: string) {
 
 export function useTask(taskId: string) {
   const api = useApi();
-  return useQuery({ queryKey: queryKeys.task(taskId), queryFn: () => tasksApi.get(api, taskId) });
+  return useQuery({
+    queryKey: queryKeys.task(taskId),
+    queryFn: () => tasksApi.get(api, taskId),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
 }

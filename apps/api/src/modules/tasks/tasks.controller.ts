@@ -1,8 +1,6 @@
 import {
-  assignTaskRequestSchema,
   createTaskRequestSchema,
   listTasksQuerySchema,
-  type TaskDetailResponse,
   type TaskResponse,
   type TasksResponse,
   type TaskUploadResponse,
@@ -47,24 +45,10 @@ export function createProjectTasksController(tasks: TasksService): ProjectTasksC
   };
 }
 
-export type TaskController = Record<
-  "get" | "rename" | "remove" | "assign" | "start" | "submit" | "reopen",
-  RequestHandler
->;
+export type TaskController = Record<"rename" | "remove", RequestHandler>;
 
 export function createTaskController(tasks: TasksService): TaskController {
   return {
-    get: async (req, res) => {
-      const { task, access } = taskScope(req);
-      const audio = await tasks.audioUrl(task);
-      const body: TaskDetailResponse = {
-        task: toTaskDto(task),
-        project: { id: task.projectId, name: task.projectName, access },
-        audio: { url: audio.url, expiresAt: audio.expiresAt.toISOString() },
-      };
-      res.json(body);
-    },
-
     rename: async (req, res) => {
       const { name } = updateTaskRequestSchema.parse(req.body);
       sendTask(res, await tasks.rename(taskScope(req).task, name));
@@ -73,23 +57,6 @@ export function createTaskController(tasks: TasksService): TaskController {
     remove: async (req, res) => {
       await tasks.remove(taskScope(req).task);
       res.status(204).end();
-    },
-
-    assign: async (req, res) => {
-      const { userId } = assignTaskRequestSchema.parse(req.body);
-      sendTask(res, await tasks.assign(taskScope(req).task, userId));
-    },
-
-    start: async (req, res) => {
-      sendTask(res, await tasks.start(taskScope(req), authUser(req)));
-    },
-
-    submit: async (req, res) => {
-      sendTask(res, await tasks.submit(taskScope(req), authUser(req)));
-    },
-
-    reopen: async (req, res) => {
-      sendTask(res, await tasks.reopen(taskScope(req).task));
     },
   };
 }

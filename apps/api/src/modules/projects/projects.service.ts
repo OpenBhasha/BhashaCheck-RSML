@@ -1,6 +1,8 @@
 import type {
+  AddMemberRequest,
   AssignableRole,
   CreateProjectRequest,
+  MemberRole,
   ProjectAccess,
   UpdateProjectRequest,
 } from "@bhashacheck/contracts";
@@ -9,7 +11,7 @@ import { isUniqueViolation } from "../../db/errors";
 import { ConflictError, ForbiddenError, NotFoundError, RuleViolationError } from "../../lib/errors";
 import type { Logger } from "../../lib/logger";
 import type { ObjectStorage } from "../../lib/storage";
-import type { AccessService } from "../access/access.service";
+import { type AccessService, accessForMemberRole } from "../access/access.service";
 import type { TasksService } from "../tasks/tasks.service";
 import type { PublicUser } from "../users/users.repository";
 import {
@@ -20,11 +22,11 @@ import {
   findProject,
   insertMember,
   insertProject,
+  listAllProjects,
   listMemberCandidates,
+  listMemberProjects,
   listMembers,
-  listProjectsWithCounts,
   type MemberRecord,
-  type ProjectListScope,
   type ProjectPatch,
   type ProjectRow,
   type ProjectWithCounts,
@@ -33,24 +35,34 @@ import {
 
 export type ProjectScope = { project: ProjectRow; access: ProjectAccess };
 
+export type ProjectView = ProjectWithCounts & { access: ProjectAccess };
+
+export type EditorSettings = Pick<ProjectRow, "defaultCodeMixLanguage" | "tagOverrides">;
+
 export type ProjectsService = {
-  list: (user: PublicUser) => Promise<ProjectWithCounts[]>;
-  get: (scope: ProjectScope, user: PublicUser) => Promise<ProjectWithCounts>;
+  list: (user: PublicUser) => Promise<ProjectView[]>;
+  get: (scope: ProjectScope, user: PublicUser) => Promise<ProjectView>;
   findAccessible: (projectId: string, user: PublicUser) => Promise<ProjectScope | null>;
-  create: (actor: PublicUser, input: CreateProjectRequest) => Promise<ProjectWithCounts>;
+  editorSettings: (projectId: string) => Promise<EditorSettings>;
+  create: (actor: PublicUser, input: CreateProjectRequest) => Promise<ProjectView>;
   update: (
     scope: ProjectScope,
     actor: PublicUser,
     patch: UpdateProjectRequest,
-  ) => Promise<ProjectWithCounts>;
+  ) => Promise<ProjectView>;
   remove: (project: ProjectRow) => Promise<void>;
   members: (projectId: string) => Promise<MemberRecord[]>;
+  member: (projectId: string, userId: string) => Promise<MemberRecord | undefined>;
   memberCandidates: (
     projectId: string,
     actor: PublicUser,
     role: AssignableRole,
   ) => Promise<MemberRecord["user"][]>;
-  addMember: (projectId: string, actor: PublicUser, userId: string) => Promise<MemberRecord>;
+  addMember: (
+    projectId: string,
+    actor: PublicUser,
+    input: AddMemberRequest,
+  ) => Promise<MemberRecord>;
   removeMember: (
     projectId: string,
     actor: PublicUser,
@@ -58,14 +70,22 @@ export type ProjectsService = {
   ) => Promise<{ unassignedTasks: number }>;
 };
 
-function listScope(user: PublicUser): ProjectListScope {
-  if (user.role === "super_admin") return { kind: "all" };
-  return { kind: "member", userId: user.id, onlyOwnTasks: user.role === "annotator" };
+const ROLES_FOR_ACCOUNT: Record<AssignableRole, readonly MemberRole[]> = {
+  admin: ["admin"],
+  annotator: ["annotator", "reviewer"],
+};
+
+function assertMayManageMember(actor: PublicUser, role: MemberRole): void {
+  if (role === "admin" && actor.role !== "super_admin") {
+    throw new ForbiddenError("Only the super admin can add or remove project admins");
+  }
 }
 
-function assertMayManageMember(actor: PublicUser, member: MemberRecord["user"]): void {
-  if (member.role === "admin" && actor.role !== "super_admin") {
-    throw new ForbiddenError("Only the super admin can add or remove project admins");
+function assertRoleFitsAccount(account: AssignableRole, role: MemberRole): void {
+  if (!ROLES_FOR_ACCOUNT[account].includes(role)) {
+    throw new RuleViolationError(
+      "Admin accounts join as admins; annotator accounts join as annotators or reviewers",
+    );
   }
 }
 
@@ -82,16 +102,28 @@ export function createProjectsService({
   storage: ObjectStorage;
   logger: Logger;
 }): ProjectsService {
-  async function withCounts(projectId: string, user: PublicUser): Promise<ProjectWithCounts> {
-    const [project] = await listProjectsWithCounts(db, listScope(user), projectId);
+  async function views(user: PublicUser, projectId?: string): Promise<ProjectView[]> {
+    if (user.role === "super_admin") {
+      const all = await listAllProjects(db, projectId);
+      return all.map((project) => ({ ...project, access: "manage" }));
+    }
+    const mine = await listMemberProjects(db, user.id, projectId);
+    return mine.map(({ memberRole, ...project }) => ({
+      ...project,
+      access: accessForMemberRole(memberRole),
+    }));
+  }
+
+  async function view(projectId: string, user: PublicUser): Promise<ProjectView> {
+    const [project] = await views(user, projectId);
     if (!project) throw new NotFoundError("Project not found");
     return project;
   }
 
   return {
-    list: (user) => listProjectsWithCounts(db, listScope(user)),
+    list: (user) => views(user),
 
-    get: (scope, user) => withCounts(scope.project.id, user),
+    get: (scope, user) => view(scope.project.id, user),
 
     findAccessible: async (projectId, user) => {
       const project = await findProject(db, projectId);
@@ -100,9 +132,18 @@ export function createProjectsService({
       return level ? { project, access: level } : null;
     },
 
+    editorSettings: async (projectId) => {
+      const project = await findProject(db, projectId);
+      if (!project) throw new NotFoundError("Project not found");
+      return {
+        defaultCodeMixLanguage: project.defaultCodeMixLanguage,
+        tagOverrides: project.tagOverrides,
+      };
+    },
+
     create: async (actor, { name, description }) => {
       const project = await insertProject(db, { name, description, createdBy: actor.id });
-      return withCounts(project.id, actor);
+      return view(project.id, actor);
     },
 
     update: async (scope, actor, patch) => {
@@ -119,18 +160,20 @@ export function createProjectsService({
         changes.defaultCodeMixLanguage = patch.defaultCodeMixLanguage;
       }
       await updateProject(db, scope.project.id, changes);
-      return withCounts(scope.project.id, actor);
+      return view(scope.project.id, actor);
     },
 
     remove: async (project) => {
       const keys = await tasks.storageKeysForProject(project.id);
       await deleteProject(db, project.id);
       await storage.remove(keys).catch((err: unknown) => {
-        logger.error({ err, projectId: project.id, count: keys.length }, "failed to delete audio");
+        logger.error({ err, projectId: project.id, count: keys.length }, "failed to delete files");
       });
     },
 
     members: (projectId) => listMembers(db, projectId),
+
+    member: (projectId, userId) => findMember(db, projectId, userId),
 
     memberCandidates: async (projectId, actor, role) => {
       if (role === "admin" && actor.role !== "super_admin") {
@@ -139,18 +182,19 @@ export function createProjectsService({
       return listMemberCandidates(db, projectId, role);
     },
 
-    addMember: async (projectId, actor, userId) => {
+    addMember: async (projectId, actor, { userId, role }) => {
       const user = await findMemberUser(db, userId);
       if (!user) throw new NotFoundError("User not found");
       if (user.role === "super_admin") {
         throw new RuleViolationError("Super admins already have access to every project");
       }
-      assertMayManageMember(actor, user);
+      assertMayManageMember(actor, role);
+      assertRoleFitsAccount(user.role, role);
       if (user.status !== "approved") {
         throw new RuleViolationError("Only approved accounts can join a project");
       }
       try {
-        await insertMember(db, { projectId, userId, addedBy: actor.id });
+        await insertMember(db, { projectId, userId, role, addedBy: actor.id });
       } catch (err) {
         if (isUniqueViolation(err, "project_members_project_id_user_id_pk")) {
           throw new ConflictError("This person is already a member of the project");
@@ -165,9 +209,9 @@ export function createProjectsService({
     removeMember: async (projectId, actor, userId) => {
       const member = await findMember(db, projectId, userId);
       if (!member) throw new NotFoundError("This person isn't a member of the project");
-      assertMayManageMember(actor, member.user);
+      assertMayManageMember(actor, member.role);
       return db.transaction(async (tx) => {
-        const unassignedTasks = await tasks.unassignUnfinished(projectId, userId, tx);
+        const unassignedTasks = await tasks.releaseMember(projectId, member, tx);
         await deleteMember(tx, projectId, userId);
         return { unassignedTasks };
       });

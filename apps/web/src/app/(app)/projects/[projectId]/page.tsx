@@ -1,12 +1,12 @@
 "use client";
 
-import type { Member, Project, Task } from "@bhashacheck/contracts";
+import type { Member, MemberRole, Project, Task } from "@bhashacheck/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { errorMessage } from "@/components/forms";
 import { LoadingScreen } from "@/components/navigation";
-import { TaskStatusBadge } from "@/components/taskStatus";
+import { TaskStageBadges } from "@/components/taskStatus";
 import { useToast } from "@/components/toasts";
 import type { ApiClient } from "@/lib/api/client";
 import { useApi } from "@/lib/api/context";
@@ -16,12 +16,17 @@ import { queryKeys, useProject, useProjectMembers, useProjectTasks } from "@/lib
 import { UploadPanel } from "./uploadPanel";
 
 type TaskAction =
-  { kind: "assign"; userId: string | null } | { kind: "reopen" } | { kind: "delete" };
+  | { kind: "assign"; userId: string | null }
+  | { kind: "assignReviewer"; userId: string | null }
+  | { kind: "reopen" }
+  | { kind: "delete" };
 
 function runTaskAction(api: ApiClient, task: Task, action: TaskAction): Promise<unknown> {
   switch (action.kind) {
     case "assign":
       return tasksApi.assign(api, task.id, action.userId);
+    case "assignReviewer":
+      return tasksApi.assignReviewer(api, task.id, action.userId);
     case "reopen":
       return tasksApi.reopen(api, task.id);
     case "delete":
@@ -29,28 +34,32 @@ function runTaskAction(api: ApiClient, task: Task, action: TaskAction): Promise<
   }
 }
 
-function AssigneeSelect({
-  task,
-  annotators,
+function PersonSelect({
+  label,
+  person,
+  people,
+  locked,
   disabled,
   onChange,
 }: {
-  task: Task;
-  annotators: Member[];
+  label: string;
+  person: Task["assignee"];
+  people: Member[];
+  locked: boolean;
   disabled: boolean;
   onChange: (userId: string | null) => void;
 }) {
-  if (task.status === "completed") return <span>{task.assignee?.name ?? "—"}</span>;
+  if (locked) return <span className="small">{person?.name ?? "—"}</span>;
   return (
     <select
       className="form-select form-select-sm"
-      aria-label={`Assignee for ${task.name}`}
-      value={task.assignee?.id ?? ""}
+      aria-label={label}
+      value={person?.id ?? ""}
       disabled={disabled}
       onChange={(event) => onChange(event.target.value || null)}
     >
       <option value="">Unassigned</option>
-      {annotators.map((member) => (
+      {people.map((member) => (
         <option key={member.user.id} value={member.user.id}>
           {member.user.name}
         </option>
@@ -64,9 +73,10 @@ function ManagedTaskTable({ project, tasks }: { project: Project; tasks: Task[] 
   const toast = useToast();
   const queryClient = useQueryClient();
   const members = useProjectMembers(project.id);
-  const annotators = (members.data?.members ?? []).filter(
-    (member) => member.user.role === "annotator",
-  );
+  const withRole = (role: MemberRole) =>
+    (members.data?.members ?? []).filter((member) => member.role === role);
+  const annotators = withRole("annotator");
+  const reviewers = withRole("reviewer");
   const mutation = useMutation({
     mutationFn: ({ task, action }: { task: Task; action: TaskAction }) =>
       runTaskAction(api, task, action),
@@ -87,8 +97,9 @@ function ManagedTaskTable({ project, tasks }: { project: Project; tasks: Task[] 
           <tr>
             <th>Task</th>
             <th>Length</th>
-            <th>Status</th>
-            <th>Assignee</th>
+            <th>Stage</th>
+            <th>Annotator</th>
+            <th>Reviewer</th>
             <th />
           </tr>
         </thead>
@@ -105,15 +116,29 @@ function ManagedTaskTable({ project, tasks }: { project: Project; tasks: Task[] 
                 </td>
                 <td className="small">{formatDuration(task.audio.durationMs)}</td>
                 <td>
-                  <TaskStatusBadge status={task.status} />
+                  <TaskStageBadges task={task} />
                 </td>
                 <td>
-                  <AssigneeSelect
-                    task={task}
-                    annotators={annotators}
+                  <PersonSelect
+                    label={`Annotator for ${task.name}`}
+                    person={task.assignee}
+                    people={annotators}
+                    locked={task.stage !== "transcription"}
                     disabled={busy}
                     onChange={(userId) =>
                       mutation.mutate({ task, action: { kind: "assign", userId } })
+                    }
+                  />
+                </td>
+                <td>
+                  <PersonSelect
+                    label={`Reviewer for ${task.name}`}
+                    person={task.reviewer}
+                    people={reviewers}
+                    locked={task.status === "completed"}
+                    disabled={busy}
+                    onChange={(userId) =>
+                      mutation.mutate({ task, action: { kind: "assignReviewer", userId } })
                     }
                   />
                 </td>
@@ -166,7 +191,7 @@ function AssignedTaskTable({ tasks }: { tasks: Task[] }) {
           <tr>
             <th>Task</th>
             <th>Length</th>
-            <th>Status</th>
+            <th>Stage</th>
             <th />
           </tr>
         </thead>
@@ -176,7 +201,7 @@ function AssignedTaskTable({ tasks }: { tasks: Task[] }) {
               <td className="fw-semibold">{task.name}</td>
               <td className="small">{formatDuration(task.audio.durationMs)}</td>
               <td>
-                <TaskStatusBadge status={task.status} />
+                <TaskStageBadges task={task} />
               </td>
               <td>
                 <div className="row-actions">

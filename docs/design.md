@@ -29,22 +29,23 @@ Every account has one fixed type (D-023) and a status (D-021).
 | `approved`                | Everything their account type allows                                           |
 | `rejected`, `deactivated` | Nothing; requests return 403 **(proposed: login returns 403 with the status)** |
 
-| Action                                                       | super_admin         | admin                    | annotator                          |
-| ------------------------------------------------------------ | ------------------- | ------------------------ | ---------------------------------- |
-| Approve/reject/deactivate/reactivate users, set account type | ✓                   |                          |                                    |
-| Create, rename, delete projects                              | ✓                   |                          |                                    |
-| Add/remove a project's admins                                | ✓                   |                          |                                    |
-| Add/remove a project's annotators                            | ✓                   | own projects             |                                    |
-| Project tag sets, default code-mixing language               | ✓                   | own projects             |                                    |
-| Upload tasks, rename/delete tasks                            | ✓                   | own projects             |                                    |
-| Assign/unassign/reopen tasks                                 | ✓                   | own projects             |                                    |
-| Open and edit a task                                         | ✓                   | own projects **(D-037)** | if assignee                        |
-| Start/submit a task                                          | ✓                   | own projects             | if assignee                        |
-| Export a task                                                | whoever can open it |                          |                                    |
-| Export a whole project **(D-034)**                           | ✓                   | own projects             |                                    |
-| See a project                                                | all                 | assigned                 | member **(D-033)**: only own tasks |
+Inside a project, an annotator account is a member as either an **annotator** or a **reviewer** (D-056).
 
-"Own projects" means the admin is a member of that project. Anything a user can't see returns **404**, never 403 (no probing). A status block returns 403.
+| Action                                                       | super_admin | admin        | annotator member                      | reviewer member                       |
+| ------------------------------------------------------------ | ----------- | ------------ | ------------------------------------- | ------------------------------------- |
+| Approve/reject/deactivate/reactivate users, set account type | ✓           |              |                                       |                                       |
+| Create, rename, delete projects                              | ✓           |              |                                       |                                       |
+| Add/remove a project's admins                                | ✓           |              |                                       |                                       |
+| Add/remove a project's annotators and reviewers              | ✓           | own projects |                                       |                                       |
+| Project tag sets, default code-mixing language               | ✓           | own projects |                                       |                                       |
+| Upload tasks, rename/delete tasks                            | ✓           | own projects |                                       |                                       |
+| Assign annotators and reviewers, reopen tasks                | ✓           | own projects |                                       |                                       |
+| See a task                                                   | ✓           | own projects | tasks they transcribe                 | tasks they review                     |
+| Edit a task, start/submit its stage (D-037)                  | ✓           | own projects | during transcription                  | during verification                   |
+| Send a task in verification back to its annotator            | ✓           | own projects |                                       | ✓                                     |
+| See a project                                                | all         | assigned     | member: counts cover only their tasks | member: counts cover only their tasks |
+
+"Own projects" means the admin is a member of that project. Anything a user can't see returns **404**. A visible task they may not change returns 403 (D-052); an account-status block returns 403. Submitted work isn't exported by hand: each stage's submit saves an `.rsml` file to storage (D-057).
 
 ---
 
@@ -110,16 +111,18 @@ user_preferences   user_id pk → users cascade, zoom int 40, speed real 1, font
 projects           id, name, description, default_code_mix_language null,
                    tag_overrides jsonb '{}', created_by → users, created_at, updated_at
 
-project_members    (project_id → projects cascade, user_id → users cascade) pk, added_by → users, added_at
-                   the member's capability comes from users.role (admin or annotator)
+project_members    (project_id → projects cascade, user_id → users cascade) pk,
+                   role member_role('admin'|'annotator'|'reviewer'), added_by → users, added_at
 
 tasks              id, project_id → projects cascade, name,
+                   stage task_stage('transcription'|'verification') default 'transcription',
                    status task_status('unassigned'|'assigned'|'in_progress'|'completed') default 'unassigned',
-                   assignee_id → users null,
+                   assignee_id → users null (the annotator), reviewer_id → users null,
                    audio_storage_key, audio_original_name, audio_mime_type, audio_size_bytes bigint, audio_duration_ms,
                    next_speaker_id int 1, created_by → users, created_at, updated_at, completed_at null
-                   check((status = 'unassigned') = (assignee_id is null))
-                   idx(project_id, status), idx(assignee_id, status)
+                   check: the current stage's worker is set exactly when status <> 'unassigned'
+                   check: status = 'completed' only in verification
+                   idx(project_id, status), idx(assignee_id, status), idx(reviewer_id, status)
 
 speakers           (task_id → tasks cascade, id int) pk, gender('male'|'female'|'other'|'unspecified'), language null
 
@@ -198,7 +201,7 @@ Limits: JSON 1 MB; audio 500 MB; transcript 10 MB; segment `rsml` 20,000 chars; 
 
 ### Projects and members ✅ implemented (D-052)
 
-Every project in a response carries `access` (`manage` | `annotate`) and `taskCounts` (`total`, `unassigned`, `assigned`, `inProgress`, `completed`). For annotators, the counts cover only their own tasks.
+Every project in a response carries `access` (`manage` | `annotate` | `review`) and `taskCounts` (`total`; `unassigned`, `assigned`, `inProgress` for transcription; `inVerification`; `completed`). For annotators and reviewers, the counts cover only their own tasks.
 
 | Method          | Path                                           | Who                                     | Notes                                                                                                                               |
 | --------------- | ---------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -207,33 +210,37 @@ Every project in a response carries `access` (`manage` | `annotate`) and `taskCo
 | GET             | `/projects/:projectId`                         | member/SA                               | `{project}`                                                                                                                         |
 | PATCH           | `/projects/:projectId`                         | SA; admin only `defaultCodeMixLanguage` | `{name?, description?, defaultCodeMixLanguage?}`; 403 if an admin renames                                                           |
 | DELETE          | `/projects/:projectId`                         | SA                                      | 204; deletes tasks, then their audio objects                                                                                        |
-| GET             | `/projects/:projectId/members`                 | admin/SA                                | `{members: [{user, addedAt}]}`                                                                                                      |
+| GET             | `/projects/:projectId/members`                 | admin/SA                                | `{members: [{user, role, addedAt}]}`                                                                                                |
 | GET             | `/projects/:projectId/member-candidates?role=` | admin/SA (role=admin: SA only)          | approved users of that role not yet in the project → `{users}`                                                                      |
-| POST            | `/projects/:projectId/members`                 | SA (admins), admin/SA (annotators)      | `{userId}` → 201 `{member}`; 422 pending or super admin; 409 already a member                                                       |
-| DELETE          | `/projects/:projectId/members/:userId`         | as above                                | → `{unassignedTasks}`; the person's unfinished tasks become unassigned (D-039)                                                      |
+| POST            | `/projects/:projectId/members`                 | SA (admins), admin/SA (others)          | `{userId, role}` → 201 `{member}`; 422 pending, super admin or role/account mismatch; 409 member                                    |
+| DELETE          | `/projects/:projectId/members/:userId`         | as above                                | → `{unassignedTasks}`; their unfinished transcriptions or reviews become unassigned                                                 |
 | GET/POST/DELETE | `/projects/:projectId/tag-sets…`               | admin/SA (GET: members)                 | as v1: `GET`, `POST :category/entries`, `DELETE :category/entries/:value`, `POST :category/reset`; writes return the full `TagSets` |
 | GET             | `/projects/:projectId/export`                  | admin/SA                                | zip of `.rsml` **(D-034 proposed)**                                                                                                 |
 
-### Tasks ✅ implemented (D-035, D-050, D-052)
+### Tasks ✅ implemented (D-035, D-050, D-052, D-056)
 
-| Method | Path                                             | Who               | Notes                                                                                                                           |
-| ------ | ------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/projects/:projectId/tasks?status=&assigneeId=` | member/SA         | `{tasks}`; annotators get only their own                                                                                        |
-| POST   | `/projects/:projectId/task-uploads`              | admin/SA          | `{fileName, contentType, sizeBytes}` → 201 `{uploadUrl, storageKey, headers, expiresAt}`; 413 over `MAX_AUDIO_BYTES`            |
-| POST   | `/projects/:projectId/tasks`                     | admin/SA          | `{storageKey, originalName, name?}` → probes the object → 201 `{task}`; 415 not audio; 422 foreign/missing key; 409 key reused  |
-| GET    | `/tasks/:taskId`                                 | can open          | now: `{task, project: {id, name, access}, audio: {url, expiresAt}}`. Slice 4 adds `speakers`, `segments`, `tagSets`, `settings` |
-| PATCH  | `/tasks/:taskId`                                 | admin/SA          | `{name}`                                                                                                                        |
-| DELETE | `/tasks/:taskId`                                 | admin/SA          | deletes the audio object too                                                                                                    |
-| POST   | `/tasks/:taskId/assign`                          | admin/SA          | `{userId \| null}`; the user must be an annotator member of the project                                                         |
-| POST   | `/tasks/:taskId/start`                           | assignee/admin/SA | `assigned → in_progress`                                                                                                        |
-| POST   | `/tasks/:taskId/submit`                          | assignee/admin/SA | `in_progress → completed`                                                                                                       |
-| POST   | `/tasks/:taskId/reopen`                          | admin/SA          | `completed → assigned`                                                                                                          |
+| Method | Path                                                    | Who               | Notes                                                                                                                                                       |
+| ------ | ------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/projects/:projectId/tasks?stage=&status=&assigneeId=` | member/SA         | `{tasks}`; annotators and reviewers get only theirs                                                                                                         |
+| POST   | `/projects/:projectId/task-uploads`                     | admin/SA          | `{fileName, contentType, sizeBytes}` → 201 `{uploadUrl, storageKey, headers, expiresAt}`; 413 over `MAX_AUDIO_BYTES`                                        |
+| POST   | `/projects/:projectId/tasks`                            | admin/SA          | `{storageKey, originalName, name?}` → probes the object → 201 `{task}`; 415 not audio; 422 foreign/missing key; 409 key reused                              |
+| GET    | `/tasks/:taskId`                                        | can open          | editor aggregate (D-053): `{task, project: {id, name, access, defaultCodeMixLanguage, tagOverrides}, audio: {url, expiresAt}, speakers, segments, canEdit}` |
+| PATCH  | `/tasks/:taskId`                                        | admin/SA          | `{name}`                                                                                                                                                    |
+| DELETE | `/tasks/:taskId`                                        | admin/SA          | deletes the audio and transcript files too                                                                                                                  |
+| POST   | `/tasks/:taskId/assign`                                 | admin/SA          | `{userId \| null}`; transcription only; an annotator member                                                                                                 |
+| POST   | `/tasks/:taskId/assign-reviewer`                        | admin/SA          | `{userId \| null}`; a reviewer member; before completion                                                                                                    |
+| POST   | `/tasks/:taskId/start`                                  | worker/admin/SA   | `assigned → in_progress` in the current stage                                                                                                               |
+| POST   | `/tasks/:taskId/submit`                                 | worker/admin/SA   | transcription → verification, or verification → `completed`; saves `<stage>.rsml` (D-057)                                                                   |
+| POST   | `/tasks/:taskId/send-back`                              | reviewer/admin/SA | verification → transcription, assigned to the same annotator                                                                                                |
+| POST   | `/tasks/:taskId/reopen`                                 | admin/SA          | `completed` → verification `assigned`, same reviewer                                                                                                        |
 
-A task response carries `{id, projectId, name, status, assignee: {id, name} | null, audio: {originalName, mimeType, sizeBytes, durationMs}, createdAt, updatedAt, completedAt}`.
+A task response carries `{id, projectId, name, stage, status, assignee: {id, name} | null, reviewer: {id, name} | null, audio: {originalName, mimeType, sizeBytes, durationMs}, createdAt, updatedAt, completedAt}`.
 
-Illegal transitions return 409. Reassigning an in-progress task resets it to `assigned`; a completed task must be reopened before it can be reassigned. For slice 4: editing segments of an `assigned` task moves it to `in_progress` automatically **(proposed)**, and a `completed` task is read-only until reopened **(proposed)**.
+Illegal transitions return 409. Reassigning an in-progress stage resets it to `assigned`; a completed task must be reopened before its people change. Editor writes: the current stage's worker's first write on an `assigned` task moves it to `in_progress` (D-053, proposed); a `completed` task refuses writes with 409 until it's reopened (decided); anyone else who can see the task gets 403.
 
 ### Inside a task (Lite parity, v1 contracts moved under `/tasks/:taskId`)
+
+Speakers, segments and revisions ✅ implemented (D-053). Import, export, insights and segmentation jobs come with slices 5 and 6.
 
 | Method         | Path                                                 | Notes                                                                                              |
 | -------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -295,12 +302,13 @@ Segment rules are unchanged from v1:
 
 **Assignment and annotation**
 
-1. The admin assigns a task to an annotator member.
-2. The annotator opens it (aggregate + signed audio URL) and starts it.
-3. Edits are per field, debounced in the browser. Each write and its revision go in one transaction.
+1. The admin assigns a task to an annotator member and, at any point before completion, a reviewer member.
+2. The annotator opens it (aggregate + signed audio URL) and starts it, or simply starts editing.
+3. Edits are saved per field (D-055). Each write and its revision go in one transaction.
 4. Structural operations are single transactional endpoints.
-5. The annotator submits, and the task is `completed`.
-6. The admin may reopen it.
+5. The annotator submits: the task moves to verification and `transcription.rsml` is saved to storage (D-057).
+6. The reviewer edits and verifies, then either sends the task back to the annotator or approves it: the task is `completed` and `verification.rsml` is saved.
+7. An admin may reopen a completed task; it returns to its reviewer.
 
 **Import:** as v1 (`parseTranscript` → `{cues, config}`), applied in one transaction: project-level config (tag sets, code-mix language) only if `rsml/core` accepts the whole tag set and the caller can change project settings **(proposed)**; the speaker roster on the task; segments replaced (revisions record a `delete` per removed segment and a `create` per new one); an unknown `primary` becomes null plus a warning.
 
@@ -337,7 +345,7 @@ Segment rules are unchanged from v1:
 3. **Auth and accounts** ✅: register/login/refresh/logout/me, approval and user admin, profile and password, preferences, rate limiting, super admin seed (D-038).
 4. **Projects and members** ✅, project settings ✅; tag sets moved to slice 5 (needs Step 0).
 5. **Storage and tasks** ✅: S3 module, presigned upload, probe, CRUD, assignment, lifecycle.
-6. **Task editor:** speakers, segments, merge/split/verify-all, revisions.
+6. **Task editor** ✅: speakers, segments, merge/split/verify-all, revisions, the ported editor UI; project stages and RSML files in storage (D-056, D-057).
 7. **`rsml-format`, then import/export** (task and project).
 8. **Insights.**
 9. **Segmentation** (runner, decode, detector).
@@ -345,14 +353,14 @@ Segment rules are unchanged from v1:
 
 From phase 3 onward, work ships as **vertical slices** (D-047): each backend phase lands with its web UI.
 
-| Slice | API                                                           | Web                                                  |
-| ----- | ------------------------------------------------------------- | ---------------------------------------------------- |
-| 1 ✅  | auth, accounts (phase 3)                                      | sign in/up, awaiting approval, profile, user admin   |
-| 2 ✅  | projects and members (phase 4, without tag sets)              | projects list, project page, member management       |
-| 3 ✅  | storage and tasks (phase 5)                                   | task upload, task list, assignment, task page        |
-| 4     | task editor (phase 6)                                         | the ported Lite editor: waveform, segments, speakers |
-| 5     | rsml-format, import/export, tag sets, insights (needs Step 0) | setup screen, settings drawer, insights              |
-| 6     | segmentation (phase 9)                                        | "auto-segment" with progress                         |
+| Slice | API                                                           | Web                                                                         |
+| ----- | ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 1 ✅  | auth, accounts (phase 3)                                      | sign in/up, awaiting approval, profile, user admin                          |
+| 2 ✅  | projects and members (phase 4, without tag sets)              | projects list, project page, member management                              |
+| 3 ✅  | storage and tasks (phase 5)                                   | task upload, task list, assignment, task page                               |
+| 4 ✅  | task editor (phase 6), stages, RSML files                     | the ported Lite editor: waveform, segments, speakers; reviewer and stage UI |
+| 5     | rsml-format, import/export, tag sets, insights (needs Step 0) | setup screen, settings drawer, insights                                     |
+| 6     | segmentation (phase 9)                                        | "auto-segment" with progress                                                |
 
 ## 8a. Web app (`apps/web`)
 

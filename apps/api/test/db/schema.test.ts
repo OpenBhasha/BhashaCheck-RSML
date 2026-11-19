@@ -38,16 +38,36 @@ describe("database schema", () => {
     expect(user).toMatchObject({ role: "annotator", status: "pending" });
   });
 
-  it("requires an assignee exactly when a task is not unassigned", async () => {
+  it("requires the current stage's worker exactly when a task is not unassigned", async () => {
     const { db, admin, project } = await seedTask();
     const refs = { projectId: project.id, createdBy: admin.id };
     await expectViolation(
       insertTask(db, refs, { status: "assigned" }),
-      "tasks_assignee_matches_status",
+      "tasks_worker_matches_status",
     );
     await expectViolation(
       insertTask(db, refs, { status: "unassigned", assigneeId: admin.id }),
-      "tasks_assignee_matches_status",
+      "tasks_worker_matches_status",
+    );
+    await expectViolation(
+      insertTask(db, refs, { stage: "verification", status: "assigned", assigneeId: admin.id }),
+      "tasks_worker_matches_status",
+    );
+    await expectViolation(
+      insertTask(db, refs, { stage: "verification", status: "unassigned" }),
+      "tasks_worker_matches_status",
+    );
+  });
+
+  it("completes a task only after verification", async () => {
+    const { db, admin, project } = await seedTask();
+    await expectViolation(
+      insertTask(
+        db,
+        { projectId: project.id, createdBy: admin.id },
+        { status: "completed", assigneeId: admin.id, completedAt: new Date() },
+      ),
+      "tasks_completed_after_verification",
     );
   });
 
@@ -57,7 +77,7 @@ describe("database schema", () => {
       insertTask(
         db,
         { projectId: project.id, createdBy: admin.id },
-        { status: "completed", assigneeId: admin.id },
+        { stage: "verification", status: "completed", assigneeId: admin.id, reviewerId: admin.id },
       ),
       "tasks_completed_at_matches_status",
     );

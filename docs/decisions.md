@@ -20,10 +20,6 @@ Format for new entries:
 
 ## Open
 
-### D-037 — Can admins and the super admin edit tasks themselves?
-
-- Status: open · Proposed default: admins can open and edit any task in projects they administer; the super admin can open and edit any task. Every edit is recorded in revisions (D-028) either way.
-
 ### D-034 — Export scope
 
 - Status: open · Proposed default: anyone who can open a task can export it as `.rsml`/`.srt`; admins can export a whole project (a zip of `.rsml` files).
@@ -49,6 +45,35 @@ Format for new entries:
 ---
 
 ## Proposed, awaiting owner confirmation
+
+### D-053 — Speakers, segments and revisions API choices (slice 4 API)
+
+- Date: 2026-11-18 · Status: proposed, except the write guard (a completed task refuses edits with 409 until reopened), decided 2026-11-19 with D-056
+- Decision:
+  - **Who edits (assumes D-037's proposed default):** anyone who can open a task can edit it: its assignee, the project's admins and the super admin. Annotators can't open other people's tasks (404).
+  - **Write guard:** every editor write (speakers and segments) runs in one transaction that first locks the task row (`select … for update`). That serialises edits per task, keeps `next_speaker_id` safe and stops a submit racing an edit.
+    - A `completed` task refuses writes with **409 `CONFLICT`** ("reopen it to make changes").
+    - The **assignee's** first write on an `assigned` task moves it to `in_progress`, in the same transaction. Admin edits don't start the task.
+  - **`GET /tasks/:taskId`** is now the editor aggregate: `{ task, project: { id, name, access, defaultCodeMixLanguage, tagOverrides }, audio, speakers, segments }`. Segments are ordered by `start_ms, id`. It lives in a small `editor` module that composes the tasks, projects, speakers and segments services.
+  - **Speakers:**
+    - delete returns 200 `{ unassignedSegments }`;
+    - deleting speaker 1 is 409 even if it doesn't exist yet;
+    - unknown speaker ids are 404;
+    - speaker delete and fill-unassigned change segments through the segments service, so those changes get revisions too.
+  - **Segments:**
+    - a `speakerId` that isn't in the task is **422**, detected from the `segments_speaker_fk` violation;
+    - an omitted `speakerId` on create means "speaker 1 if it exists", resolved in the insert;
+    - times are clamped to `[0, duration]`, then a span under 20 ms is 422;
+    - a PATCH that changes nothing writes no revision;
+    - merging the last segment and a split point outside `(start+20, end−20)` are 422;
+    - **merge keeps the later end** (`max(end, next.end)`). Lite took `next.end`, which shrinks a segment when the next one is nested inside it;
+    - verify-all returns `{ updated }`, the number of segments whose flag changed.
+  - **Revisions (D-028):**
+    - merge writes `merge` on the kept segment and `delete` on the removed one;
+    - split writes `split` on the original and `create` on the new half;
+    - the 60 s collapse compares against the segment's latest revision using the database clock;
+    - `GET /tasks/:taskId/revisions` pages newest first, 50 at a time; `nextCursor` is the last revision id. `GET /segments/:segmentId/revisions` returns all of a segment's revisions, newest first.
+  - **Contracts:** `packages/contracts/src/{speakers,segments}.ts`. `SPEAKER_GENDERS`, `REVISION_ACTIONS` and `SegmentSnapshot` now live there and the Drizzle enums use them, with the same values, so there's no migration.
 
 ### D-052 — Projects, members and tasks implementation choices (slices 2 and 3)
 
@@ -180,6 +205,56 @@ Format for new entries:
 ---
 
 ## Decided
+
+### D-057 — RSML files are saved to S3 at each stage submit
+
+- Date: 2026-11-19 · Status: decided (owner, relaying the senior engineer); details proposed
+- Context: the engineer asked for no export button; the RSML file is saved next to the audio instead.
+- Decision: when a stage is submitted, the API writes that stage's transcript to `projects/<projectId>/transcripts/<taskId>/<stage>.rsml` (`transcription.rsml`, then `verification.rsml`). A resubmit after a send-back or reopen overwrites the file.
+- Details (proposed):
+  - the file is built by `packages/rsml-format` (`buildRsml`), a port of Lite's `srt.js` + `configText.js` writer whose output is byte-identical to Lite's for the same input (fixture test), except that times are integer ms, so Lite's `,1000` timestamp bug can't happen;
+  - the snapshot is read inside the submit transaction, under the task lock, so it's exactly what was submitted; the S3 write happens after commit (`CLAUDE.md` §7);
+  - if the write fails, the submit is undone with a guarded update and the API answers 500 `INTERNAL` "The RSML file couldn't be saved, so the task wasn't submitted";
+  - the config block lists only the tag sets the project customised (none until slice 5); categories it doesn't list follow rsml's defaults, which is what Lite's importer does with unlisted sets. Writing the full effective tag sets needs `rsml/core` (Step 0);
+  - `[versions] rsml` comes from `RSML_VERSION` in contracts, and a test keeps it equal to the web app's pinned `rsml`; `/meta` now reports it too;
+  - deleting a task or project also deletes its transcript files.
+
+### D-056 — Project stages: transcription, then verification by a reviewer
+
+- Date: 2026-11-19 · Status: decided (owner, relaying the senior engineer); details proposed
+- Context: the engineer asked for stages, "for now annotator transcription and expert verification".
+- Decision: every task goes through two stages. The "expert" is a **per-project reviewer**: an annotator account that an admin adds to the project with the member role `reviewer`. No new account type.
+- Details (proposed):
+  - `project_members.role` (`admin` | `annotator` | `reviewer`); admin accounts join as admins, annotator accounts as annotators or reviewers (422 otherwise). Project access follows the member role: `manage`, `annotate` (tasks assigned to them) or the new `review` (tasks they review);
+  - `tasks.stage` (`transcription` | `verification`) and `tasks.reviewer_id`; `status` is the current stage's status. CHECKs: the stage's worker is set exactly when the status isn't `unassigned`, and only a verification task can be `completed`;
+  - flow:
+    - assign annotator → start → submit, which moves the task to verification (`assigned` if a reviewer is already set, else `unassigned`);
+    - assign reviewer (allowed any time before completion) → start → submit, which completes the task;
+    - the reviewer or an admin can **send back** a task in verification: it returns to transcription, assigned to the same annotator;
+    - an admin **reopens** a completed task: it returns to verification, assigned to the same reviewer;
+  - the transitions live in a new `workflow` module (`/assign`, `/assign-reviewer`, `/start`, `/submit`, `/send-back`, `/reopen`); the `tasks` module keeps the resource and the edit lock;
+  - removing a reviewer from a project returns their unfinished reviews to the queue and clears them from tasks still in transcription;
+  - migration `0001_project_stages` backfills existing members with their account role and moves tasks completed under the old single-stage model to verification, awaiting a reviewer.
+
+### D-055 — Autosave: per-field saves
+
+- Date: 2026-11-19 · Status: decided (owner)
+- Decision: each change is saved on its own: text about 500 ms after typing stops; times, speaker, verified and flag at once. The cache updates optimistically; saves are queued per segment so they can't arrive out of order; a server reply is applied only if nothing newer was typed; pending saves are flushed before merge, split, add, delete, verify all and every stage transition; closing the tab with unsaved changes warns. The toolbar shows Lite's "Saving... / All changes saved / Save failed".
+
+### D-054 — Editor libraries and the rsml public-API gaps
+
+- Date: 2026-11-19 · Status: decided (owner, relaying the senior engineer)
+- Decision:
+  - `wavesurfer.js` **8.1.0**, the latest release (Lite used 7; the regions, timeline, drag-selection and `loadBlob` APIs it relies on are unchanged), and `rsml` **3.4.0**, pinned exactly. No other editor libraries: **no MathJax**, so `$…$` shows as text in previews;
+  - rsml is used exactly as published, through its public API only. Each segment keeps rsml's own Normalized/Verbatim and hide-disfluencies switch (Lite replaced it with one global switch); the code-mix and accent autocomplete extras and the always-visible error bar are dropped until rsml adds public hooks;
+  - edits are observed with a `MutationObserver` on the preview element we pass in, plus `getValue()`; completed tasks use `disableCodeMirror` on a read-only textarea;
+  - the speaker modal's language list merges the project's `tagOverrides.languages` with `opts.languages` from the first live annotator (rsml exports no defaults). It is empty until a segment has been opened.
+- Consequences: Turbopack bundles rsml's UMD file as a browser script, so its default export works as is (checked in the production build).
+
+### D-037 — Who can edit a task
+
+- Date: 2026-11-19 · Status: decided (owner)
+- Decision: the current stage's worker (the annotator during transcription, the reviewer during verification), the project's admins and the super admin. Every edit is recorded in revisions with its author (D-028). Others who can see the task get it read-only (403 on writes).
 
 ### D-050 — Reading audio duration: music-metadata
 

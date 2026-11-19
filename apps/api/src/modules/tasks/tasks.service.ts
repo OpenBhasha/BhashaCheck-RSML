@@ -4,11 +4,10 @@ import type {
   CreateTaskRequest,
   ListTasksQuery,
   ProjectAccess,
-  TaskStatus,
   TaskUploadRequest,
 } from "@bhashacheck/contracts";
 import type { StorageConfig } from "../../config/env";
-import type { Db, Executor } from "../../db/client";
+import type { Db, Executor, Tx } from "../../db/client";
 import { isUniqueViolation } from "../../db/errors";
 import { probeAudio } from "../../lib/audioProbe";
 import {
@@ -21,23 +20,32 @@ import {
 } from "../../lib/errors";
 import type { Logger } from "../../lib/logger";
 import type { ObjectStorage, SignedUrl } from "../../lib/storage";
-import type { AccessService } from "../access/access.service";
+import { type AccessService, canWorkOn, isStageWorker } from "../access/access.service";
+import type { MemberRecord } from "../projects/projects.repository";
+import type { TranscriptsService } from "../transcripts/transcripts.service";
 import type { PublicUser } from "../users/users.repository";
 import {
   deleteTask,
   findTaskRecord,
   insertTask,
-  isAssignableAnnotator,
+  type LockedTask,
+  listTaskFiles,
   listTaskRecords,
+  lockTask,
+  releaseAnnotator,
+  releaseReviewer,
   storageKeyInUse,
-  storageKeysForProject,
+  takeNextSpeakerId,
+  type TaskFilter,
+  type TaskGuard,
   type TaskPatch,
   type TaskRecord,
-  unassignUnfinishedTasks,
   updateTask,
 } from "./tasks.repository";
 
 export type TaskScope = { task: TaskRecord; access: ProjectAccess };
+
+export type TaskEdit<T> = (tx: Tx, task: LockedTask) => Promise<T>;
 
 export type UploadTarget = {
   uploadUrl: string;
@@ -48,6 +56,7 @@ export type UploadTarget = {
 
 export type TasksService = {
   findAccessible: (taskId: string, user: PublicUser) => Promise<TaskScope | null>;
+  get: (taskId: string) => Promise<TaskRecord>;
   list: (
     projectId: string,
     access: ProjectAccess,
@@ -59,19 +68,18 @@ export type TasksService = {
   audioUrl: (task: TaskRecord) => Promise<SignedUrl>;
   rename: (task: TaskRecord, name: string) => Promise<TaskRecord>;
   remove: (task: TaskRecord) => Promise<void>;
-  assign: (task: TaskRecord, userId: string | null) => Promise<TaskRecord>;
-  start: (scope: TaskScope, user: PublicUser) => Promise<TaskRecord>;
-  submit: (scope: TaskScope, user: PublicUser) => Promise<TaskRecord>;
-  reopen: (task: TaskRecord) => Promise<TaskRecord>;
-  unassignUnfinished: (projectId: string, userId: string, executor: Executor) => Promise<number>;
+  canEdit: (scope: TaskScope, user: PublicUser) => boolean;
+  edit: <T>(scope: TaskScope, editor: PublicUser, work: TaskEdit<T>) => Promise<T>;
+  lock: (tx: Tx, taskId: string) => Promise<LockedTask>;
+  transition: (
+    executor: Executor,
+    taskId: string,
+    patch: TaskPatch,
+    guard: TaskGuard,
+  ) => Promise<boolean>;
+  allocateSpeakerId: (tx: Tx, taskId: string) => Promise<number>;
+  releaseMember: (projectId: string, member: MemberRecord, executor: Executor) => Promise<number>;
   storageKeysForProject: (projectId: string) => Promise<string[]>;
-};
-
-const STATUS_WORDS: Record<TaskStatus, string> = {
-  unassigned: "unassigned",
-  assigned: "assigned",
-  in_progress: "in progress",
-  completed: "completed",
 };
 
 function audioPrefix(projectId: string): string {
@@ -88,50 +96,56 @@ function nameFromFile(originalName: string): string {
   return base.slice(0, 200);
 }
 
+function visibleTo(access: ProjectAccess, user: PublicUser, filter: ListTasksQuery): TaskFilter {
+  if (access === "annotate") return { ...filter, assigneeId: user.id };
+  if (access === "review") return { ...filter, assigneeId: undefined, reviewerId: user.id };
+  return filter;
+}
+
 export function createTasksService({
   db,
   storage,
   storageConfig,
   access,
+  transcripts,
   logger,
 }: {
   db: Db;
   storage: ObjectStorage;
   storageConfig: StorageConfig;
   access: AccessService;
+  transcripts: TranscriptsService;
   logger: Logger;
 }): TasksService {
-  async function reload(taskId: string): Promise<TaskRecord> {
+  async function get(taskId: string): Promise<TaskRecord> {
     const record = await findTaskRecord(db, taskId);
     if (!record) throw new NotFoundError("Task not found");
     return record;
   }
 
-  async function transition(
-    task: TaskRecord,
-    from: readonly TaskStatus[],
-    patch: TaskPatch,
-    verb: string,
-  ): Promise<TaskRecord> {
-    if (!(await updateTask(db, task.id, patch, from))) {
-      const current = await reload(task.id);
-      throw new ConflictError(
-        `This task is ${STATUS_WORDS[current.status]}, so it can't be ${verb}`,
+  async function lock(tx: Tx, taskId: string): Promise<LockedTask> {
+    const task = await lockTask(tx, taskId);
+    if (!task) throw new NotFoundError("Task not found");
+    return task;
+  }
+
+  async function discard(keys: string[]): Promise<void> {
+    await storage.remove(keys).catch((err: unknown) => {
+      logger.error({ err, count: keys.length }, "failed to delete task files");
+    });
+  }
+
+  function assertEditable(task: LockedTask, scope: TaskScope, editor: PublicUser): void {
+    if (task.status === "completed") {
+      throw new ConflictError("This task is completed; reopen it to make changes");
+    }
+    if (!canWorkOn(task, scope.access, editor.id)) {
+      throw new ForbiddenError(
+        task.stage === "transcription"
+          ? "This task is with its annotator; only they and project admins can edit it"
+          : "This task is in verification; only its reviewer and project admins can edit it",
       );
     }
-    return reload(task.id);
-  }
-
-  function assertParticipant(scope: TaskScope, user: PublicUser): void {
-    if (scope.access !== "manage" && scope.task.assigneeId !== user.id) {
-      throw new ForbiddenError("Only the assigned annotator can work on this task");
-    }
-  }
-
-  async function discard(key: string): Promise<void> {
-    await storage.remove([key]).catch((err: unknown) => {
-      logger.error({ err, key }, "failed to delete audio object");
-    });
   }
 
   return {
@@ -142,11 +156,10 @@ export function createTasksService({
       return level ? { task, access: level } : null;
     },
 
+    get,
+
     list: (projectId, level, user, filter) =>
-      listTaskRecords(db, projectId, {
-        status: filter.status,
-        assigneeId: level === "annotate" ? user.id : filter.assigneeId,
-      }),
+      listTaskRecords(db, projectId, visibleTo(level, user, filter)),
 
     createUploadTarget: async (projectId, { fileName, contentType, sizeBytes }) => {
       if (sizeBytes > storageConfig.maxAudioBytes) {
@@ -174,7 +187,7 @@ export function createTasksService({
       const stored = await storage.stat(storageKey);
       if (!stored) throw new RuleViolationError("The upload wasn't found; upload the file again");
       if (stored.sizeBytes > storageConfig.maxAudioBytes) {
-        await discard(storageKey);
+        await discard([storageKey]);
         throw new PayloadTooLargeError("The uploaded file is larger than allowed");
       }
       const mimeType = stored.contentType ?? "application/octet-stream";
@@ -183,7 +196,7 @@ export function createTasksService({
         sizeBytes: stored.sizeBytes,
       });
       if (!audio) {
-        await discard(storageKey);
+        await discard([storageKey]);
         throw new UnsupportedMediaError("This file isn't audio that BhashaCheck can read");
       }
       try {
@@ -197,7 +210,7 @@ export function createTasksService({
           audioDurationMs: audio.durationMs,
           createdBy: actor.id,
         });
-        return reload(id);
+        return await get(id);
       } catch (err) {
         if (isUniqueViolation(err, "tasks_audio_storage_key_unique")) {
           throw new ConflictError("A task already uses this upload");
@@ -210,60 +223,45 @@ export function createTasksService({
 
     rename: async (task, name) => {
       await updateTask(db, task.id, { name });
-      return reload(task.id);
+      return get(task.id);
     },
 
     remove: async (task) => {
-      const key = await deleteTask(db, task.id);
-      if (key) await discard(key);
+      const audioKey = await deleteTask(db, task.id);
+      if (audioKey) await discard([audioKey, ...transcripts.keysForTask(task.projectId, task.id)]);
     },
 
-    assign: async (task, userId) => {
-      if (task.status === "completed") {
-        throw new ConflictError("Reopen the task before reassigning it");
-      }
-      if (userId === null) {
-        if (task.status === "unassigned") return task;
-        return transition(
-          task,
-          ["assigned", "in_progress"],
-          { status: "unassigned", assigneeId: null },
-          "unassigned",
-        );
-      }
-      if (userId === task.assigneeId) return task;
-      if (!(await isAssignableAnnotator(db, task.projectId, userId))) {
-        throw new RuleViolationError("Only approved annotators in this project can be assigned");
-      }
-      return transition(
-        task,
-        ["unassigned", "assigned", "in_progress"],
-        { status: "assigned", assigneeId: userId },
-        "assigned",
-      );
+    canEdit: (scope, user) =>
+      scope.task.status !== "completed" && canWorkOn(scope.task, scope.access, user.id),
+
+    edit: (scope, editor, work) =>
+      db.transaction(async (tx) => {
+        const task = await lock(tx, scope.task.id);
+        assertEditable(task, scope, editor);
+        if (task.status === "assigned" && isStageWorker(task, editor.id)) {
+          await updateTask(tx, task.id, { status: "in_progress" });
+        }
+        return work(tx, task);
+      }),
+
+    lock,
+
+    transition: (executor, taskId, patch, guard) => updateTask(executor, taskId, patch, guard),
+
+    allocateSpeakerId: takeNextSpeakerId,
+
+    releaseMember: (projectId, member, executor) => {
+      if (member.role === "annotator") return releaseAnnotator(executor, projectId, member.user.id);
+      if (member.role === "reviewer") return releaseReviewer(executor, projectId, member.user.id);
+      return Promise.resolve(0);
     },
 
-    start: (scope, user) => {
-      assertParticipant(scope, user);
-      return transition(scope.task, ["assigned"], { status: "in_progress" }, "started");
+    storageKeysForProject: async (projectId) => {
+      const files = await listTaskFiles(db, projectId);
+      return files.flatMap((file) => [
+        file.audioStorageKey,
+        ...transcripts.keysForTask(projectId, file.id),
+      ]);
     },
-
-    submit: (scope, user) => {
-      assertParticipant(scope, user);
-      return transition(
-        scope.task,
-        ["in_progress"],
-        { status: "completed", completedAt: new Date() },
-        "submitted",
-      );
-    },
-
-    reopen: (task) =>
-      transition(task, ["completed"], { status: "assigned", completedAt: null }, "reopened"),
-
-    unassignUnfinished: (projectId, userId, executor) =>
-      unassignUnfinishedTasks(executor, projectId, userId),
-
-    storageKeysForProject: (projectId) => storageKeysForProject(db, projectId),
   };
 }

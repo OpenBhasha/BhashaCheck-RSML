@@ -7,13 +7,25 @@ import { type AccessService, createAccessService } from "./modules/access/access
 import { type AuthService, createAuthService } from "./modules/auth/auth.service";
 import { createSessionService, type SessionService } from "./modules/auth/auth.sessions";
 import { createTokenSigner, type TokenSigner } from "./modules/auth/auth.tokens";
+import { createEditorService, type EditorService } from "./modules/editor/editor.service";
 import {
   createPreferencesService,
   type PreferencesService,
 } from "./modules/preferences/preferences.service";
 import { createProjectsService, type ProjectsService } from "./modules/projects/projects.service";
+import {
+  createRevisionsService,
+  type RevisionsService,
+} from "./modules/revisions/revisions.service";
+import { createSegmentsService, type SegmentsService } from "./modules/segments/segments.service";
+import { createSpeakersService, type SpeakersService } from "./modules/speakers/speakers.service";
 import { createTasksService, type TasksService } from "./modules/tasks/tasks.service";
+import {
+  createTranscriptsService,
+  type TranscriptsService,
+} from "./modules/transcripts/transcripts.service";
 import { createUsersService, type UsersService } from "./modules/users/users.service";
+import { createWorkflowService, type WorkflowService } from "./modules/workflow/workflow.service";
 
 export type Services = {
   passwords: PasswordHasher;
@@ -25,6 +37,12 @@ export type Services = {
   access: AccessService;
   tasks: TasksService;
   projects: ProjectsService;
+  revisions: RevisionsService;
+  segments: SegmentsService;
+  speakers: SpeakersService;
+  editor: EditorService;
+  transcripts: TranscriptsService;
+  workflow: WorkflowService;
 };
 
 export type ServiceDeps = {
@@ -47,7 +65,12 @@ export function createServices({
   const sessions = createSessionService({ db, tokens });
   const users = createUsersService({ db, passwords, sessions });
   const access = createAccessService({ db });
-  const tasks = createTasksService({ db, storage, storageConfig, access, logger });
+  const transcripts = createTranscriptsService({ storage });
+  const tasks = createTasksService({ db, storage, storageConfig, access, transcripts, logger });
+  const projects = createProjectsService({ db, access, tasks, storage, logger });
+  const revisions = createRevisionsService({ db });
+  const segments = createSegmentsService({ db, tasks, revisions });
+  const speakers = createSpeakersService({ db, tasks, segments });
   return {
     passwords,
     tokens,
@@ -57,6 +80,20 @@ export function createServices({
     preferences: createPreferencesService({ db }),
     access,
     tasks,
-    projects: createProjectsService({ db, access, tasks, storage, logger }),
+    projects,
+    revisions,
+    segments,
+    speakers,
+    editor: createEditorService({ tasks, projects, speakers, segments }),
+    transcripts,
+    workflow: createWorkflowService({
+      db,
+      tasks,
+      projects,
+      speakers,
+      segments,
+      transcripts,
+      logger,
+    }),
   };
 }

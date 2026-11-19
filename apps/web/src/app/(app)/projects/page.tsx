@@ -75,6 +75,9 @@ function ProjectCard({ project }: { project: Project }) {
           <strong>{taskCounts.inProgress}</strong> in progress
         </span>
         <span>
+          <strong>{taskCounts.inVerification}</strong> in verification
+        </span>
+        <span>
           <strong>{taskCounts.completed}</strong> completed
         </span>
       </div>

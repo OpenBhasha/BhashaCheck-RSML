@@ -1,18 +1,29 @@
 import {
+  type AddMemberRequest,
   type AssignableRole,
   authResponseSchema,
   accessTokenResponseSchema,
   type ChangePasswordRequest,
   type CreateProjectRequest,
+  type CreateSegmentRequest,
+  type CreateSpeakerRequest,
   type CreateTaskRequest,
+  deleteSpeakerResponseSchema,
+  fillUnassignedResponseSchema,
   type LoginRequest,
   memberCandidatesResponseSchema,
+  mergeSegmentResponseSchema,
+  type Preferences,
+  preferencesSchema,
   memberResponseSchema,
   membersResponseSchema,
   projectResponseSchema,
   projectsResponseSchema,
   type RegisterRequest,
   removeMemberResponseSchema,
+  segmentResponseSchema,
+  speakerResponseSchema,
+  splitSegmentResponseSchema,
   taskDetailResponseSchema,
   taskResponseSchema,
   tasksResponseSchema,
@@ -20,9 +31,12 @@ import {
   type TaskUploadRequest,
   taskUploadResponseSchema,
   type UpdateProjectRequest,
+  type UpdateSegmentRequest,
+  type UpdateSpeakerRequest,
   type UserStatus,
   userResponseSchema,
   usersResponseSchema,
+  verifyAllResponseSchema,
 } from "@bhashacheck/contracts";
 import type { ApiClient } from "./client";
 
@@ -74,9 +88,9 @@ export const projectsApi = {
     api.request("GET", `/projects/${projectId}/member-candidates?role=${role}`, {
       schema: memberCandidatesResponseSchema,
     }),
-  addMember: (api: ApiClient, projectId: string, userId: string) =>
+  addMember: (api: ApiClient, projectId: string, input: AddMemberRequest) =>
     api.request("POST", `/projects/${projectId}/members`, {
-      body: { userId },
+      body: input,
       schema: memberResponseSchema,
     }),
   removeMember: (api: ApiClient, projectId: string, userId: string) =>
@@ -112,10 +126,73 @@ export const tasksApi = {
       body: { userId },
       schema: taskResponseSchema,
     }),
+  assignReviewer: (api: ApiClient, taskId: string, userId: string | null) =>
+    api.request("POST", `/tasks/${taskId}/assign-reviewer`, {
+      body: { userId },
+      schema: taskResponseSchema,
+    }),
   start: (api: ApiClient, taskId: string) =>
     api.request("POST", `/tasks/${taskId}/start`, { schema: taskResponseSchema }),
   submit: (api: ApiClient, taskId: string) =>
     api.request("POST", `/tasks/${taskId}/submit`, { schema: taskResponseSchema }),
+  sendBack: (api: ApiClient, taskId: string) =>
+    api.request("POST", `/tasks/${taskId}/send-back`, { schema: taskResponseSchema }),
   reopen: (api: ApiClient, taskId: string) =>
     api.request("POST", `/tasks/${taskId}/reopen`, { schema: taskResponseSchema }),
+};
+
+export const speakersApi = {
+  create: (api: ApiClient, taskId: string, input: CreateSpeakerRequest) =>
+    api.request("POST", `/tasks/${taskId}/speakers`, {
+      body: input,
+      schema: speakerResponseSchema,
+    }),
+  update: (api: ApiClient, taskId: string, speakerId: number, patch: UpdateSpeakerRequest) =>
+    api.request("PATCH", `/tasks/${taskId}/speakers/${speakerId}`, {
+      body: patch,
+      schema: speakerResponseSchema,
+    }),
+  remove: (api: ApiClient, taskId: string, speakerId: number) =>
+    api.request("DELETE", `/tasks/${taskId}/speakers/${speakerId}`, {
+      schema: deleteSpeakerResponseSchema,
+    }),
+  fillUnassigned: (api: ApiClient, taskId: string, speakerId: number) =>
+    api.request("POST", `/tasks/${taskId}/speakers/${speakerId}/fill-unassigned`, {
+      schema: fillUnassignedResponseSchema,
+    }),
+};
+
+export const segmentsApi = {
+  create: (api: ApiClient, taskId: string, input: CreateSegmentRequest) =>
+    api.request("POST", `/tasks/${taskId}/segments`, {
+      body: input,
+      schema: segmentResponseSchema,
+    }),
+  update: (api: ApiClient, taskId: string, segmentId: string, patch: UpdateSegmentRequest) =>
+    api.request("PATCH", `/tasks/${taskId}/segments/${segmentId}`, {
+      body: patch,
+      schema: segmentResponseSchema,
+    }),
+  remove: (api: ApiClient, taskId: string, segmentId: string) =>
+    api.send("DELETE", `/tasks/${taskId}/segments/${segmentId}`),
+  mergeNext: (api: ApiClient, taskId: string, segmentId: string) =>
+    api.request("POST", `/tasks/${taskId}/segments/${segmentId}/merge-next`, {
+      schema: mergeSegmentResponseSchema,
+    }),
+  split: (api: ApiClient, taskId: string, segmentId: string, atMs: number) =>
+    api.request("POST", `/tasks/${taskId}/segments/${segmentId}/split`, {
+      body: { atMs },
+      schema: splitSegmentResponseSchema,
+    }),
+  verifyAll: (api: ApiClient, taskId: string, verified: boolean) =>
+    api.request("POST", `/tasks/${taskId}/segments/verify-all`, {
+      body: { verified },
+      schema: verifyAllResponseSchema,
+    }),
+};
+
+export const preferencesApi = {
+  get: (api: ApiClient) => api.request("GET", "/me/preferences", { schema: preferencesSchema }),
+  replace: (api: ApiClient, preferences: Preferences) =>
+    api.request("PUT", "/me/preferences", { body: preferences, schema: preferencesSchema }),
 };

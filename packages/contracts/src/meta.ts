@@ -8,6 +8,7 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
 
 export const metaResponseSchema = z.object({
   bhashacheckVersion: z.string(),
+  rsmlVersion: z.string(),
 });
 
 export type MetaResponse = z.infer<typeof metaResponseSchema>;

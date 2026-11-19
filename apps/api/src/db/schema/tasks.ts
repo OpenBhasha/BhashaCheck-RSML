@@ -1,4 +1,4 @@
-import { TASK_STATUSES } from "@bhashacheck/contracts";
+import { TASK_STAGES, TASK_STATUSES } from "@bhashacheck/contracts";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -14,6 +14,8 @@ import {
 import { users } from "./accounts";
 import { projects } from "./projects";
 
+export const taskStage = pgEnum("task_stage", TASK_STAGES);
+
 export const taskStatus = pgEnum("task_status", TASK_STATUSES);
 
 export const tasks = pgTable(
@@ -24,8 +26,10 @@ export const tasks = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     name: text().notNull(),
+    stage: taskStage().notNull().default("transcription"),
     status: taskStatus().notNull().default("unassigned"),
     assigneeId: uuid().references(() => users.id),
+    reviewerId: uuid().references(() => users.id),
     audioStorageKey: text().notNull().unique("tasks_audio_storage_key_unique"),
     audioOriginalName: text().notNull(),
     audioMimeType: text().notNull(),
@@ -45,10 +49,15 @@ export const tasks = pgTable(
   (t) => [
     index("tasks_project_status_idx").on(t.projectId, t.status),
     index("tasks_assignee_status_idx").on(t.assigneeId, t.status),
+    index("tasks_reviewer_status_idx").on(t.reviewerId, t.status),
     check("tasks_name_length", sql`char_length(${t.name}) between 1 and 200`),
     check(
-      "tasks_assignee_matches_status",
-      sql`(${t.status} = 'unassigned') = (${t.assigneeId} is null)`,
+      "tasks_worker_matches_status",
+      sql`case when ${t.stage} = 'transcription' then (${t.status} = 'unassigned') = (${t.assigneeId} is null) else ${t.assigneeId} is not null and (${t.status} = 'unassigned') = (${t.reviewerId} is null) end`,
+    ),
+    check(
+      "tasks_completed_after_verification",
+      sql`${t.status} <> 'completed' or ${t.stage} = 'verification'`,
     ),
     check(
       "tasks_completed_at_matches_status",

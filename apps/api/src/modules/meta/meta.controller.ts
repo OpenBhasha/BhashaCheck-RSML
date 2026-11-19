@@ -2,6 +2,7 @@ import {
   BHASHACHECK_VERSION,
   type HealthResponse,
   type MetaResponse,
+  RSML_VERSION,
 } from "@bhashacheck/contracts";
 import { sql } from "drizzle-orm";
 import type { RequestHandler } from "express";
@@ -16,6 +17,6 @@ export function healthController(db: Db): RequestHandler {
 }
 
 export const metaController: RequestHandler = (_req, res) => {
-  const body: MetaResponse = { bhashacheckVersion: BHASHACHECK_VERSION };
+  const body: MetaResponse = { bhashacheckVersion: BHASHACHECK_VERSION, rsmlVersion: RSML_VERSION };
   res.json(body);
 };

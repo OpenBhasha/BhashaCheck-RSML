@@ -1,8 +1,10 @@
+import { MEMBER_ROLES, type TagOverrides } from "@bhashacheck/contracts";
 import { sql } from "drizzle-orm";
 import {
   check,
   index,
   jsonb,
+  pgEnum,
   pgTable,
   primaryKey,
   text,
@@ -11,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { users } from "./accounts";
 
-export type TagOverrides = Record<string, string[] | Record<string, string>>;
+export const memberRole = pgEnum("member_role", MEMBER_ROLES);
 
 export const projects = pgTable(
   "projects",
@@ -42,6 +44,7 @@ export const projectMembers = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    role: memberRole().notNull(),
     addedBy: uuid()
       .notNull()
       .references(() => users.id),

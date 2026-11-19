@@ -1,13 +1,14 @@
-import type { Member, Project, ProjectAccess } from "@bhashacheck/contracts";
-import type { MemberRecord, ProjectWithCounts } from "./projects.repository";
+import type { Member, Project } from "@bhashacheck/contracts";
+import type { MemberRecord } from "./projects.repository";
+import type { ProjectView } from "./projects.service";
 
-export function toProjectDto(project: ProjectWithCounts, access: ProjectAccess): Project {
+export function toProjectDto(project: ProjectView): Project {
   return {
     id: project.id,
     name: project.name,
     description: project.description,
     defaultCodeMixLanguage: project.defaultCodeMixLanguage,
-    access,
+    access: project.access,
     taskCounts: project.taskCounts,
     createdAt: project.createdAt.toISOString(),
     updatedAt: project.updatedAt.toISOString(),
@@ -15,5 +16,5 @@ export function toProjectDto(project: ProjectWithCounts, access: ProjectAccess):
 }
 
 export function toMemberDto(member: MemberRecord): Member {
-  return { user: member.user, addedAt: member.addedAt.toISOString() };
+  return { user: member.user, role: member.role, addedAt: member.addedAt.toISOString() };
 }

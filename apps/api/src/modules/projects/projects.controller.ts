@@ -14,7 +14,6 @@ import {
 import type { RequestHandler } from "express";
 import { authUser } from "../../http/middleware/auth";
 import { projectScope } from "../../http/middleware/scope";
-import { accessForRole } from "../access/access.service";
 import { toMemberDto, toProjectDto } from "./projects.dto";
 import type { ProjectsService } from "./projects.service";
 
@@ -36,9 +35,7 @@ export function createProjectsController(projects: ProjectsService): ProjectsCon
     list: async (req, res) => {
       const user = authUser(req);
       const body: ProjectsResponse = {
-        projects: (await projects.list(user)).map((project) =>
-          toProjectDto(project, accessForRole(user)),
-        ),
+        projects: (await projects.list(user)).map(toProjectDto),
       };
       res.json(body);
     },
@@ -46,14 +43,14 @@ export function createProjectsController(projects: ProjectsService): ProjectsCon
     create: async (req, res) => {
       const user = authUser(req);
       const project = await projects.create(user, createProjectRequestSchema.parse(req.body));
-      const body: ProjectResponse = { project: toProjectDto(project, "manage") };
+      const body: ProjectResponse = { project: toProjectDto(project) };
       res.status(201).json(body);
     },
 
     get: async (req, res) => {
       const scope = projectScope(req);
       const project = await projects.get(scope, authUser(req));
-      const body: ProjectResponse = { project: toProjectDto(project, scope.access) };
+      const body: ProjectResponse = { project: toProjectDto(project) };
       res.json(body);
     },
 
@@ -61,7 +58,7 @@ export function createProjectsController(projects: ProjectsService): ProjectsCon
       const scope = projectScope(req);
       const patch = updateProjectRequestSchema.parse(req.body);
       const project = await projects.update(scope, authUser(req), patch);
-      const body: ProjectResponse = { project: toProjectDto(project, scope.access) };
+      const body: ProjectResponse = { project: toProjectDto(project) };
       res.json(body);
     },
 
@@ -88,8 +85,8 @@ export function createProjectsController(projects: ProjectsService): ProjectsCon
     },
 
     addMember: async (req, res) => {
-      const { userId } = addMemberRequestSchema.parse(req.body);
-      const member = await projects.addMember(projectScope(req).project.id, authUser(req), userId);
+      const input = addMemberRequestSchema.parse(req.body);
+      const member = await projects.addMember(projectScope(req).project.id, authUser(req), input);
       const body: MemberResponse = { member: toMemberDto(member) };
       res.status(201).json(body);
     },

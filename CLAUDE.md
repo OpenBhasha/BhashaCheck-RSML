@@ -60,8 +60,13 @@ The owner writes a lot of this code themselves and **owns every decision**. Clau
   - API: `modules/{access,projects,tasks}`, `lib/storage.ts` (S3), `lib/audioProbe.ts` (music-metadata), `http/middleware/scope.ts` (`loadProject`, `loadTask`, `requireManage`);
   - web: projects list, project page (tasks + upload, members, settings), task page with audio player;
   - local S3 = RustFS in docker compose; `pnpm storage:setup` creates the bucket and its CORS rule.
-- Next: slice 4, the task editor. Start from `docs/handoff.md` §2.
-- Scoped routes: project routes run `loadProject`, task routes run `loadTask`. Read them with `projectScope(req)` / `taskScope(req)` (`{project|task, access}`); guard admin actions with `requireManage`. New routes under `/projects/:projectId` go into the `nested` list in `app.ts`.
+- Done, slice 4: the task editor, project stages and RSML files:
+  - API: `modules/{speakers,segments,revisions,editor}`; `GET /tasks/:taskId` is the editor aggregate (with `canEdit`). Every editor write goes through `tasks.edit(scope, user, work)`, which locks the task row, refuses completed tasks (409), allows only the current stage's worker or admins (403) and auto-starts the worker's task;
+  - stages (D-056): `transcription` → `verification`; project members are `admin` | `annotator` | `reviewer`; transitions live in `modules/workflow` (assign, assign-reviewer, start, submit, send-back, reopen);
+  - RSML files (D-057): each stage's submit writes `projects/<p>/transcripts/<task>/<stage>.rsml` via `modules/transcripts` and `packages/rsml-format` (byte-identical to Lite's writer);
+  - web: `app/(app)/tasks/[taskId]/editor/` is the ported Lite editor (wavesurfer.js 8.1.0, rsml 3.4.0, public APIs only, D-054); per-field autosave (D-055); members page and task table handle reviewers and stages.
+- Next: slice 5 (Step 0 `rsml/core`, import, tag sets, insights). Start from `docs/handoff.md` §2.
+- Scoped routes: project routes run `loadProject`, task routes run `loadTask`. Read them with `projectScope(req)` / `taskScope(req)` (`{project|task, access}`); guard admin actions with `requireManage`. New routes under `/projects/:projectId` or `/tasks/:taskId` go into the matching `nested` list in `app.ts`.
 - Build order: vertical slices (D-047). Each slice ships a backend increment together with its UI.
 - Wiring: services are created once in `src/services.ts` (`createServices`). `createApp` receives them, and so do `server.ts` and tests. New modules add their service there.
 - Protected routes: `router.use(authenticate, requireApproved, requireRole(...))`; read the caller with `authUser(req)`.
@@ -69,11 +74,12 @@ The owner writes a lot of this code themselves and **owns every decision**. Clau
 - Git: commit increments straight to `main` (D-040). Push only when asked.
 - Test helpers:
   - `useTestApp()`: app + throwaway DB + throwaway S3 bucket;
-  - `factories.ts`: `insertUser`, `insertProject`, `insertMember`, `insertTask`;
-  - `scenario.ts`: `projectWithTeam()` gives a project with a signed-in super admin, admin and annotator, each with `.auth`;
+  - `editor.ts`: `assignedTask(ctx)` (a team plus a task assigned to its annotator and reviewer) and `editorClient(ctx, auth, taskId)` for the editor endpoints;
+  - `factories.ts`: `insertUser`, `insertProject`, `insertMember({projectId, userId, role, addedBy})`, `insertTask`;
+  - `scenario.ts`: `projectWithTeam()` gives a project with a signed-in super admin, admin, annotator and reviewer, each with `.auth`;
   - `uploads.ts`: `makeWav(ms)`, `uploadTask()`, the real presign → PUT → confirm flow;
   - `assertions.ts`: `expectViolation(query, constraintName)`.
-- Blocked: Step 0, `rsml/core` in the rsml library repo (not in this workspace). `/meta` will gain `rsmlVersion` then.
+- Blocked: Step 0, `rsml/core` in the rsml library repo (not in this workspace).
 
 Update this section when a phase completes.
 
