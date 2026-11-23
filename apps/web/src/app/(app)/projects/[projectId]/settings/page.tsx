@@ -14,6 +14,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { errorMessage, Field, FormAlert, inputClass } from "@/components/forms";
 import { LoadingScreen } from "@/components/navigation";
+import { TagSetsPanel } from "@/components/tagSetsPanel";
 import { useToast } from "@/components/toasts";
 import { useApi } from "@/lib/api/context";
 import { projectsApi } from "@/lib/api/endpoints";
@@ -181,6 +182,14 @@ export default function ProjectSettingsPage() {
     <div className="settings-stack">
       {isSuperAdmin ? <DetailsForm project={project} /> : null}
       <LanguageForm project={project} />
+      <section className="panel">
+        <h3>RSML tags</h3>
+        <p className="muted small">
+          The tag vocabulary the RSML editor autocompletes and validates against, for every task in
+          this project. Changes reach open editors straight away.
+        </p>
+        <TagSetsPanel projectId={project.id} editable />
+      </section>
       {isSuperAdmin ? <DangerZone project={project} /> : null}
     </div>
   );

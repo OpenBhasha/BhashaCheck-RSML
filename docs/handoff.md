@@ -1,118 +1,81 @@
-# Handoff — 2026-11-19 (slice 4 done: editor, stages, RSML files)
+# Handoff — 2026-11-23 (tagging built, not committed; next: import)
 
 For the next Claude Code session. Read this, then `CLAUDE.md` (rules), `docs/design.md` (what to build) and `docs/decisions.md` (what's settled). This file is a snapshot: if it disagrees with those three or with the code, they win. Replace it at the end of your session.
 
-Sessions start in the **workspace folder** `BashaCheck/` (one level above this repo). Its `CLAUDE.md` imports the repo's `CLAUDE.md` and this file. Paths here are relative to the repo `bhashacheck/`; run commands as `cd bhashacheck && …`.
+Sessions start in the **workspace folder** `BashaCheck/`. Paths here are relative to the repo `bhashacheck/`; run commands as `cd bhashacheck && …`. The rsml library is cloned next to it at `../rsml` (github.com/OpenBhasha/RSML).
 
 ---
 
 ## 1. Where things stand
 
-**Repo:** `bhashacheck/` → `github.com/OpenBhasha/BhashaCheck-RSML`, branch `main`. Commits go straight to `main` (D-040); **push only when the owner asks**. Slice 4 is **not committed yet**: the owner decides when.
+**Committed on `main`** (pushed up to `c2b587c`): slices 1–4 — accounts, projects and members (admin / annotator / reviewer), S3 upload, tasks, the ported Lite editor, two-stage workflow (transcription → verification, send back, approve, reopen), `.rsml` saved to S3 at each submit (D-053 to D-057).
 
-| Slice             | What works                                                                                                                                  | Key code                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Scaffold + schema | Express 5 API, Postgres via Drizzle; migrations `0000_initial_schema`, `0001_project_stages`                                                | `apps/api/src/db/schema/`, `drizzle/`                                                                  |
-| 1: accounts       | Register/approve, JWT + rotating refresh cookie, user admin, profile, preferences                                                           | `modules/{auth,users,preferences}`, web `app/{login,register,pending}`, `(app)/{profile,admin/users}`  |
-| 2: projects       | Projects with per-viewer counts and access, members with a project role (admin, annotator, reviewer), settings                              | `modules/{access,projects}`, web `(app)/projects/**`                                                   |
-| 3: tasks          | Presigned upload → probe → task, rename, delete, signed audio                                                                               | `modules/tasks`, `lib/{storage,audioProbe}.ts`, web `projects/[projectId]/uploadPanel.tsx`             |
-| 4: editor         | Speakers, segments, merge/split/verify-all, revisions; stages (transcription → verification), reviewers, send back; `.rsml` saved per stage | `modules/{speakers,segments,revisions,editor,workflow,transcripts}`, `packages/rsml-format`, web below |
+**Built but NOT committed** (D-058, tagging):
 
-The web editor lives in `apps/web/src/app/(app)/tasks/[taskId]/editor/`:
+- `../rsml/npm-package`: rsml **3.5.0** — source in `src/`, browser-free `src/core/` (`defaultVocabulary`, `vocabularyFrom`, `addEntry`, `removeEntry`, `findTagUses`, `countEntryUses`, `VERSION`), esbuild builds `rsml.js` (UMD), `rsml.cjs`, `rsml.esm.js`, `core.js`, `core.cjs`; types; 18 node:test tests (`npm test`). New editor options `renderMode`, `hideDisfluencies`, `toolbar`, `alwaysShowStatus`, `onChange`, `preferredLanguage`, `accents` + setters. **The owner reviews and publishes it**; not committed in that repo either.
+- BhashaCheck: `apps/api/src/modules/tagSets` (`GET/POST/DELETE /projects/:id/tag-sets…`, `…/usage`), `apps/web/src/components/tagSetsPanel.tsx` (project Settings page + editor settings drawer `editor/settingsDrawer.tsx`), the editor now uses rsml 3.5.0's public options (`useRsmlEditor.ts`), `.rsml` files list full effective tag sets, `/meta` and file versions come from `rsml/core`.
+- **Both apps depend on `"rsml": "file:../../../rsml/npm-package"`.** After 3.5.0 is on npm: set `"3.5.0"` in `apps/api/package.json` and `apps/web/package.json`, `pnpm install`, run `pnpm check`, then commit (the owner asks). Docker/Dokploy builds can't see `../rsml`.
+- Format, lint, typecheck and `next build` pass. **The API tests have not run since tagging** (Docker was off): first thing, `pnpm db:up && pnpm check` and fix failures (new tests in `test/tagSets/`, changed `test/tasks/lifecycle.test.ts` and `test/meta.test.ts`).
+- **Nothing has been clicked through in a real browser yet** (editor or tagging).
 
-| File                                                                                               | Role                                                                                        |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `taskEditor.tsx`                                                                                   | Composition root: state (active segment, filter, loop, modal), wiring                       |
-| `taskHeader.tsx`                                                                                   | Stage badges, people, Start / Submit for verification / Approve / Send back / Reopen        |
-| `editorToolbar.tsx`, `segmentList.tsx`, `segmentRow.tsx`, `timeField.tsx`                          | Lite's toolbar, rows, gaps and time inputs                                                  |
-| `segmentPanes.tsx` + `useRsmlEditor.ts`                                                            | rsml editor and preview per live row (public API; edits observed with a `MutationObserver`) |
-| `waveformPlayer.ts` + `useWaveform.ts` + `waveformPanel.tsx`                                       | Instance-based port of Lite's `waveform.js` (WaveSurfer 8), controls, scrub strip           |
-| `useAutosave.ts`                                                                                   | Per-field saves (D-055)                                                                     |
-| `useEditorActions.ts`                                                                              | Add, delete, merge, split, verify all, speakers, transitions; each flushes autosave first   |
-| `useRowActivation.ts`                                                                              | Live rows near the viewport (two IntersectionObservers, 600 px / 1,500 px, cap 24)          |
-| `useSegmentNavigation.ts`, `useEditorShortcuts.ts`                                                 | Select, scroll, focus, Tab/Shift+Tab, jump to latest, follow playback; Lite's shortcuts     |
-| `speakerModal.tsx`, `flagModal.tsx`, `shortcutsModal.tsx`, `speakersDrawer.tsx`, `editorModal.tsx` | Lite's modals and the settings drawer (speakers)                                            |
-| `taskCache.ts`, `playhead.ts`, `labels.ts`, `time.ts`                                              | Cache updaters, playhead store, labels, time formatting                                     |
-
-**Health (2026-11-19):**
-
-- `pnpm check` is green: format, lint (incl. React Compiler rules), typecheck, **117 API tests** (stages, reviewers, send back, RSML files incl. the undo-on-storage-failure path, member roles, a byte-for-byte comparison with Lite's RSML writer).
-- `pnpm --filter @bhashacheck/web build` succeeds. The build output confirms rsml's UMD file is bundled as a browser script, so its default export works unmodified.
-- `0001_project_stages` applied cleanly to the local dev database.
-- **The editor has never run in a real browser.** Nothing here proves the waveform, rsml editors, autosave, shortcuts or modals behave. That's the first job (§2).
+**Demo data:** `../english_001.rsml` (295 cues, a lecture, Lite format with a config block, `bhashacheck = 1.0.0`, `rsml = 3.3.4`) and `../english_001.wav` (341 MB, ~30 min). The WAV is heavy for in-browser decoding; use excerpts when testing the editor.
 
 ---
 
-## 2. Next
+## 2. Next: import (rest of slice 5)
 
-### 2a. First: click through the editor in a browser
+Goal: start a task's transcript from an existing `.rsml` or `.srt` file, like Lite's setup screen, so files like `english_001.rsml` load straight in.
 
-Run the setup in §6, then as an annotator and a reviewer, check against Lite (`../BhashaCheck-Lite/web/`):
+### 2a. Ask the owner first (design decisions, `CLAUDE.md` §1)
 
-- the waveform loads; drag on empty space creates a segment; dragging region edges saves times; region labels and colours (verified, flagged); zoom, speed, loop, split at playhead, scrub strip and wheel panning;
-- rows: rsml editors mount near the viewport and turn to plain text far away; typing autosaves ("Saving..." → "All changes saved"); time inputs, speaker select with "+ Add new speaker", flag modal, play/delete, add and merge gaps;
-- toolbar: verify all, flagged filter, font size, jump to latest, settings drawer (speaker roster: edit, remove, fill unassigned);
-- shortcuts (Ctrl+/ lists them); submit → the task moves to verification and the annotator's editor turns read-only; the reviewer edits, sends back or approves; `.rsml` files appear under `projects/<p>/transcripts/<task>/` in the bucket.
+1. **Who can import, and when:** proposed — the current stage's worker or an admin, only while the task isn't completed; importing into a task that already has segments needs `replaceExisting: true` (409 otherwise; Lite's bug 12).
+2. **What the file's config block changes:** proposed — the speaker roster goes onto the task (replacing it, ids kept, `next_speaker_id` moved past them); the code-mix language and tag sets are **project** settings, so apply them only if the caller is an admin, or only report them? (Lite applied everything to its single project.) Options: apply for admins / never apply, show a "file uses different tags" notice / ask per import.
+3. **Upload path:** the file is small (~50 KB): a JSON body with the file text (limit raise for this route, e.g. 5 MB) vs multipart (design §5 says multipart; would need a multer-like dependency). Recommend JSON text.
+4. **UI:** Lite's setup screen (dropzone before the editor) vs an "Import" button in the editor toolbar / task header. Lite parity suggests a setup screen shown when a task has no segments.
+5. Optional: create task + import in one go from the upload panel (pair `x.wav` with `x.rsml`).
 
-Fix what breaks, keeping to rsml's and WaveSurfer's public APIs (D-054). Then consider Playwright smoke tests (owner to confirm; recommended).
+### 2b. Build (after answers)
 
-### 2b. Then: slice 5
-
-Step 0 `rsml/core` in the rsml repo (`Vocabulary`, `findIssues`, `walkTags`, defaults, `VERSION`, plus the editor hooks D-054 is waiting for: render mode and hide-disfluencies options, a change callback, a completion hook). Then:
-
-- `packages/rsml-format` gains the parser (`parseTranscript`: port `parseSRT` + `textToConfig`), with Lite fixtures;
-- task import (setup screen with an import dropzone, `replaceExisting`);
-- project tag sets (settings drawer) — the `.rsml` config block then lists effective tag sets (D-057);
-- the insights modal and the RSML error/warning counters;
-- restore Lite's global display switches and completion extras once rsml has the hooks.
-
-Slice 6 (auto-segmentation) is unchanged: see `docs/design.md` §6 "VAD".
+- `packages/rsml-format`: port the reader — Lite `../BhashaCheck-Lite/web/js/srt.js` `parseSRT` (CRLF, config block cut from the **last** marker, metadata line `primary=…|verified=…|flagged=…|note=…` incl. legacy `speakers=`, legacy `[bhashacheck-config vN]` cue skipped, word-level lines dropped, note unescaping) and `configText.js` `splitOffConfig` / `textToConfig` / `sanitizeConfig` (accepts only known categories; `default_language` alias). Times → integer ms (round `srtToSeconds`). Unit tests with Lite fixtures, including `english_001.rsml`; round-trip `parse → buildRsml` must be byte-identical for files Lite wrote.
+- API: `POST /tasks/:taskId/transcript-import` (design §5) → `{segmentsImported, configApplied, configError?, warnings}`. One transaction under `tasks.edit(...)`: replace speakers (and fix `next_speaker_id`), replace segments (times clamped to the audio; segments < 20 ms dropped with a warning), revisions (`delete` per removed, `create` per new), unknown `primary` → null + warning. Tag sets validated with `rsml/core` (`vocabularyFrom`, `addEntry`); an invalid tag set skips the config but still imports segments (Lite behaviour). Tests: every Lite edge case above, permissions, `replaceExisting`, completed task 409.
+- Web: dropzone (reuse `.dropzone` CSS from the upload panel), confirm before replacing, then refetch the task aggregate.
+- After import: insights modal (`../BhashaCheck-Lite/web/js/insights.js`, can use `rsml/core` `findTagUses`) and the toolbar error/warning counters (need a public `findIssues` in rsml — another small rsml release).
 
 ---
 
 ## 3. Waiting on the owner
 
-- **Open:** D-034 (project export: still wanted now that files go to S3?), D-031 (spreadsheet CSV corpus), D-017 (version number), D-016 (where the PDF and explainer docs live).
-- **Proposed, to confirm or overturn:** D-010 to D-013, D-015, D-030, D-041, D-042, D-049, D-051 (RustFS), D-052 (403 for visible-but-forbidden), D-053 (slice 4 API details) and the details of **D-056** (stage flow, member roles, send back, migration backfill) and **D-057** (file layout, undo on storage failure, tag sets written).
-- **Infrastructure:** the rsml repo (Step 0); a production S3 bucket and IAM key (`docs/deploy.md` §1b); domains; the Dokploy setup.
+- Publish rsml 3.5.0 (see §1); then commit tagging.
+- **Open:** D-034 (project export: still wanted now that files go to S3?), D-031 (CSV corpus), D-017 (version number), D-016 (doc location).
+- **Proposed, to confirm:** D-010–D-013, D-015, D-030, D-041, D-042, D-049, D-051, D-052, D-053, details of D-056, D-057, D-058.
+- Infrastructure: production S3 bucket + IAM key, domains, Dokploy.
 
 ---
 
 ## 4. Gotchas
 
-- **Docker is the owner's.** If Postgres or S3 is unreachable (`ECONNREFUSED :5432` / `:9000`) and Docker Desktop is down, ask them to start it; never launch it yourself. If Docker is running but the containers aren't, `pnpm db:up` starts them.
-- **Effect events for imperative widgets.** WaveSurfer and rsml listeners outlive renders. Wrap callbacks with `useEffectEvent` and call them from inside the effect (see `useWaveform.ts`), instead of adding deps or disabling `exhaustive-deps` (inline disables are banned).
-- **Never let React render children into an element rsml mutates.** `segmentPanes.tsx` swaps keyed elements between the live editor and the plain text for that reason.
-- **The editor's task query never refetches on its own** (`useTask`: `staleTime: Infinity`, no focus/reconnect refetch); a refetch would overwrite unsaved text. Transitions flush autosave first, then refetch.
-- **rsml has no exported defaults.** The speaker modal's language list fills from the first live annotator's `opts.languages`, so it's empty until a segment has been opened (D-054).
-- **MinIO is gone**; use the RustFS container. It doesn't enforce the signed Content-Type on PUTs (real S3 does). Browser uploads need the bucket's CORS rule (`pnpm storage:setup`).
-- **TypeScript is pinned to 6.0.x** (typescript-eslint doesn't support 7 yet).
-- **Drizzle can't do column-list `ON DELETE SET NULL`.** Clear columns in the service, in the transaction (D-041).
-- **`pnpm db:generate --name=<what>`:** pass args without `--`. Read the SQL; a new migration may be hand-edited before it's applied (as `0001` was, for its backfill); never edit an applied one.
-- **Pipes inside markdown table cells** must be escaped as `\|`.
+- **Docker is the owner's.** If Docker Desktop is down (`ECONNREFUSED :5432` or the docker pipe error), ask them; never launch it. If only the containers are stopped, `pnpm db:up`.
+- **Shell heredocs in this environment eat backslashes** (`\\n` → `\n`). Write files with the Write/Edit tools when content has backslashes.
+- **Turbopack won't follow `link:` deps outside the repo**; that's why rsml is a `file:` dep for now (re-run `pnpm install` after rebuilding rsml).
+- **rsml mutates the arrays passed as options**; always pass a fresh vocabulary (`vocabularyOf` in `apps/web/src/lib/tagSets.ts`).
+- **Effect events for imperative widgets** (WaveSurfer, rsml): wrap callbacks with `useEffectEvent`, call them inside the effect; never disable `exhaustive-deps`.
+- **Never let React render children into an element rsml mutates** (`segmentPanes.tsx` swaps keyed elements).
+- **The editor's task query never refetches on its own** (`useTask`); a refetch would overwrite unsaved text. Mutations write the cache; transitions flush autosave first.
+- **Lite loads rsml's latest from the CDN**: rsml changes must keep `opts` keys and the internals Lite patches (`_cmComplete`, `_updateStatus`, `renderMode`, `_displaySettings`).
+- RustFS (local S3) doesn't enforce signed Content-Type; uploads need the bucket CORS rule (`pnpm storage:setup`). TypeScript pinned to 6.0.x. Escape `|` in markdown tables.
 
 ---
 
-## 5. Local setup
+## 5. Local setup and click-through
 
 ```bash
 cd bhashacheck
 pnpm install
-cp apps/api/.env.example apps/api/.env     # dev JWT secrets, dev super admin, local S3
-pnpm db:up                                 # Postgres :5432 + RustFS :9000 (Docker must be running)
-pnpm storage:setup                         # creates bhashacheck-dev + CORS for http://localhost:3000
-pnpm check                                 # green before you change anything
-pnpm dev                                   # API :4000
-pnpm dev:web                               # web :3000
+cp apps/api/.env.example apps/api/.env
+pnpm db:up && pnpm storage:setup
+pnpm check
+pnpm dev        # API :4000
+pnpm dev:web    # web :3000
 ```
 
-## 6. Click-through
-
-1. Sign in as `admin@example.com` / `change-this-password`.
-2. Create a project.
-3. Register two accounts in private windows and approve both as annotators under _Users_.
-4. Under _Members_, add one as an **Annotator** and the other as a **Reviewer**.
-5. Upload a WAV/MP3 under _Tasks_; pick its annotator and reviewer.
-6. As the annotator: open the task, annotate, **Submit for verification**.
-7. As the reviewer: open it, edit, **Send back** or **Approve**.
-8. As the admin: **Reopen**; check the `.rsml` files in the bucket.
+Sign in as `admin@example.com` / `change-this-password`; register an annotator and a reviewer in private windows and approve them; add them to a project (Members: Annotator / Reviewer); edit tags under Settings; upload a short WAV, assign both; annotate → Submit for verification → reviewer Send back / Approve → admin Reopen; check `projects/<p>/transcripts/<task>/*.rsml` in the bucket (http://localhost:9000, `bhashacheck` / `bhashacheck-dev-secret`).

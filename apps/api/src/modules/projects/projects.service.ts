@@ -6,7 +6,7 @@ import type {
   ProjectAccess,
   UpdateProjectRequest,
 } from "@bhashacheck/contracts";
-import type { Db } from "../../db/client";
+import type { Db, Executor } from "../../db/client";
 import { isUniqueViolation } from "../../db/errors";
 import { ConflictError, ForbiddenError, NotFoundError, RuleViolationError } from "../../lib/errors";
 import type { Logger } from "../../lib/logger";
@@ -44,6 +44,11 @@ export type ProjectsService = {
   get: (scope: ProjectScope, user: PublicUser) => Promise<ProjectView>;
   findAccessible: (projectId: string, user: PublicUser) => Promise<ProjectScope | null>;
   editorSettings: (projectId: string) => Promise<EditorSettings>;
+  setDefaultCodeMixLanguage: (
+    executor: Executor,
+    projectId: string,
+    language: string | null,
+  ) => Promise<void>;
   create: (actor: PublicUser, input: CreateProjectRequest) => Promise<ProjectView>;
   update: (
     scope: ProjectScope,
@@ -139,6 +144,10 @@ export function createProjectsService({
         defaultCodeMixLanguage: project.defaultCodeMixLanguage,
         tagOverrides: project.tagOverrides,
       };
+    },
+
+    setDefaultCodeMixLanguage: async (executor, projectId, language) => {
+      await updateProject(executor, projectId, { defaultCodeMixLanguage: language });
     },
 
     create: async (actor, { name, description }) => {

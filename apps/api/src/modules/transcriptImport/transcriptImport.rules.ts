@@ -1,0 +1,90 @@
+import {
+  languageCodeSchema,
+  type ProjectAccess,
+  SPEAKER_GENDERS,
+  type Speaker,
+  type SpeakerGender,
+} from "@bhashacheck/contracts";
+import type { ParsedConfig, ParsedCue, RsmlSpeaker } from "@bhashacheck/rsml-format";
+import { ForbiddenError } from "../../lib/errors";
+import type { SegmentDraft } from "../segments/segments.service";
+import type { LockedTask } from "../tasks/tasks.repository";
+
+export function assertMayImport(task: LockedTask, access: ProjectAccess): void {
+  if (access !== "manage" && task.stage === "verification") {
+    throw new ForbiddenError("During verification only project admins can import a transcript");
+  }
+}
+
+function genderOf(raw: string): SpeakerGender | undefined {
+  const lower = raw.trim().toLowerCase();
+  return SPEAKER_GENDERS.find((gender) => gender === lower);
+}
+
+function languageOf(raw: string | null): string | null | undefined {
+  if (raw === null) return null;
+  const parsed = languageCodeSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function speakerOf(raw: RsmlSpeaker, warnings: string[]): Speaker {
+  const gender = genderOf(raw.gender);
+  const language = languageOf(raw.language);
+  if (!gender) {
+    warnings.push(`Speaker ${raw.id}: unknown gender "${raw.gender}", set to unspecified`);
+  }
+  if (language === undefined) {
+    warnings.push(`Speaker ${raw.id}: "${raw.language ?? ""}" isn't a language code, left empty`);
+  }
+  return { id: raw.id, gender: gender ?? "unspecified", language: language ?? null };
+}
+
+export function importedRoster(
+  existing: readonly Speaker[],
+  config: ParsedConfig | null,
+  cues: readonly ParsedCue[],
+  warnings: string[],
+): Speaker[] | null {
+  const fromFile = config?.speakers?.map((speaker) => speakerOf(speaker, warnings));
+  const roster = fromFile ?? [...existing];
+  const known = new Set(roster.map((speaker) => speaker.id));
+  let added = false;
+  for (const legacy of cues.flatMap((cue) => cue.meta?.legacySpeakers ?? [])) {
+    if (known.has(legacy.id)) continue;
+    known.add(legacy.id);
+    roster.push(speakerOf(legacy, warnings));
+    added = true;
+  }
+  if (!fromFile && !added) return null;
+  return roster.sort((a, b) => a.id - b.id);
+}
+
+export function segmentDrafts(
+  cues: readonly ParsedCue[],
+  speakerIds: ReadonlySet<number>,
+): { drafts: SegmentDraft[]; unknownSpeakers: number } {
+  let unknownSpeakers = 0;
+  const drafts = cues.map((cue): SegmentDraft => {
+    const base = { startMs: cue.startMs, endMs: cue.endMs, rsml: cue.text };
+    if (!cue.meta) {
+      return { ...base, speakerId: "default", verified: false, flagged: false, note: "" };
+    }
+    const { speakerId, verified, flagged, note } = cue.meta;
+    const known = speakerId === null || speakerIds.has(speakerId);
+    if (!known) unknownSpeakers += 1;
+    return { ...base, speakerId: known ? speakerId : null, verified, flagged, note };
+  });
+  return { drafts, unknownSpeakers };
+}
+
+export type StatedLanguage = { stated: false } | { stated: true; language: string | null };
+
+export function statedCodeMixLanguage(config: ParsedConfig): StatedLanguage | null {
+  if (config.defaultCodeMixLanguage === undefined) return { stated: false };
+  const language = languageOf(config.defaultCodeMixLanguage);
+  return language === undefined ? null : { stated: true, language };
+}
+
+export function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}

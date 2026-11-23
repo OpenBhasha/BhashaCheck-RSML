@@ -8,6 +8,10 @@ import {
   type CreateSegmentRequest,
   type CreateSpeakerRequest,
   type CreateTaskRequest,
+  type AddTagEntryRequest,
+  type TagSetCategory,
+  tagSetsResponseSchema,
+  tagUsageResponseSchema,
   deleteSpeakerResponseSchema,
   fillUnassignedResponseSchema,
   type LoginRequest,
@@ -29,6 +33,8 @@ import {
   tasksResponseSchema,
   type TaskStatus,
   type TaskUploadRequest,
+  type TranscriptImportRequest,
+  transcriptImportResponseSchema,
   taskUploadResponseSchema,
   type UpdateProjectRequest,
   type UpdateSegmentRequest,
@@ -188,6 +194,40 @@ export const segmentsApi = {
     api.request("POST", `/tasks/${taskId}/segments/verify-all`, {
       body: { verified },
       schema: verifyAllResponseSchema,
+    }),
+};
+
+export const transcriptsApi = {
+  importFile: (api: ApiClient, taskId: string, input: TranscriptImportRequest) =>
+    api.request("POST", `/tasks/${taskId}/transcript-import`, {
+      body: input,
+      schema: transcriptImportResponseSchema,
+    }),
+};
+
+export const tagSetsApi = {
+  list: (api: ApiClient, projectId: string) =>
+    api.request("GET", `/projects/${projectId}/tag-sets`, { schema: tagSetsResponseSchema }),
+  add: (api: ApiClient, projectId: string, category: TagSetCategory, input: AddTagEntryRequest) =>
+    api.request("POST", `/projects/${projectId}/tag-sets/${category}/entries`, {
+      body: input,
+      schema: tagSetsResponseSchema,
+    }),
+  remove: (api: ApiClient, projectId: string, category: TagSetCategory, value: string) =>
+    api.request(
+      "DELETE",
+      `/projects/${projectId}/tag-sets/${category}/entries/${encodeURIComponent(value)}`,
+      { schema: tagSetsResponseSchema },
+    ),
+  usage: (api: ApiClient, projectId: string, category: TagSetCategory, value: string) =>
+    api.request(
+      "GET",
+      `/projects/${projectId}/tag-sets/${category}/entries/${encodeURIComponent(value)}/usage`,
+      { schema: tagUsageResponseSchema },
+    ),
+  reset: (api: ApiClient, projectId: string, category: TagSetCategory) =>
+    api.request("POST", `/projects/${projectId}/tag-sets/${category}/reset`, {
+      schema: tagSetsResponseSchema,
     }),
 };
 

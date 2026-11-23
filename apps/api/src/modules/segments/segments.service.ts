@@ -10,12 +10,16 @@ import type { RevisionEntry, RevisionsService } from "../revisions/revisions.ser
 import type { TaskScope, TasksService } from "../tasks/tasks.service";
 import type { PublicUser } from "../users/users.repository";
 import {
+  countSegments,
   deleteSegment,
+  deleteTaskSegments,
+  type FullSegment,
   findNextSegment,
   findSegment,
   findSegmentsWithSpeaker,
   findSegmentsWithVerified,
   insertSegment,
+  insertSegmentRows,
   listSegments,
   type SegmentRow,
   snapshotOf,
@@ -26,7 +30,9 @@ import {
   applyPatch,
   assertMinimumLength,
   assertSplitPoint,
+  assertTextLimits,
   clampTime,
+  fitToAudio,
   mergeSnapshots,
   sameSnapshot,
 } from "./segments.rules";
@@ -64,7 +70,17 @@ export type SegmentsService = {
     from: number | null,
     to: number | null,
   ) => Promise<number>;
+  count: (tx: Tx, taskId: string) => Promise<number>;
+  removeAll: (tx: Tx, taskId: string, editorId: string) => Promise<number>;
+  insertAll: (
+    tx: Tx,
+    task: { id: string; audioDurationMs: number },
+    editorId: string,
+    drafts: readonly SegmentDraft[],
+  ) => Promise<{ inserted: number; dropped: number }>;
 };
+
+export type SegmentDraft = Omit<FullSegment, "taskId" | "updatedBy">;
 
 async function withSpeakerCheck<T>(work: Promise<T>): Promise<T> {
   try {
@@ -205,6 +221,35 @@ export function createSegmentsService({
     reassignSpeaker: async (tx, taskId, editorId, from, to) => {
       const targets = await findSegmentsWithSpeaker(tx, taskId, from);
       return changeMany(tx, taskId, editorId, targets, { speakerId: to });
+    },
+
+    count: countSegments,
+
+    removeAll: async (tx, taskId, editorId) => {
+      const removed = await deleteTaskSegments(tx, taskId);
+      await revisions.record(
+        tx,
+        taskId,
+        editorId,
+        removed.map((row) => ({ segmentId: row.id, action: "delete", previous: snapshotOf(row) })),
+      );
+      return removed.length;
+    },
+
+    insertAll: async (tx, task, editorId, drafts) => {
+      drafts.forEach((draft, index) => assertTextLimits(draft, index + 1));
+      const fitted = drafts.flatMap((draft) => {
+        const segment = fitToAudio(draft, task.audioDurationMs);
+        return segment ? [{ ...segment, taskId: task.id, updatedBy: editorId }] : [];
+      });
+      const ids = await withSpeakerCheck(insertSegmentRows(tx, fitted));
+      await revisions.record(
+        tx,
+        task.id,
+        editorId,
+        ids.map((segmentId) => ({ segmentId, action: "create", previous: null })),
+      );
+      return { inserted: ids.length, dropped: drafts.length - fitted.length };
     },
   };
 }

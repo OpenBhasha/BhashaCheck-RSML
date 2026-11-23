@@ -20,7 +20,7 @@
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.91.0",
     "react-select": "^5.10.2",
-    "rsml": "3.4.0",
+    "rsml": "file:../../../rsml/npm-package",
     "wavesurfer.js": "8.1.0",
     "zod": "^4.6.7"
   },

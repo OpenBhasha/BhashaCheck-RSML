@@ -32,6 +32,7 @@ import {
   listTaskFiles,
   listTaskRecords,
   lockTask,
+  raiseNextSpeakerId,
   releaseAnnotator,
   releaseReviewer,
   storageKeyInUse,
@@ -78,6 +79,7 @@ export type TasksService = {
     guard: TaskGuard,
   ) => Promise<boolean>;
   allocateSpeakerId: (tx: Tx, taskId: string) => Promise<number>;
+  reserveSpeakerIds: (tx: Tx, taskId: string, highestUsed: number) => Promise<void>;
   releaseMember: (projectId: string, member: MemberRecord, executor: Executor) => Promise<number>;
   storageKeysForProject: (projectId: string) => Promise<string[]>;
 };
@@ -249,6 +251,8 @@ export function createTasksService({
     transition: (executor, taskId, patch, guard) => updateTask(executor, taskId, patch, guard),
 
     allocateSpeakerId: takeNextSpeakerId,
+
+    reserveSpeakerIds: (tx, taskId, highestUsed) => raiseNextSpeakerId(tx, taskId, highestUsed + 1),
 
     releaseMember: (projectId, member, executor) => {
       if (member.role === "annotator") return releaseAnnotator(executor, projectId, member.user.id);

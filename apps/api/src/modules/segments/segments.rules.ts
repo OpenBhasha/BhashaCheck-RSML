@@ -1,4 +1,6 @@
 import {
+  MAX_NOTE_LENGTH,
+  MAX_RSML_LENGTH,
   MIN_SEGMENT_MS,
   type SegmentSnapshot,
   type UpdateSegmentRequest,
@@ -12,6 +14,28 @@ export function clampTime(ms: number, durationMs: number): number {
 export function assertMinimumLength(startMs: number, endMs: number): void {
   if (endMs - startMs < MIN_SEGMENT_MS) {
     throw new RuleViolationError(`A segment must last at least ${MIN_SEGMENT_MS} ms`);
+  }
+}
+
+export function fitToAudio<T extends { startMs: number; endMs: number }>(
+  segment: T,
+  durationMs: number,
+): T | null {
+  const startMs = clampTime(segment.startMs, durationMs);
+  const endMs = clampTime(segment.endMs, durationMs);
+  return endMs - startMs < MIN_SEGMENT_MS ? null : { ...segment, startMs, endMs };
+}
+
+export function assertTextLimits(segment: { rsml: string; note: string }, position: number): void {
+  if (segment.rsml.length > MAX_RSML_LENGTH) {
+    throw new RuleViolationError(
+      `Segment ${position} has more than ${MAX_RSML_LENGTH} characters of text`,
+    );
+  }
+  if (segment.note.length > MAX_NOTE_LENGTH) {
+    throw new RuleViolationError(
+      `Segment ${position} has a note longer than ${MAX_NOTE_LENGTH} characters`,
+    );
   }
 }
 

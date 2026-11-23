@@ -1,14 +1,15 @@
-import type { Segment, Speaker, TagOverrides } from "@bhashacheck/contracts";
-import type { RefObject } from "react";
+import type { Segment, Speaker } from "@bhashacheck/contracts";
+import type { ReactNode, RefObject } from "react";
 import type { PlayheadStore } from "./playhead";
 import { type RowHandlers, SegmentRow } from "./segmentRow";
 import type { RowActivation } from "./useRowActivation";
+import type { RsmlSettings } from "./useRsmlEditor";
 
 export function SegmentList({
   listRef,
   segments,
   speakers,
-  tagOverrides,
+  rsmlSettings,
   activeId,
   live,
   register,
@@ -17,11 +18,12 @@ export function SegmentList({
   playhead,
   handlers,
   onAddFirst,
+  setup,
 }: {
   listRef: RefObject<HTMLDivElement | null>;
   segments: readonly Segment[];
   speakers: readonly Speaker[];
-  tagOverrides: TagOverrides;
+  rsmlSettings: RsmlSettings;
   activeId: string | null;
   live: ReadonlySet<string>;
   register: RowActivation["register"];
@@ -30,14 +32,19 @@ export function SegmentList({
   playhead: PlayheadStore;
   handlers: RowHandlers;
   onAddFirst: () => void;
+  setup: ReactNode;
 }) {
   const noFlagged = flaggedOnly && !segments.some((segment) => segment.flagged);
 
   return (
     <>
-      {segments.length === 0 ? (
-        <p className="editor-empty">No segments yet. Drag on the waveform below to create one.</p>
-      ) : null}
+      {segments.length === 0
+        ? (setup ?? (
+            <p className="editor-empty">
+              No segments yet. Drag on the waveform below to create one.
+            </p>
+          ))
+        : null}
       {noFlagged ? (
         <p className="editor-empty">
           No flagged segments. Click the flagged count in the toolbar to show every segment again.
@@ -66,7 +73,7 @@ export function SegmentList({
             isLive={live.has(segment.id) || segment.id === activeId}
             readOnly={readOnly}
             speakers={speakers}
-            tagOverrides={tagOverrides}
+            rsmlSettings={rsmlSettings}
             playhead={playhead}
             handlers={handlers}
             register={register}

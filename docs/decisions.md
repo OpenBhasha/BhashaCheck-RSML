@@ -206,6 +206,48 @@ Format for new entries:
 
 ## Decided
 
+### D-059 — Transcript import (slice 5)
+
+- Date: 2026-11-23 · Status: decided (owner); details proposed
+- Context: tasks must start from an existing `.rsml` / `.srt` file (e.g. `english_001.rsml`), as in Lite's setup screen. Lite was single-user: anyone could import at any time, the file's config replaced every setting, and existing segments were overwritten without asking (Lite bug 12).
+- Options: who imports (admins + transcriber / admins only / anyone who can edit); the file's project-level config (apply for admins, else report / never apply / ask per import); upload body (JSON text / multipart); UI (setup screen + editor button / setup screen only / also pair files on upload).
+- Decision:
+  - **Who:** the super admin and project admins at any stage before completion; the assigned annotator during transcription. Reviewers can't import (403 during verification for anyone but admins). A completed task is 409, as for every edit.
+  - **Consent:** importing into a task that has segments needs `replaceExisting: true`, otherwise 409.
+  - **Config:** the speaker roster always goes onto the task. Tag sets and the default code-mixing language are project settings: applied only when an admin imports, all or nothing; for an annotator they are left alone and the response warns when they differ.
+  - **Body:** JSON `{text, replaceExisting}` on `POST /tasks/:taskId/transcript-import` (replaces design §5's multipart); the file may be up to 5 MB, and this route alone accepts a 10 MB body.
+  - **UI:** Lite's setup screen (dropzone) when a task has no segments, plus an Import button in the editor toolbar that confirms before replacing.
+- Details (proposed):
+  - one transaction under `tasks.edit`: delete all segments (a `delete` revision each), replace the roster (`next_speaker_id` only rises, to the highest imported id + 1), insert the segments (a `create` revision each, in batches of 500), then the project config;
+  - a file without a `[speakers]` block keeps the task's roster; speakers named only by an older file's per-cue `speakers=` field are added by id;
+  - speaker genders outside `male/female/other/unspecified` become `unspecified`, invalid language codes become empty, each with a warning; a `primary` id not in the roster becomes unassigned with a warning; a plain SRT's segments get speaker 1 if it exists;
+  - times are clamped to the audio, and segments that end up shorter than 20 ms are skipped with a warning; a segment over the text (20 000) or note (2 000) limits fails the whole import with 422; a file with no cues is 422;
+  - tag sets go through `rsml/core`: invalid tag names and codes are skipped with a warning (as Lite's importer does), a name registered in two sibling categories rejects the config (`configError`) while the segments still import; a category that ends up equal to rsml's defaults stays un-customized; unknown categories are skipped; the speaker roster is kept even when the tag sets are rejected;
+  - `configApplied` is true when an admin's import applied the file's project settings (even if nothing changed).
+- Consequences: `packages/rsml-format` gains the reader (`parseTranscript`, `parseConfig`, `parseTimestamp`), which round-trips Lite's files byte for byte. New `transcriptImport` module; small `tx`-taking helpers on the segments, speakers, tasks, tagSets and projects services.
+
+### D-058 — RSML tag sets (slice 5)
+
+- Date: 2026-11-22 · Status: decided (owner)
+- Context: Lite edits the tag vocabulary in the browser through two hidden `RSMLAnnotator` instances (one holding the project's tags, one reading rsml's defaults). That's a workaround (`CLAUDE.md` §11), and in a multi-user app the server must validate tags itself. Other problems in Lite's version:
+  - map codes (entities, languages, dialects, domains) aren't validated at all by rsml's `add()`, so Lite can save a code such as `my code` that breaks `#CODE[…]` syntax and that its own importer then drops;
+  - new accent ids have invalid characters silently stripped (`my id` becomes `myid`) instead of being rejected;
+  - removing a tag still used in segments happens silently; those tags turn "unrecognized" everywhere;
+  - "Reset to defaults" replays one remove/add per entry instead of simply dropping the customisation;
+  - each save writes the whole project state, so two people editing tags would overwrite each other.
+- Decision:
+  - **Rules and defaults come from a new browser-free `rsml/core` export in the rsml library** (Step 0): default tag lists per category, the same add/remove validation as `RSMLAnnotator.add()`/`remove()` (name syntax, the one-namespace rule across sibling categories), code validation for map categories, and `VERSION`. The server validates every change with it; the browser keeps using `RSMLAnnotator`.
+  - **Who edits:** project admins and the super admin, on the project's Settings page and in the editor's settings drawer. Annotators and reviewers see the tag lists read-only in the drawer.
+  - **Accents** stay an app-level category stored with the other tag sets. Ids must be letters, digits, `-` or `_`; invalid ids are rejected with a message, never altered.
+  - **Removing a tag still in use** first shows how many segments in the project use it (and in how many tasks) and asks for confirmation.
+  - Changes are per entry (`POST :category/entries`, `DELETE :category/entries/:value`, `POST :category/reset`, as in design §5), so concurrent edits don't overwrite each other; "reset" removes the customisation, so the category follows rsml's defaults again.
+- Consequences: slice 5 starts with Step 0 in the rsml repo (cloned at `../rsml`).
+- Implementation (2026-11-22, details proposed):
+  - **rsml 3.5.0** (in `../rsml`, owner to publish): source split into `src/` with a browser-free `src/core/` (defaults, `addEntry`/`removeEntry` with the existing rules, a new code rule matching the parser, `findTagUses`/`countEntryUses`, `VERSION`); esbuild (dev) builds `rsml.js` (same UMD), `rsml.cjs`, a real ES module `rsml.esm.js`, and `core.js`/`core.cjs`; TypeScript declarations; node:test tests. Fixes `require("rsml")` crashing in Node. New editor options `renderMode`, `hideDisfluencies`, `toolbar`, `alwaysShowStatus`, `onChange`, `preferredLanguage`, `accents` and setters; kept out of `opts` so Lite, which lists `opts` keys as categories, keeps working.
+  - **API:** `modules/tagSets` — `GET /projects/:projectId/tag-sets` (members), `POST :category/entries`, `DELETE :category/entries/:value`, `POST :category/reset` (admins; return the full tag sets), `GET :category/entries/:value/usage` (admins; `{segments, tasks}`). Each change locks the project row. Overrides are stored as before in `projects.tag_overrides`, with `accents` as one more key; an absent category means rsml's defaults. Removing an entry that isn't there is 404; rsml rejections are 422 with rsml's message.
+  - **Web:** a shared `TagSetsPanel` (Lite's `.rsml-cat` markup) on the project Settings page and in the editor's settings drawer; read-only for non-admins. Removing a tag in use asks first, with the segment and task counts. Changes update open editors (their rsml instances are rebuilt with the new vocabulary).
+  - **Until 3.5.0 is published**, both apps depend on `"rsml": "file:../../../rsml/npm-package"`. Switch to `"3.5.0"` before committing; the Docker builds can't see a folder outside the repo.
+
 ### D-057 — RSML files are saved to S3 at each stage submit
 
 - Date: 2026-11-19 · Status: decided (owner, relaying the senior engineer); details proposed
@@ -215,8 +257,8 @@ Format for new entries:
   - the file is built by `packages/rsml-format` (`buildRsml`), a port of Lite's `srt.js` + `configText.js` writer whose output is byte-identical to Lite's for the same input (fixture test), except that times are integer ms, so Lite's `,1000` timestamp bug can't happen;
   - the snapshot is read inside the submit transaction, under the task lock, so it's exactly what was submitted; the S3 write happens after commit (`CLAUDE.md` §7);
   - if the write fails, the submit is undone with a guarded update and the API answers 500 `INTERNAL` "The RSML file couldn't be saved, so the task wasn't submitted";
-  - the config block lists only the tag sets the project customised (none until slice 5); categories it doesn't list follow rsml's defaults, which is what Lite's importer does with unlisted sets. Writing the full effective tag sets needs `rsml/core` (Step 0);
-  - `[versions] rsml` comes from `RSML_VERSION` in contracts, and a test keeps it equal to the web app's pinned `rsml`; `/meta` now reports it too;
+  - the config block lists the project's full effective tag sets (rsml's defaults plus the project's changes) and its accents, as Lite's export does (since D-058);
+  - `[versions] rsml` and `/meta`'s `rsmlVersion` come from `rsml/core`'s `VERSION`; a test checks the web app runs the same version;
   - deleting a task or project also deletes its transcript files.
 
 ### D-056 — Project stages: transcription, then verification by a reviewer
@@ -246,9 +288,9 @@ Format for new entries:
 - Date: 2026-11-19 · Status: decided (owner, relaying the senior engineer)
 - Decision:
   - `wavesurfer.js` **8.1.0**, the latest release (Lite used 7; the regions, timeline, drag-selection and `loadBlob` APIs it relies on are unchanged), and `rsml` **3.4.0**, pinned exactly. No other editor libraries: **no MathJax**, so `$…$` shows as text in previews;
-  - rsml is used exactly as published, through its public API only. Each segment keeps rsml's own Normalized/Verbatim and hide-disfluencies switch (Lite replaced it with one global switch); the code-mix and accent autocomplete extras and the always-visible error bar are dropped until rsml adds public hooks;
+  - rsml is used exactly as published, through its public API only. Since rsml 3.5.0 (D-058) its public options restore Lite's global Normalized/Verbatim and hide-disfluencies switches (saved in preferences), the code-mix boost (the project's default code-mixing language), accent completions and the always-visible status line; edits arrive through `onChange`;
   - edits are observed with a `MutationObserver` on the preview element we pass in, plus `getValue()`; completed tasks use `disableCodeMirror` on a read-only textarea;
-  - the speaker modal's language list merges the project's `tagOverrides.languages` with `opts.languages` from the first live annotator (rsml exports no defaults). It is empty until a segment has been opened.
+  - the speaker modal's language list is the project's effective languages from `rsml/core`, plus any language a speaker already uses.
 - Consequences: Turbopack bundles rsml's UMD file as a browser script, so its default export works as is (checked in the production build).
 
 ### D-037 — Who can edit a task

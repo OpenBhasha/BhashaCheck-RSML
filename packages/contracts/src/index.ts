@@ -5,6 +5,8 @@ export * from "./preferences";
 export * from "./projects";
 export * from "./segments";
 export * from "./speakers";
+export * from "./tagSets";
 export * from "./tasks";
+export * from "./transcripts";
 export * from "./users";
 export * from "./version";

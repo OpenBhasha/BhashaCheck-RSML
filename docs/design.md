@@ -203,19 +203,19 @@ Limits: JSON 1 MB; audio 500 MB; transcript 10 MB; segment `rsml` 20,000 chars; 
 
 Every project in a response carries `access` (`manage` | `annotate` | `review`) and `taskCounts` (`total`; `unassigned`, `assigned`, `inProgress` for transcription; `inVerification`; `completed`). For annotators and reviewers, the counts cover only their own tasks.
 
-| Method          | Path                                           | Who                                     | Notes                                                                                                                               |
-| --------------- | ---------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| GET             | `/projects`                                    | approved                                | super admin: all; others: member projects → `{projects}`                                                                            |
-| POST            | `/projects`                                    | super admin                             | `{name, description?}` → 201 `{project}`                                                                                            |
-| GET             | `/projects/:projectId`                         | member/SA                               | `{project}`                                                                                                                         |
-| PATCH           | `/projects/:projectId`                         | SA; admin only `defaultCodeMixLanguage` | `{name?, description?, defaultCodeMixLanguage?}`; 403 if an admin renames                                                           |
-| DELETE          | `/projects/:projectId`                         | SA                                      | 204; deletes tasks, then their audio objects                                                                                        |
-| GET             | `/projects/:projectId/members`                 | admin/SA                                | `{members: [{user, role, addedAt}]}`                                                                                                |
-| GET             | `/projects/:projectId/member-candidates?role=` | admin/SA (role=admin: SA only)          | approved users of that role not yet in the project → `{users}`                                                                      |
-| POST            | `/projects/:projectId/members`                 | SA (admins), admin/SA (others)          | `{userId, role}` → 201 `{member}`; 422 pending, super admin or role/account mismatch; 409 member                                    |
-| DELETE          | `/projects/:projectId/members/:userId`         | as above                                | → `{unassignedTasks}`; their unfinished transcriptions or reviews become unassigned                                                 |
-| GET/POST/DELETE | `/projects/:projectId/tag-sets…`               | admin/SA (GET: members)                 | as v1: `GET`, `POST :category/entries`, `DELETE :category/entries/:value`, `POST :category/reset`; writes return the full `TagSets` |
-| GET             | `/projects/:projectId/export`                  | admin/SA                                | zip of `.rsml` **(D-034 proposed)**                                                                                                 |
+| Method          | Path                                           | Who                                     | Notes                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET             | `/projects`                                    | approved                                | super admin: all; others: member projects → `{projects}`                                                                                                                                                   |
+| POST            | `/projects`                                    | super admin                             | `{name, description?}` → 201 `{project}`                                                                                                                                                                   |
+| GET             | `/projects/:projectId`                         | member/SA                               | `{project}`                                                                                                                                                                                                |
+| PATCH           | `/projects/:projectId`                         | SA; admin only `defaultCodeMixLanguage` | `{name?, description?, defaultCodeMixLanguage?}`; 403 if an admin renames                                                                                                                                  |
+| DELETE          | `/projects/:projectId`                         | SA                                      | 204; deletes tasks, then their audio objects                                                                                                                                                               |
+| GET             | `/projects/:projectId/members`                 | admin/SA                                | `{members: [{user, role, addedAt}]}`                                                                                                                                                                       |
+| GET             | `/projects/:projectId/member-candidates?role=` | admin/SA (role=admin: SA only)          | approved users of that role not yet in the project → `{users}`                                                                                                                                             |
+| POST            | `/projects/:projectId/members`                 | SA (admins), admin/SA (others)          | `{userId, role}` → 201 `{member}`; 422 pending, super admin or role/account mismatch; 409 member                                                                                                           |
+| DELETE          | `/projects/:projectId/members/:userId`         | as above                                | → `{unassignedTasks}`; their unfinished transcriptions or reviews become unassigned                                                                                                                        |
+| GET/POST/DELETE | `/projects/:projectId/tag-sets…` ✅            | admin/SA (GET: members)                 | `GET` → `{tagSets}`; `POST :category/entries {value, label?}`, `DELETE :category/entries/:value`, `POST :category/reset` → `{tagSets}`; `GET :category/entries/:value/usage` → `{segments, tasks}` (D-058) |
+| GET             | `/projects/:projectId/export`                  | admin/SA                                | zip of `.rsml` **(D-034 proposed)**                                                                                                                                                                        |
 
 ### Tasks ✅ implemented (D-035, D-050, D-052, D-056)
 
@@ -242,23 +242,23 @@ Illegal transitions return 409. Reassigning an in-progress stage resets it to `a
 
 Speakers, segments and revisions ✅ implemented (D-053). Import, export, insights and segmentation jobs come with slices 5 and 6.
 
-| Method         | Path                                                 | Notes                                                                                              |
-| -------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| POST           | `/tasks/:taskId/speakers`                            | `{gender, language}`; id from `next_speaker_id`                                                    |
-| PATCH / DELETE | `/tasks/:taskId/speakers/:speakerId`                 | delete → `{unassignedSegments}`; 409 for speaker 1                                                 |
-| POST           | `/tasks/:taskId/speakers/:speakerId/fill-unassigned` | `{updated}`                                                                                        |
-| POST           | `/tasks/:taskId/segments`                            | `{startMs, endMs, speakerId?}`                                                                     |
-| PATCH / DELETE | `/tasks/:taskId/segments/:segmentId`                 | partial update                                                                                     |
-| POST           | `/tasks/:taskId/segments/:segmentId/merge-next`      | `{segment, removedId}`                                                                             |
-| POST           | `/tasks/:taskId/segments/:segmentId/split`           | `{atMs}` → `{updated, created}`                                                                    |
-| POST           | `/tasks/:taskId/segments/verify-all`                 | `{verified}`                                                                                       |
-| GET            | `/tasks/:taskId/segments/:segmentId/revisions`       | newest first                                                                                       |
-| GET            | `/tasks/:taskId/revisions?cursor=`                   | task-wide activity, paginated                                                                      |
-| POST           | `/tasks/:taskId/transcript-import`                   | multipart `file` + `replaceExisting` → `{segmentsImported, configApplied, configError?, warnings}` |
-| GET            | `/tasks/:taskId/export?format=rsml\|srt`             | attachment                                                                                         |
-| GET            | `/tasks/:taskId/insights`                            | tag frequencies                                                                                    |
-| POST           | `/tasks/:taskId/segmentation-jobs`                   | `{replaceExisting}` → 202 `Job`                                                                    |
-| GET            | `/tasks/:taskId/segmentation-jobs/:jobId`            | status                                                                                             |
+| Method         | Path                                                 | Notes                                                                                           |
+| -------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| POST           | `/tasks/:taskId/speakers`                            | `{gender, language}`; id from `next_speaker_id`                                                 |
+| PATCH / DELETE | `/tasks/:taskId/speakers/:speakerId`                 | delete → `{unassignedSegments}`; 409 for speaker 1                                              |
+| POST           | `/tasks/:taskId/speakers/:speakerId/fill-unassigned` | `{updated}`                                                                                     |
+| POST           | `/tasks/:taskId/segments`                            | `{startMs, endMs, speakerId?}`                                                                  |
+| PATCH / DELETE | `/tasks/:taskId/segments/:segmentId`                 | partial update                                                                                  |
+| POST           | `/tasks/:taskId/segments/:segmentId/merge-next`      | `{segment, removedId}`                                                                          |
+| POST           | `/tasks/:taskId/segments/:segmentId/split`           | `{atMs}` → `{updated, created}`                                                                 |
+| POST           | `/tasks/:taskId/segments/verify-all`                 | `{verified}`                                                                                    |
+| GET            | `/tasks/:taskId/segments/:segmentId/revisions`       | newest first                                                                                    |
+| GET            | `/tasks/:taskId/revisions?cursor=`                   | task-wide activity, paginated                                                                   |
+| POST           | `/tasks/:taskId/transcript-import`                   | `{text, replaceExisting}` → `{segmentsImported, configApplied, configError?, warnings}` (D-059) |
+| GET            | `/tasks/:taskId/export?format=rsml\|srt`             | attachment                                                                                      |
+| GET            | `/tasks/:taskId/insights`                            | tag frequencies                                                                                 |
+| POST           | `/tasks/:taskId/segmentation-jobs`                   | `{replaceExisting}` → 202 `Job`                                                                 |
+| GET            | `/tasks/:taskId/segmentation-jobs/:jobId`            | status                                                                                          |
 
 Segment rules are unchanged from v1:
 
@@ -310,7 +310,7 @@ Segment rules are unchanged from v1:
 6. The reviewer edits and verifies, then either sends the task back to the annotator or approves it: the task is `completed` and `verification.rsml` is saved.
 7. An admin may reopen a completed task; it returns to its reviewer.
 
-**Import:** as v1 (`parseTranscript` → `{cues, config}`), applied in one transaction: project-level config (tag sets, code-mix language) only if `rsml/core` accepts the whole tag set and the caller can change project settings **(proposed)**; the speaker roster on the task; segments replaced (revisions record a `delete` per removed segment and a `create` per new one); an unknown `primary` becomes null plus a warning.
+**Import (D-059):** as v1 (`parseTranscript` → `{cues, config}`), applied in one transaction: project-level config (tag sets, code-mix language) only if `rsml/core` accepts the whole tag set and the caller is a project admin; the speaker roster on the task; segments replaced (revisions record a `delete` per removed segment and a `create` per new one); an unknown `primary` becomes null plus a warning. Admins import at any stage, the annotator during transcription; reviewers don't.
 
 **Export:** as v1, from current rows. The config block carries the versions, the project's effective tag sets, the code-mix language and the task's roster.
 

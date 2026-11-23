@@ -1,6 +1,7 @@
 import {
   type CreateSpeakerRequest,
   DEFAULT_SPEAKER_ID,
+  type Speaker,
   type UpdateSpeakerRequest,
 } from "@bhashacheck/contracts";
 import type { Db, Executor, Tx } from "../../db/client";
@@ -13,6 +14,7 @@ import {
   findSpeaker,
   insertSpeaker,
   listSpeakers,
+  replaceSpeakers,
   type SpeakerRow,
   updateSpeaker,
 } from "./speakers.repository";
@@ -32,6 +34,7 @@ export type SpeakersService = {
   ) => Promise<SpeakerRow>;
   remove: (scope: TaskScope, editor: PublicUser, speakerId: number) => Promise<number>;
   fillUnassigned: (scope: TaskScope, editor: PublicUser, speakerId: number) => Promise<number>;
+  replaceRoster: (tx: Tx, taskId: string, roster: readonly Speaker[]) => Promise<void>;
 };
 
 export function createSpeakersService({
@@ -88,5 +91,15 @@ export function createSpeakersService({
         await requireSpeaker(tx, locked.id, speakerId);
         return segments.reassignSpeaker(tx, locked.id, editor.id, null, speakerId);
       }),
+
+    replaceRoster: async (tx, taskId, roster) => {
+      await replaceSpeakers(
+        tx,
+        taskId,
+        roster.map((speaker) => ({ taskId, ...speaker })),
+      );
+      const highest = Math.max(0, ...roster.map((speaker) => speaker.id));
+      await tasks.reserveSpeakerIds(tx, taskId, highest);
+    },
   };
 }

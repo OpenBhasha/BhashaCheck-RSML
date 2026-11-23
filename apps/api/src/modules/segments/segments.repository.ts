@@ -102,6 +102,35 @@ export async function insertSegment(tx: Tx, values: NewSegment): Promise<Segment
   );
 }
 
+export type FullSegment = NewSegment & Pick<SegmentRow, "rsml" | "verified" | "flagged" | "note">;
+
+const INSERT_BATCH = 500;
+
+export async function insertSegmentRows(tx: Tx, rows: readonly FullSegment[]): Promise<string[]> {
+  const ids: string[] = [];
+  for (let at = 0; at < rows.length; at += INSERT_BATCH) {
+    const values = rows.slice(at, at + INSERT_BATCH).map((row) => ({
+      ...row,
+      speakerId: row.speakerId === "default" ? defaultSpeakerOf(row.taskId) : row.speakerId,
+    }));
+    const inserted = await tx.insert(segments).values(values).returning({ id: segments.id });
+    ids.push(...inserted.map((row) => row.id));
+  }
+  return ids;
+}
+
+export async function deleteTaskSegments(tx: Tx, taskId: string): Promise<SegmentRow[]> {
+  return tx.delete(segments).where(inTask(taskId)).returning();
+}
+
+export async function countSegments(executor: Executor, taskId: string): Promise<number> {
+  const [row] = await executor
+    .select({ count: sql<number>`count(*)::int` })
+    .from(segments)
+    .where(inTask(taskId));
+  return row?.count ?? 0;
+}
+
 export async function updateSegment(
   tx: Tx,
   taskId: string,

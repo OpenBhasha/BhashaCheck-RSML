@@ -41,6 +41,15 @@ export async function updateSpeaker(
   return row;
 }
 
+export async function replaceSpeakers(
+  tx: Tx,
+  taskId: string,
+  roster: readonly SpeakerRow[],
+): Promise<void> {
+  await tx.delete(speakers).where(eq(speakers.taskId, taskId));
+  if (roster.length > 0) await tx.insert(speakers).values([...roster]);
+}
+
 export async function deleteSpeaker(tx: Tx, taskId: string, id: number): Promise<void> {
   await tx.delete(speakers).where(speakerKey(taskId, id));
 }

@@ -1,6 +1,5 @@
-import type { TagOverrides } from "@bhashacheck/contracts";
 import { type CSSProperties, type PointerEvent, useRef, useState } from "react";
-import { useRsmlEditor } from "./useRsmlEditor";
+import { type RsmlSettings, useRsmlEditor } from "./useRsmlEditor";
 
 const PLACEHOLDER = "(no transcript yet - click to edit)";
 const MIN_HEIGHT = 96;
@@ -17,17 +16,15 @@ export function SegmentPanes({
   rsml,
   live,
   readOnly,
-  tagOverrides,
+  settings,
   onText,
-  onLanguages,
   onActivate,
 }: {
   rsml: string;
   live: boolean;
   readOnly: boolean;
-  tagOverrides: TagOverrides;
+  settings: RsmlSettings;
   onText: (text: string) => void;
-  onLanguages: (languages: Record<string, string>) => void;
   onActivate: () => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -41,9 +38,8 @@ export function SegmentPanes({
     hostRef,
     outputRef,
     value: rsml,
-    tagOverrides,
+    settings,
     onChange: onText,
-    onLanguages,
   });
 
   function startResize(event: PointerEvent<HTMLDivElement>): void {

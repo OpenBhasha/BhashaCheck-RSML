@@ -20,6 +20,7 @@ import {
 import { errorMessage } from "@/components/forms";
 import { useToast } from "@/components/toasts";
 import { usePreferences } from "@/lib/preferences";
+import { languagesOf } from "@/lib/tagSets";
 import { queryKeys } from "@/lib/queries";
 import { EditorToolbar } from "./editorToolbar";
 import { FlagModal } from "./flagModal";
@@ -29,13 +30,16 @@ import { SegmentList } from "./segmentList";
 import type { RowHandlers } from "./segmentRow";
 import { ShortcutsModal } from "./shortcutsModal";
 import { SpeakerModal } from "./speakerModal";
-import { SpeakersDrawer } from "./speakersDrawer";
+import { SettingsDrawer } from "./settingsDrawer";
 import { TaskHeader } from "./taskHeader";
+import { ImportButton, TranscriptSetup } from "./transcriptSetup";
 import { useAutosave } from "./useAutosave";
 import { useEditorActions } from "./useEditorActions";
 import { useEditorShortcuts } from "./useEditorShortcuts";
 import { useRowActivation } from "./useRowActivation";
+import type { RsmlSettings } from "./useRsmlEditor";
 import { type EditorSnapshot, useSegmentNavigation } from "./useSegmentNavigation";
+import { useTranscriptImport } from "./useTranscriptImport";
 import { useWaveform } from "./useWaveform";
 import { WaveformPanel } from "./waveformPanel";
 import type { WaveformPlayer } from "./waveformPlayer";
@@ -54,13 +58,8 @@ type Modal =
       languages: Record<string, string>;
     };
 
-function knownLanguages(
-  detail: TaskDetailResponse,
-  fromAnnotator: Record<string, string>,
-): Record<string, string> {
-  const fromProject = detail.project.tagOverrides.languages;
-  const projectLanguages = Array.isArray(fromProject) ? {} : (fromProject ?? {});
-  const languages: Record<string, string> = { ...fromAnnotator, ...projectLanguages };
+function knownLanguages(detail: TaskDetailResponse): Record<string, string> {
+  const languages = { ...languagesOf(detail.project.tagOverrides) };
   for (const speaker of detail.speakers) {
     if (speaker.language && !(speaker.language in languages)) {
       languages[speaker.language] = speaker.language;
@@ -79,6 +78,7 @@ function segmentAt(segments: readonly Segment[], timeMs: number): Segment | unde
 export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; userId: string }) {
   const { task, segments, speakers, project } = detail;
   const readOnly = !detail.canEdit;
+  const canImport = !readOnly && (project.access === "manage" || task.stage === "transcription");
   const durationMs = task.audio.durationMs;
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -89,7 +89,6 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
   const [looping, setLooping] = useState(false);
   const [modal, setModal] = useState<Modal | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const annotatorLanguages = useRef<Record<string, string>>({});
   const snapshot = useRef<EditorSnapshot>({ segments, activeId, flaggedOnly });
   const latestDetail = useRef(detail);
 
@@ -107,6 +106,12 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
   );
   const autosave = useAutosave({ taskId: task.id, onError: onSaveError });
   const actions = useEditorActions(task.id, autosave);
+  const importer = useTranscriptImport({
+    taskId: task.id,
+    projectId: project.id,
+    segmentCount: segments.length,
+    autosave,
+  });
   const { live, register } = useRowActivation(listRef);
 
   const playerRef = useRef<WaveformPlayer | null>(null);
@@ -174,7 +179,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
   }, [looping, activeId, status, playerRef]);
 
   const openSpeakerModal = useCallback((speaker: Speaker | null, forSegmentId: string | null) => {
-    const languages = knownLanguages(latestDetail.current, annotatorLanguages.current);
+    const languages = knownLanguages(latestDetail.current);
     setModal({ kind: "speaker", speaker, forSegmentId, languages });
   }, []);
 
@@ -211,13 +216,23 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
           if (merged) navigation.select(merged.id, { focus: true });
         });
       },
-      reportLanguages: (languages) => {
-        if (Object.keys(annotatorLanguages.current).length === 0) {
-          annotatorLanguages.current = languages;
-        }
-      },
     }),
     [navigation, autosave, actions, addSegment, openSpeakerModal, playerRef, durationMs],
+  );
+
+  const rsmlSettings = useMemo<RsmlSettings>(
+    () => ({
+      tagOverrides: project.tagOverrides,
+      renderMode: preferences.renderMode,
+      hideDisfluencies: preferences.hideDisfluencies,
+      preferredLanguage: project.defaultCodeMixLanguage,
+    }),
+    [
+      project.tagOverrides,
+      project.defaultCodeMixLanguage,
+      preferences.renderMode,
+      preferences.hideDisfluencies,
+    ],
   );
 
   function addFirstSegment(): void {
@@ -297,18 +312,23 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         readOnly={readOnly}
         flaggedOnly={flaggedOnly}
         saveState={autosave.state}
+        renderMode={preferences.renderMode}
+        hideDisfluencies={preferences.hideDisfluencies}
+        onRenderMode={(renderMode) => updatePreferences({ renderMode })}
+        onHideDisfluencies={(hideDisfluencies) => updatePreferences({ hideDisfluencies })}
         fontSize={preferences.fontSize}
         onVerifyAll={(verified) => void actions.verifyAll(verified)}
         onToggleFlagged={toggleFlaggedOnly}
         onFontSize={(fontSize) => updatePreferences({ fontSize })}
         onJumpToLatest={navigation.jumpToLatest}
         onOpenSettings={() => setModal({ kind: "settings" })}
+        importButton={canImport ? <ImportButton importer={importer} /> : null}
       />
       <SegmentList
         listRef={listRef}
         segments={segments}
         speakers={speakers}
-        tagOverrides={project.tagOverrides}
+        rsmlSettings={rsmlSettings}
         activeId={activeId}
         live={live}
         register={register}
@@ -317,6 +337,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         playhead={playhead}
         handlers={handlers}
         onAddFirst={addFirstSegment}
+        setup={canImport ? <TranscriptSetup importer={importer} /> : null}
       />
       <div className="editor-bottom">
         <WaveformPanel
@@ -347,7 +368,9 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       </div>
       {modal?.kind === "shortcuts" ? <ShortcutsModal onClose={closeModal} /> : null}
       {modal?.kind === "settings" ? (
-        <SpeakersDrawer
+        <SettingsDrawer
+          projectId={project.id}
+          canEditTags={project.access === "manage"}
           speakers={speakers}
           readOnly={readOnly}
           onAdd={() => openSpeakerModal(null, null)}

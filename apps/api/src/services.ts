@@ -19,7 +19,12 @@ import {
 } from "./modules/revisions/revisions.service";
 import { createSegmentsService, type SegmentsService } from "./modules/segments/segments.service";
 import { createSpeakersService, type SpeakersService } from "./modules/speakers/speakers.service";
+import { createTagSetsService, type TagSetsService } from "./modules/tagSets/tagSets.service";
 import { createTasksService, type TasksService } from "./modules/tasks/tasks.service";
+import {
+  createTranscriptImportService,
+  type TranscriptImportService,
+} from "./modules/transcriptImport/transcriptImport.service";
 import {
   createTranscriptsService,
   type TranscriptsService,
@@ -41,7 +46,9 @@ export type Services = {
   segments: SegmentsService;
   speakers: SpeakersService;
   editor: EditorService;
+  tagSets: TagSetsService;
   transcripts: TranscriptsService;
+  transcriptImport: TranscriptImportService;
   workflow: WorkflowService;
 };
 
@@ -65,7 +72,8 @@ export function createServices({
   const sessions = createSessionService({ db, tokens });
   const users = createUsersService({ db, passwords, sessions });
   const access = createAccessService({ db });
-  const transcripts = createTranscriptsService({ storage });
+  const tagSets = createTagSetsService({ db });
+  const transcripts = createTranscriptsService({ storage, tagSets });
   const tasks = createTasksService({ db, storage, storageConfig, access, transcripts, logger });
   const projects = createProjectsService({ db, access, tasks, storage, logger });
   const revisions = createRevisionsService({ db });
@@ -85,7 +93,15 @@ export function createServices({
     segments,
     speakers,
     editor: createEditorService({ tasks, projects, speakers, segments }),
+    tagSets,
     transcripts,
+    transcriptImport: createTranscriptImportService({
+      tasks,
+      projects,
+      speakers,
+      segments,
+      tagSets,
+    }),
     workflow: createWorkflowService({
       db,
       tasks,

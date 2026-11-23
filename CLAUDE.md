@@ -65,7 +65,8 @@ The owner writes a lot of this code themselves and **owns every decision**. Clau
   - stages (D-056): `transcription` → `verification`; project members are `admin` | `annotator` | `reviewer`; transitions live in `modules/workflow` (assign, assign-reviewer, start, submit, send-back, reopen);
   - RSML files (D-057): each stage's submit writes `projects/<p>/transcripts/<task>/<stage>.rsml` via `modules/transcripts` and `packages/rsml-format` (byte-identical to Lite's writer);
   - web: `app/(app)/tasks/[taskId]/editor/` is the ported Lite editor (wavesurfer.js 8.1.0, rsml 3.4.0, public APIs only, D-054); per-field autosave (D-055); members page and task table handle reviewers and stages.
-- Next: slice 5 (Step 0 `rsml/core`, import, tag sets, insights). Start from `docs/handoff.md` §2.
+- Done, slice 5 part 1, tagging (D-058): rsml 3.5.0 with `rsml/core` in the rsml repo (`../rsml`, unpublished); `modules/tagSets` (list, add, remove, reset, usage); `components/tagSetsPanel.tsx` on the project Settings page and in the editor's settings drawer; the editor uses rsml's new public options (global display switches, code-mix boost, accents, status line, `onChange`). Both apps depend on `rsml` via `file:../../../rsml/npm-package` until 3.5.0 is published: switch to `"3.5.0"` before committing.
+- Next: the rest of slice 5 (import, insights, RSML issue counters). Start from `docs/handoff.md` §2.
 - Scoped routes: project routes run `loadProject`, task routes run `loadTask`. Read them with `projectScope(req)` / `taskScope(req)` (`{project|task, access}`); guard admin actions with `requireManage`. New routes under `/projects/:projectId` or `/tasks/:taskId` go into the matching `nested` list in `app.ts`.
 - Build order: vertical slices (D-047). Each slice ships a backend increment together with its UI.
 - Wiring: services are created once in `src/services.ts` (`createServices`). `createApp` receives them, and so do `server.ts` and tests. New modules add their service there.
@@ -79,7 +80,7 @@ The owner writes a lot of this code themselves and **owns every decision**. Clau
   - `scenario.ts`: `projectWithTeam()` gives a project with a signed-in super admin, admin, annotator and reviewer, each with `.auth`;
   - `uploads.ts`: `makeWav(ms)`, `uploadTask()`, the real presign → PUT → confirm flow;
   - `assertions.ts`: `expectViolation(query, constraintName)`.
-- Blocked: Step 0, `rsml/core` in the rsml library repo (not in this workspace).
+- rsml library: `../rsml` (github.com/OpenBhasha/RSML). Source in `npm-package/src/`, `npm test` builds and tests; the owner publishes.
 
 Update this section when a phase completes.
 

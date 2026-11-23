@@ -18,7 +18,13 @@ import { projectRoutes } from "./modules/projects/projects.routes";
 import { revisionRoutes } from "./modules/revisions/revisions.routes";
 import { segmentRoutes } from "./modules/segments/segments.routes";
 import { speakerRoutes } from "./modules/speakers/speakers.routes";
+import { tagSetRoutes } from "./modules/tagSets/tagSets.routes";
 import { projectTaskRoutes, taskRoutes } from "./modules/tasks/tasks.routes";
+import {
+  TRANSCRIPT_IMPORT_PATH,
+  transcriptImportBody,
+  transcriptImportRoutes,
+} from "./modules/transcriptImport/transcriptImport.routes";
 import { meRoutes, userAdminRoutes } from "./modules/users/users.routes";
 import { workflowRoutes } from "./modules/workflow/workflow.routes";
 import type { Services } from "./services";
@@ -48,6 +54,7 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
   );
   app.use(helmet());
   app.use(cors({ origin: config.webOrigin, credentials: true }));
+  app.use(`/api/v1/tasks/:taskId${TRANSCRIPT_IMPORT_PATH}`, transcriptImportBody);
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
@@ -66,7 +73,10 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
     projectRoutes({
       projects: services.projects,
       authenticate,
-      nested: [projectTaskRoutes({ tasks: services.tasks })],
+      nested: [
+        projectTaskRoutes({ tasks: services.tasks }),
+        tagSetRoutes({ tagSets: services.tagSets }),
+      ],
     }),
   );
   api.use(
@@ -80,6 +90,7 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
         speakerRoutes({ speakers: services.speakers }),
         segmentRoutes({ segments: services.segments }),
         revisionRoutes({ revisions: services.revisions }),
+        transcriptImportRoutes({ transcriptImport: services.transcriptImport }),
       ],
     }),
   );

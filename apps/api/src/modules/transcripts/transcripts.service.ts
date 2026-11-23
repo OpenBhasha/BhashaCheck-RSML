@@ -1,18 +1,14 @@
-import {
-  BHASHACHECK_VERSION,
-  RSML_VERSION,
-  TASK_STAGES,
-  type TaskStage,
-} from "@bhashacheck/contracts";
+import { BHASHACHECK_VERSION, TASK_STAGES, type TaskStage } from "@bhashacheck/contracts";
 import {
   buildRsml,
   type RsmlConfig,
   type RsmlSegment,
   type RsmlSpeaker,
-  tagSetOf,
 } from "@bhashacheck/rsml-format";
+import { VERSION as RSML_VERSION } from "rsml/core";
 import type { ObjectStorage } from "../../lib/storage";
 import type { EditorSettings } from "../projects/projects.service";
+import type { TagSetsService } from "../tagSets/tagSets.service";
 
 export type TranscriptDocument = {
   segments: readonly RsmlSegment[];
@@ -36,22 +32,22 @@ function transcriptKey(projectId: string, taskId: string, stage: TaskStage): str
   return `projects/${projectId}/transcripts/${taskId}/${stage}.rsml`;
 }
 
-function configOf({ speakers, settings }: TranscriptDocument): RsmlConfig {
-  return {
-    versions: { bhashacheck: BHASHACHECK_VERSION, rsml: RSML_VERSION },
-    defaultCodeMixLanguage: settings.defaultCodeMixLanguage,
-    speakers,
-    tagSets: Object.fromEntries(
-      Object.entries(settings.tagOverrides).map(([category, value]) => [category, tagSetOf(value)]),
-    ),
-  };
-}
-
 export function createTranscriptsService({
   storage,
+  tagSets,
 }: {
   storage: ObjectStorage;
+  tagSets: TagSetsService;
 }): TranscriptsService {
+  function configOf({ speakers, settings }: TranscriptDocument): RsmlConfig {
+    return {
+      versions: { bhashacheck: BHASHACHECK_VERSION, rsml: RSML_VERSION },
+      defaultCodeMixLanguage: settings.defaultCodeMixLanguage,
+      speakers,
+      tagSets: tagSets.forTranscript(settings.tagOverrides),
+    };
+  }
+
   return {
     keysForTask: (projectId, taskId) =>
       TASK_STAGES.map((stage) => transcriptKey(projectId, taskId, stage)),

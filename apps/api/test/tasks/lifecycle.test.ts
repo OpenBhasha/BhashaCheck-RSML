@@ -1,5 +1,6 @@
 import { apiErrorSchema, taskResponseSchema, tasksResponseSchema } from "@bhashacheck/contracts";
 import { pino } from "pino";
+import { DEFAULT_HESITATIONS, VERSION as RSML_VERSION } from "rsml/core";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../src/app";
@@ -186,9 +187,14 @@ describe("stages", () => {
 });
 
 describe("RSML files", () => {
-  it("saves the transcript to storage at each stage's submit", async () => {
+  it("saves the transcript with the project's full tag sets at each stage's submit", async () => {
     const ctx = testApp();
-    const { project, annotator, reviewer, task } = await assignedTask(ctx);
+    const { project, admin, annotator, reviewer, task } = await assignedTask(ctx);
+    await request(ctx.app)
+      .post(`/api/v1/projects/${project.id}/tag-sets/hesitations/entries`)
+      .set("Authorization", admin.auth)
+      .send({ value: "mm-hmm" })
+      .expect(200);
     const asAnnotator = editorClient(ctx, annotator.auth, task.id);
     await asAnnotator.addSpeaker("te");
     const segment = await asAnnotator.addSegment({ startMs: 1500, endMs: 2750 });
@@ -196,26 +202,30 @@ describe("RSML files", () => {
     await act(ctx, annotator.auth, task.id, "submit").expect(200);
 
     const transcription = await readTranscript(ctx, project.id, task.id, "transcription");
-    expect(transcription).toBe(
-      [
-        "1",
-        "00:00:01,500 --> 00:00:02,750",
-        "primary=1|verified=0|flagged=0|note=two\\nlines",
-        "నమస్కారం",
-        "",
-        "# BhashaCheck config",
-        "[versions]",
-        "bhashacheck = 0.1.0",
-        "rsml = 3.4.0",
-        "",
-        "[settings]",
-        "default_code_mixing_language =",
-        "",
-        "[speakers]",
-        "1 = female, te",
-        "",
-      ].join("\n"),
-    );
+    const head = [
+      "1",
+      "00:00:01,500 --> 00:00:02,750",
+      "primary=1|verified=0|flagged=0|note=two\\nlines",
+      "నమస్కారం",
+      "",
+      "# BhashaCheck config",
+      "[versions]",
+      "bhashacheck = 0.1.0",
+      `rsml = ${RSML_VERSION}`,
+      "",
+      "[settings]",
+      "default_code_mixing_language =",
+      "",
+      "[speakers]",
+      "1 = female, te",
+      "",
+      "[tags]",
+      `hesitations = ${[...DEFAULT_HESITATIONS, "@mm-hmm"].join(", ")}`,
+    ].join("\n");
+    expect(transcription.startsWith(head)).toBe(true);
+    expect(transcription).toContain("\n[languages]\n");
+    expect(transcription).toContain("\nte = Telugu\n");
+    expect(transcription.endsWith("\n[accents]\n")).toBe(true);
 
     const asReviewer = editorClient(ctx, reviewer.auth, task.id);
     await asReviewer.editSegment(segment.id, { verified: true });

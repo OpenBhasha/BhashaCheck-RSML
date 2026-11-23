@@ -1,4 +1,4 @@
-import type { Segment, Speaker, TagOverrides, UpdateSegmentRequest } from "@bhashacheck/contracts";
+import type { Segment, Speaker, UpdateSegmentRequest } from "@bhashacheck/contracts";
 import { type MouseEvent, memo, useCallback, useSyncExternalStore } from "react";
 import { speakerLabel } from "./labels";
 import type { PlayheadStore } from "./playhead";
@@ -6,6 +6,7 @@ import { SegmentPanes } from "./segmentPanes";
 import { formatSeconds } from "./time";
 import { TimeField } from "./timeField";
 import type { RowActivation } from "./useRowActivation";
+import type { RsmlSettings } from "./useRsmlEditor";
 
 export type RowHandlers = {
   select: (segmentId: string, options?: { seek?: boolean; focus?: boolean }) => void;
@@ -17,7 +18,6 @@ export type RowHandlers = {
   remove: (segmentId: string) => void;
   addAfter: (segmentId: string) => void;
   mergeNext: (segmentId: string) => void;
-  reportLanguages: (languages: Record<string, string>) => void;
 };
 
 const ADD_SPEAKER = "__add__";
@@ -61,7 +61,7 @@ export const SegmentRow = memo(function SegmentRow({
   isLive,
   readOnly,
   speakers,
-  tagOverrides,
+  rsmlSettings,
   playhead,
   handlers,
   register,
@@ -73,7 +73,7 @@ export const SegmentRow = memo(function SegmentRow({
   isLive: boolean;
   readOnly: boolean;
   speakers: readonly Speaker[];
-  tagOverrides: TagOverrides;
+  rsmlSettings: RsmlSettings;
   playhead: PlayheadStore;
   handlers: RowHandlers;
   register: RowActivation["register"];
@@ -183,9 +183,8 @@ export const SegmentRow = memo(function SegmentRow({
           rsml={segment.rsml}
           live={isLive}
           readOnly={readOnly}
-          tagOverrides={tagOverrides}
+          settings={rsmlSettings}
           onText={onText}
-          onLanguages={handlers.reportLanguages}
           onActivate={activate}
         />
       </div>

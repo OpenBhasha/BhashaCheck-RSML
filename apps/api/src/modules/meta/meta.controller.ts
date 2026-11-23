@@ -2,8 +2,8 @@ import {
   BHASHACHECK_VERSION,
   type HealthResponse,
   type MetaResponse,
-  RSML_VERSION,
 } from "@bhashacheck/contracts";
+import { VERSION as RSML_VERSION } from "rsml/core";
 import { sql } from "drizzle-orm";
 import type { RequestHandler } from "express";
 import type { Db } from "../../db/client";

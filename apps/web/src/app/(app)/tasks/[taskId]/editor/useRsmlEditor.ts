@@ -1,6 +1,14 @@
-import type { TagOverrides } from "@bhashacheck/contracts";
+import type { Preferences, TagOverrides } from "@bhashacheck/contracts";
 import type RSMLAnnotator from "rsml";
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { accentsOf, vocabularyOf } from "@/lib/tagSets";
+
+export type RsmlSettings = {
+  tagOverrides: TagOverrides;
+  renderMode: Preferences["renderMode"];
+  hideDisfluencies: boolean;
+  preferredLanguage: string | null;
+};
 
 export function useRsmlEditor({
   enabled,
@@ -8,31 +16,28 @@ export function useRsmlEditor({
   hostRef,
   outputRef,
   value,
-  tagOverrides,
+  settings,
   onChange,
-  onLanguages,
 }: {
   enabled: boolean;
   readOnly: boolean;
   hostRef: RefObject<HTMLDivElement | null>;
   outputRef: RefObject<HTMLDivElement | null>;
   value: string;
-  tagOverrides: TagOverrides;
+  settings: RsmlSettings;
   onChange: (value: string) => void;
-  onLanguages: (languages: Record<string, string>) => void;
 }): void {
   const annotatorRef = useRef<RSMLAnnotator | null>(null);
   const lastValue = useRef(value);
-  const readSetup = useEffectEvent(() => ({ value, tagOverrides }));
+  const readSetup = useEffectEvent(() => ({ value, settings }));
   const changed = useEffectEvent(onChange);
-  const reportLanguages = useEffectEvent(onLanguages);
+  const { tagOverrides, renderMode, hideDisfluencies, preferredLanguage } = settings;
 
   useLayoutEffect(() => {
     const host = hostRef.current;
     const output = outputRef.current;
     if (!enabled || !host || !output) return;
     let cancelled = false;
-    let observer: MutationObserver | null = null;
     const setup = readSetup();
     const textarea = document.createElement("textarea");
     textarea.className = "rsml-textarea";
@@ -44,32 +49,32 @@ export function useRsmlEditor({
 
     void import("rsml").then(({ default: Annotator }) => {
       if (cancelled) return;
-      const annotator = new Annotator({
-        ...setup.tagOverrides,
+      annotatorRef.current = new Annotator({
+        ...vocabularyOf(tagOverrides),
         textarea,
         output,
         disableCodeMirror: readOnly,
+        toolbar: false,
+        alwaysShowStatus: true,
+        renderMode: setup.settings.renderMode,
+        hideDisfluencies: setup.settings.hideDisfluencies,
+        preferredLanguage: setup.settings.preferredLanguage,
+        accents: accentsOf(tagOverrides),
+        onChange: (current) => {
+          lastValue.current = current;
+          changed(current);
+        },
       });
-      annotatorRef.current = annotator;
-      reportLanguages(annotator.opts.languages);
-      observer = new MutationObserver(() => {
-        const current = annotator.getValue();
-        if (current === lastValue.current) return;
-        lastValue.current = current;
-        changed(current);
-      });
-      observer.observe(output, { childList: true, subtree: true, characterData: true });
     });
 
     return () => {
       cancelled = true;
-      observer?.disconnect();
       annotatorRef.current?.destroy();
       annotatorRef.current = null;
       textarea.remove();
       output.replaceChildren();
     };
-  }, [enabled, readOnly, hostRef, outputRef]);
+  }, [enabled, readOnly, tagOverrides, hostRef, outputRef]);
 
   useEffect(() => {
     const annotator = annotatorRef.current;
@@ -77,4 +82,16 @@ export function useRsmlEditor({
     lastValue.current = value;
     annotator.setValue(value);
   }, [value]);
+
+  useEffect(() => {
+    annotatorRef.current?.setRenderMode(renderMode);
+  }, [renderMode]);
+
+  useEffect(() => {
+    annotatorRef.current?.setHideDisfluencies(hideDisfluencies);
+  }, [hideDisfluencies]);
+
+  useEffect(() => {
+    annotatorRef.current?.setPreferredLanguage(preferredLanguage);
+  }, [preferredLanguage]);
 }

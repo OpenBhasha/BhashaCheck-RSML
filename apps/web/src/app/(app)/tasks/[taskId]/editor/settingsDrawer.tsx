@@ -1,8 +1,11 @@
 import { DEFAULT_SPEAKER_ID, type Speaker } from "@bhashacheck/contracts";
 import { useEffect } from "react";
+import { TagSetsPanel } from "@/components/tagSetsPanel";
 import { speakerLabel } from "./labels";
 
-export function SpeakersDrawer({
+export function SettingsDrawer({
+  projectId,
+  canEditTags,
   speakers,
   readOnly,
   onAdd,
@@ -11,6 +14,8 @@ export function SpeakersDrawer({
   onFill,
   onClose,
 }: {
+  projectId: string;
+  canEditTags: boolean;
   speakers: readonly Speaker[];
   readOnly: boolean;
   onAdd: () => void;
@@ -38,6 +43,16 @@ export function SpeakersDrawer({
           </button>
         </div>
         <div className="drawer-body">
+          <section>
+            <h4>RSML tags</h4>
+            <p className="muted small">
+              The tag vocabulary the RSML editor autocompletes and validates against.
+              {canEditTags
+                ? " Changes apply to every task in this project and reach open editors at once."
+                : " Project admins can change it."}
+            </p>
+            <TagSetsPanel projectId={projectId} editable={canEditTags} />
+          </section>
           <section>
             <h4>Speakers</h4>
             <div className="spk-rows">

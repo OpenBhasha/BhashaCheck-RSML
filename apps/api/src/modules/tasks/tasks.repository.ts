@@ -96,6 +96,13 @@ export async function takeNextSpeakerId(tx: Tx, id: string): Promise<number> {
   return single(rows).speakerId;
 }
 
+export async function raiseNextSpeakerId(tx: Tx, id: string, atLeast: number): Promise<void> {
+  await tx
+    .update(tasks)
+    .set({ nextSpeakerId: sql`greatest(${tasks.nextSpeakerId}, ${atLeast})` })
+    .where(eq(tasks.id, id));
+}
+
 export async function updateTask(
   executor: Executor,
   id: string,

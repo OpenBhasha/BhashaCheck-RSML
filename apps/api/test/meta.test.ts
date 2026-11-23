@@ -1,6 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
-import { apiErrorSchema, BHASHACHECK_VERSION, RSML_VERSION } from "@bhashacheck/contracts";
+import { apiErrorSchema, BHASHACHECK_VERSION } from "@bhashacheck/contracts";
+import { VERSION as RSML_VERSION } from "rsml/core";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { useTestApp } from "./helpers/testApp";
@@ -23,12 +24,10 @@ describe("meta routes", () => {
     });
   });
 
-  it("names the rsml version the web editor is pinned to", async () => {
-    const manifest = path.resolve(import.meta.dirname, "../../web/package.json");
-    const web = JSON.parse(await readFile(manifest, "utf8")) as {
-      dependencies: Record<string, string>;
-    };
-    expect(web.dependencies.rsml).toBe(RSML_VERSION);
+  it("writes files with the same rsml version the web editor runs", () => {
+    const webRequire = createRequire(path.resolve(import.meta.dirname, "../../web/package.json"));
+    const web = webRequire("rsml/core") as { VERSION: string };
+    expect(web.VERSION).toBe(RSML_VERSION);
   });
 
   it("answers unknown routes with the error envelope", async () => {

@@ -86,6 +86,9 @@ importers:
       pino-http:
         specifier: ^11.0.0
         version: 11.0.0
+      rsml:
+        specifier: file:../../../rsml/npm-package
+        version: file:../rsml/npm-package
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -163,8 +166,8 @@ importers:
         specifier: ^5.10.2
         version: 5.10.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       rsml:
-        specifier: 3.4.0
-        version: 3.4.0
+        specifier: file:../../../rsml/npm-package
+        version: file:../rsml/npm-package
       wavesurfer.js:
         specifier: 8.1.0
         version: 8.1.0
@@ -3011,8 +3014,8 @@ packages:
     resolution: {integrity: sha512-nLTrUKm2UyiL7rlhapu/Zl45FwNgkZGaCpZbIHajDYgwlJCOzLSk+cIPAnsEqV955GjILJnKbdQC1nVPz+gAYQ==}
     engines: {node: '>= 18'}
 
-  rsml@3.4.0:
-    resolution: {integrity: sha512-/TZB+vteBN/dPUFum1R6MI5coM9Zp0fb6sPmrYUXGiz2LibD592mCC7RYr9IWXxRVPc6v29hDrezUbMPyKG2+w==}
+  rsml@file:../rsml/npm-package:
+    resolution: {directory: ../rsml/npm-package, type: directory}
 
   run-parallel@1.2.0:
     resolution: {integrity: sha512-5l4VyZR86LZ/lDxZTR6jqL8AFE2S0IFLMP26AbjsLVADxHdhB/c0GUsH+y39UfCi3dzz8OlQuPmnaJOMoDHQBA==}
@@ -5969,7 +5972,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  rsml@3.4.0: {}
+  rsml@file:../rsml/npm-package: {}
 
   run-parallel@1.2.0:
     dependencies:
