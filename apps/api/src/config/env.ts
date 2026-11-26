@@ -45,6 +45,7 @@ const envSchema = z
       .default(500 * MEBIBYTE),
     UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
     AUDIO_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(43200).default(3600),
+    FFMPEG_PATH: z.string().min(1).default("ffmpeg"),
   })
   .refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
     message: "JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ",
@@ -83,6 +84,10 @@ export type StorageConfig = {
   audioUrlTtlSeconds: number;
 };
 
+export type MediaConfig = {
+  ffmpegPath: string;
+};
+
 export type SuperAdminSeed = {
   name: string;
   email: string;
@@ -98,6 +103,7 @@ export type Config = {
   logLevel: Env["LOG_LEVEL"];
   auth: AuthConfig;
   storage: StorageConfig;
+  media: MediaConfig;
   superAdmin: SuperAdminSeed | null;
 };
 
@@ -135,6 +141,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
       uploadUrlTtlSeconds: parsed.UPLOAD_URL_TTL_SECONDS,
       audioUrlTtlSeconds: parsed.AUDIO_URL_TTL_SECONDS,
     },
+    media: { ffmpegPath: parsed.FFMPEG_PATH },
     superAdmin:
       parsed.SUPER_ADMIN_EMAIL && parsed.SUPER_ADMIN_PASSWORD
         ? {

@@ -17,17 +17,22 @@ export type SignedUrl = { url: string; expiresAt: Date };
 
 export type StoredObject = { sizeBytes: number; contentType: string | undefined };
 
+export type ObjectHeaders = { contentType: string; contentEncoding?: string };
+
 export type ObjectStorage = {
   presignUpload: (key: string, contentType: string, sizeBytes: number) => Promise<SignedUrl>;
   presignDownload: (key: string) => Promise<SignedUrl>;
+  presignInternalRead: (key: string) => Promise<string>;
   stat: (key: string) => Promise<StoredObject | null>;
   openStream: (key: string) => Promise<ReadableStream<Uint8Array>>;
   putText: (key: string, text: string, contentType: string) => Promise<void>;
+  putBytes: (key: string, bytes: Uint8Array, headers: ObjectHeaders) => Promise<void>;
   remove: (keys: readonly string[]) => Promise<void>;
   ensureBucket: (allowedOrigins: readonly string[]) => Promise<void>;
 };
 
 const DELETE_BATCH_SIZE = 1000;
+const INTERNAL_READ_TTL_SECONDS = 900;
 
 function isNotFound(err: unknown): boolean {
   return err instanceof S3ServiceException && err.$metadata.httpStatusCode === 404;
@@ -78,6 +83,11 @@ export function createObjectStorage(config: StorageConfig): ObjectStorage {
       expiresAt: expiresIn(config.audioUrlTtlSeconds),
     }),
 
+    presignInternalRead: (key) =>
+      getSignedUrl(client, new GetObjectCommand({ Bucket, Key: key }), {
+        expiresIn: INTERNAL_READ_TTL_SECONDS,
+      }),
+
     stat: async (key) => {
       try {
         const head = await client.send(new HeadObjectCommand({ Bucket, Key: key }));
@@ -97,6 +107,18 @@ export function createObjectStorage(config: StorageConfig): ObjectStorage {
     putText: async (key, text, contentType) => {
       await client.send(
         new PutObjectCommand({ Bucket, Key: key, Body: text, ContentType: contentType }),
+      );
+    },
+
+    putBytes: async (key, bytes, { contentType, contentEncoding }) => {
+      await client.send(
+        new PutObjectCommand({
+          Bucket,
+          Key: key,
+          Body: bytes,
+          ContentType: contentType,
+          ...(contentEncoding ? { ContentEncoding: contentEncoding } : {}),
+        }),
       );
     },
 

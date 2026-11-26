@@ -11,10 +11,10 @@ import { Client } from "pg";
 import { pino } from "pino";
 import { afterAll, beforeAll } from "vitest";
 import { type AppConfig, createApp } from "../../src/app";
-import type { StorageConfig } from "../../src/config/env";
+import type { MediaConfig, StorageConfig } from "../../src/config/env";
 import { type Db, migrateDatabase, openDatabase } from "../../src/db/client";
 import { createObjectStorage } from "../../src/lib/storage";
-import { createServices, type Services } from "../../src/services";
+import { createServices, type ServiceDeps, type Services } from "../../src/services";
 
 const ADMIN_URL =
   process.env.TEST_DATABASE_URL ?? "postgres://bhashacheck:bhashacheck@localhost:5432/postgres";
@@ -31,6 +31,10 @@ export const testConfig: AppConfig = {
     rateLimitMax: 1000,
     secureCookies: false,
   },
+};
+
+export const testMediaConfig: MediaConfig = {
+  ffmpegPath: process.env.TEST_FFMPEG_PATH ?? "ffmpeg",
 };
 
 export const TEST_MAX_AUDIO_BYTES = 2 * 1024 * 1024;
@@ -106,6 +110,7 @@ async function createTestApp(
     logger,
     auth: config.auth,
     storageConfig,
+    media: testMediaConfig,
   });
   const app = createApp({ config, db: database.db, logger, services });
 
@@ -120,6 +125,19 @@ async function createTestApp(
       await dropBucket(storageConfig);
     },
   };
+}
+
+export function appWith(ctx: TestApp, deps: Partial<Pick<ServiceDeps, "media">>): Express {
+  const logger = pino({ level: "silent" });
+  const services = createServices({
+    db: ctx.db,
+    storage: createObjectStorage(ctx.storageConfig),
+    logger,
+    auth: testConfig.auth,
+    storageConfig: ctx.storageConfig,
+    media: deps.media ?? testMediaConfig,
+  });
+  return createApp({ config: testConfig, db: ctx.db, logger, services });
 }
 
 export function useTestApp(config: AppConfig = testConfig): () => TestApp {

@@ -1,4 +1,4 @@
-import type { AuthConfig, StorageConfig } from "./config/env";
+import type { AuthConfig, MediaConfig, StorageConfig } from "./config/env";
 import type { Db } from "./db/client";
 import type { Logger } from "./lib/logger";
 import { createPasswordHasher, type PasswordHasher } from "./lib/passwords";
@@ -30,6 +30,10 @@ import {
   type TranscriptsService,
 } from "./modules/transcripts/transcripts.service";
 import { createUsersService, type UsersService } from "./modules/users/users.service";
+import {
+  createWaveformsService,
+  type WaveformsService,
+} from "./modules/waveforms/waveforms.service";
 import { createWorkflowService, type WorkflowService } from "./modules/workflow/workflow.service";
 
 export type Services = {
@@ -49,6 +53,7 @@ export type Services = {
   tagSets: TagSetsService;
   transcripts: TranscriptsService;
   transcriptImport: TranscriptImportService;
+  waveforms: WaveformsService;
   workflow: WorkflowService;
 };
 
@@ -58,6 +63,7 @@ export type ServiceDeps = {
   logger: Logger;
   auth: AuthConfig;
   storageConfig: StorageConfig;
+  media: MediaConfig;
 };
 
 export function createServices({
@@ -66,6 +72,7 @@ export function createServices({
   logger,
   auth,
   storageConfig,
+  media,
 }: ServiceDeps): Services {
   const passwords = createPasswordHasher(auth.bcryptRounds);
   const tokens = createTokenSigner(auth);
@@ -74,7 +81,16 @@ export function createServices({
   const access = createAccessService({ db });
   const tagSets = createTagSetsService({ db });
   const transcripts = createTranscriptsService({ storage, tagSets });
-  const tasks = createTasksService({ db, storage, storageConfig, access, transcripts, logger });
+  const waveforms = createWaveformsService({ storage, media, logger });
+  const tasks = createTasksService({
+    db,
+    storage,
+    storageConfig,
+    access,
+    transcripts,
+    waveforms,
+    logger,
+  });
   const projects = createProjectsService({ db, access, tasks, storage, logger });
   const revisions = createRevisionsService({ db });
   const segments = createSegmentsService({ db, tasks, revisions });
@@ -102,6 +118,7 @@ export function createServices({
       segments,
       tagSets,
     }),
+    waveforms,
     workflow: createWorkflowService({
       db,
       tasks,

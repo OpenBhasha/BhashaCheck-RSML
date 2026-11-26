@@ -137,5 +137,5 @@ Environment variables:
 
 ## 5. Later
 
-- **Auto-segmentation (slice 6):** the API image will gain `ffmpeg`.
+- **ffmpeg:** the API image installs Debian's `ffmpeg` for waveform peaks (D-060); auto-segmentation (slice 6) will use it too. After deploying this change, run `pnpm audio:peaks` once against production to give existing tasks their peaks.
 - **Rolling back:** redeploy a previous build from the application's _Deployments_ tab. Migrations only move forward, so roll back code, not the schema.

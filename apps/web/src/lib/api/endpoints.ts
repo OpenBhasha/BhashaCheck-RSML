@@ -1,4 +1,5 @@
 import {
+  audioAccessResponseSchema,
   type AddMemberRequest,
   type AssignableRole,
   authResponseSchema,
@@ -124,6 +125,8 @@ export const tasksApi = {
     }),
   get: (api: ApiClient, taskId: string) =>
     api.request("GET", `/tasks/${taskId}`, { schema: taskDetailResponseSchema }),
+  audio: (api: ApiClient, taskId: string) =>
+    api.request("GET", `/tasks/${taskId}/audio`, { schema: audioAccessResponseSchema }),
   rename: (api: ApiClient, taskId: string, name: string) =>
     api.request("PATCH", `/tasks/${taskId}`, { body: { name }, schema: taskResponseSchema }),
   remove: (api: ApiClient, taskId: string) => api.send("DELETE", `/tasks/${taskId}`),

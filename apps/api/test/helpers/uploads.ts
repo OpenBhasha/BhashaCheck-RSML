@@ -23,6 +23,16 @@ export function makeWav(durationMs: number, sampleRate = 8000): Uint8Array {
   return new Uint8Array(buffer);
 }
 
+export function makeSquareWav(durationMs: number, sampleRate = 16000, halfPeriod = 8): Uint8Array {
+  const wav = Buffer.from(makeWav(durationMs, sampleRate));
+  const samples = (wav.length - 44) / 2;
+  for (let index = 0; index < samples; index += 1) {
+    const high = Math.floor(index / halfPeriod) % 2 === 0;
+    wav.writeInt16LE(high ? 32767 : -32768, 44 + index * 2);
+  }
+  return new Uint8Array(wav);
+}
+
 export type UploadFile = { name: string; bytes: Uint8Array; contentType?: string };
 
 export async function uploadToStorage(

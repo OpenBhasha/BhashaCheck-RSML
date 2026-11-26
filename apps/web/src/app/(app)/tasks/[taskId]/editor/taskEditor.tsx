@@ -19,6 +19,8 @@ import {
 } from "react";
 import { errorMessage } from "@/components/forms";
 import { useToast } from "@/components/toasts";
+import { useApi } from "@/lib/api/context";
+import { tasksApi } from "@/lib/api/endpoints";
 import { usePreferences } from "@/lib/preferences";
 import { languagesOf } from "@/lib/tagSets";
 import { queryKeys } from "@/lib/queries";
@@ -81,6 +83,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
   const canImport = !readOnly && (project.access === "manage" || task.stage === "transcription");
   const durationMs = task.audio.durationMs;
   const toast = useToast();
+  const api = useApi();
   const queryClient = useQueryClient();
   const { preferences, update: updatePreferences } = usePreferences();
   const [playhead] = useState(() => createPlayheadStore(durationMs));
@@ -134,7 +137,16 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
   const { containerRef, status } = useWaveform({
     taskId: task.id,
     playerRef,
-    audioUrl: detail.audio.url,
+    audio: detail.audio,
+    durationMs,
+    refreshAudioUrl: async () => {
+      try {
+        return (await tasksApi.audio(api, task.id)).audio.url;
+      } catch (error) {
+        toast(errorMessage(error), "error");
+        return null;
+      }
+    },
     zoom: preferences.zoom,
     speed: preferences.speed,
     handlers: {

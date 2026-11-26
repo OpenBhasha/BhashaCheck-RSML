@@ -1,6 +1,12 @@
+import type { AudioAccess } from "@bhashacheck/contracts";
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
-import { downloadAudio } from "@/lib/audio";
-import { createWaveformPlayer, type WaveformHandlers, type WaveformPlayer } from "./waveformPlayer";
+import { downloadAudio, downloadPeaks } from "@/lib/audio";
+import {
+  type AudioSource,
+  createWaveformPlayer,
+  type WaveformHandlers,
+  type WaveformPlayer,
+} from "./waveformPlayer";
 
 export type WaveformStatus = "loading" | "ready" | "failed";
 
@@ -9,35 +15,61 @@ export type Waveform = {
   status: WaveformStatus;
 };
 
+const AUDIO_REFRESH_INTERVAL_MS = 30_000;
+
+async function loadSource(
+  audio: AudioAccess,
+  durationMs: number,
+  signal: AbortSignal,
+): Promise<AudioSource> {
+  if (!audio.peaksUrl) return { kind: "blob", blob: await downloadAudio(audio.url, signal) };
+  const peaks = await downloadPeaks(audio.peaksUrl, signal);
+  return { kind: "stream", url: audio.url, peaks, durationMs };
+}
+
 export function useWaveform({
   taskId,
   playerRef,
-  audioUrl,
+  audio,
+  durationMs,
+  refreshAudioUrl,
   zoom,
   speed,
   handlers,
 }: {
   taskId: string;
   playerRef: RefObject<WaveformPlayer | null>;
-  audioUrl: string;
+  audio: AudioAccess;
+  durationMs: number;
+  refreshAudioUrl: () => Promise<string | null>;
   zoom: number;
   speed: number;
-  handlers: WaveformHandlers;
+  handlers: Omit<WaveformHandlers, "onMediaError">;
 }): Waveform {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const lastRefreshAt = useRef(0);
   const [status, setStatus] = useState<WaveformStatus>("loading");
 
-  const readSettings = useEffectEvent(() => ({ audioUrl, zoom, speed }));
+  const readSettings = useEffectEvent(() => ({ audio, durationMs, zoom, speed }));
   const onRegionUpdate = useEffectEvent(handlers.onRegionUpdate);
   const onRegionClick = useEffectEvent(handlers.onRegionClick);
   const onRegionCreate = useEffectEvent(handlers.onRegionCreate);
   const onTime = useEffectEvent(handlers.onTime);
   const onView = useEffectEvent(handlers.onView);
   const onPlayState = useEffectEvent(handlers.onPlayState);
+  const onMediaError = useEffectEvent(() => {
+    const now = Date.now();
+    if (now - lastRefreshAt.current < AUDIO_REFRESH_INTERVAL_MS) return;
+    lastRefreshAt.current = now;
+    void refreshAudioUrl().then((url) => {
+      if (url) playerRef.current?.replaceAudioUrl(url);
+    });
+  });
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    const download = new AbortController();
     let cancelled = false;
     let player: WaveformPlayer | null = null;
     const settings = readSettings();
@@ -48,10 +80,11 @@ export function useWaveform({
       onTime: (timeMs) => onTime(timeMs),
       onView: (startMs, endMs) => onView(startMs, endMs),
       onPlayState: (playing, segmentId) => onPlayState(playing, segmentId),
+      onMediaError: () => onMediaError(),
     };
 
-    downloadAudio(settings.audioUrl)
-      .then((audio) => createWaveformPlayer(container, audio, forward, settings))
+    loadSource(settings.audio, settings.durationMs, download.signal)
+      .then((source) => createWaveformPlayer(container, source, forward, settings))
       .then((created) => {
         if (cancelled) {
           created.destroy();
@@ -67,6 +100,7 @@ export function useWaveform({
 
     return () => {
       cancelled = true;
+      download.abort();
       player?.destroy();
       playerRef.current = null;
     };

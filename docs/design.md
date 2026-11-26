@@ -119,6 +119,7 @@ tasks              id, project_id → projects cascade, name,
                    status task_status('unassigned'|'assigned'|'in_progress'|'completed') default 'unassigned',
                    assignee_id → users null (the annotator), reviewer_id → users null,
                    audio_storage_key, audio_original_name, audio_mime_type, audio_size_bytes bigint, audio_duration_ms,
+                   audio_peaks_key null (D-060),
                    next_speaker_id int 1, created_by → users, created_at, updated_at, completed_at null
                    check: the current stage's worker is set exactly when status <> 'unassigned'
                    check: status = 'completed' only in verification
@@ -219,20 +220,21 @@ Every project in a response carries `access` (`manage` | `annotate` | `review`) 
 
 ### Tasks ✅ implemented (D-035, D-050, D-052, D-056)
 
-| Method | Path                                                    | Who               | Notes                                                                                                                                                       |
-| ------ | ------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/projects/:projectId/tasks?stage=&status=&assigneeId=` | member/SA         | `{tasks}`; annotators and reviewers get only theirs                                                                                                         |
-| POST   | `/projects/:projectId/task-uploads`                     | admin/SA          | `{fileName, contentType, sizeBytes}` → 201 `{uploadUrl, storageKey, headers, expiresAt}`; 413 over `MAX_AUDIO_BYTES`                                        |
-| POST   | `/projects/:projectId/tasks`                            | admin/SA          | `{storageKey, originalName, name?}` → probes the object → 201 `{task}`; 415 not audio; 422 foreign/missing key; 409 key reused                              |
-| GET    | `/tasks/:taskId`                                        | can open          | editor aggregate (D-053): `{task, project: {id, name, access, defaultCodeMixLanguage, tagOverrides}, audio: {url, expiresAt}, speakers, segments, canEdit}` |
-| PATCH  | `/tasks/:taskId`                                        | admin/SA          | `{name}`                                                                                                                                                    |
-| DELETE | `/tasks/:taskId`                                        | admin/SA          | deletes the audio and transcript files too                                                                                                                  |
-| POST   | `/tasks/:taskId/assign`                                 | admin/SA          | `{userId \| null}`; transcription only; an annotator member                                                                                                 |
-| POST   | `/tasks/:taskId/assign-reviewer`                        | admin/SA          | `{userId \| null}`; a reviewer member; before completion                                                                                                    |
-| POST   | `/tasks/:taskId/start`                                  | worker/admin/SA   | `assigned → in_progress` in the current stage                                                                                                               |
-| POST   | `/tasks/:taskId/submit`                                 | worker/admin/SA   | transcription → verification, or verification → `completed`; saves `<stage>.rsml` (D-057)                                                                   |
-| POST   | `/tasks/:taskId/send-back`                              | reviewer/admin/SA | verification → transcription, assigned to the same annotator                                                                                                |
-| POST   | `/tasks/:taskId/reopen`                                 | admin/SA          | `completed` → verification `assigned`, same reviewer                                                                                                        |
+| Method | Path                                                    | Who               | Notes                                                                                                                                                                 |
+| ------ | ------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/projects/:projectId/tasks?stage=&status=&assigneeId=` | member/SA         | `{tasks}`; annotators and reviewers get only theirs                                                                                                                   |
+| POST   | `/projects/:projectId/task-uploads`                     | admin/SA          | `{fileName, contentType, sizeBytes}` → 201 `{uploadUrl, storageKey, headers, expiresAt}`; 413 over `MAX_AUDIO_BYTES`                                                  |
+| POST   | `/projects/:projectId/tasks`                            | admin/SA          | `{storageKey, originalName, name?}` → probes the object → 201 `{task}`; 415 not audio; 422 foreign/missing key; 409 key reused                                        |
+| GET    | `/tasks/:taskId`                                        | can open          | editor aggregate (D-053): `{task, project: {id, name, access, defaultCodeMixLanguage, tagOverrides}, audio: {url, expiresAt, peaksUrl}, speakers, segments, canEdit}` |
+| PATCH  | `/tasks/:taskId`                                        | admin/SA          | `{name}`                                                                                                                                                              |
+| GET    | `/tasks/:taskId/audio`                                  | can open          | fresh signed links `{audio: {url, expiresAt, peaksUrl}}`; the editor calls it when playback fails (D-060)                                                             |
+| DELETE | `/tasks/:taskId`                                        | admin/SA          | deletes the audio, peaks and transcript files too                                                                                                                     |
+| POST   | `/tasks/:taskId/assign`                                 | admin/SA          | `{userId \| null}`; transcription only; an annotator member                                                                                                           |
+| POST   | `/tasks/:taskId/assign-reviewer`                        | admin/SA          | `{userId \| null}`; a reviewer member; before completion                                                                                                              |
+| POST   | `/tasks/:taskId/start`                                  | worker/admin/SA   | `assigned → in_progress` in the current stage                                                                                                                         |
+| POST   | `/tasks/:taskId/submit`                                 | worker/admin/SA   | transcription → verification, or verification → `completed`; saves `<stage>.rsml` (D-057)                                                                             |
+| POST   | `/tasks/:taskId/send-back`                              | reviewer/admin/SA | verification → transcription, assigned to the same annotator                                                                                                          |
+| POST   | `/tasks/:taskId/reopen`                                 | admin/SA          | `completed` → verification `assigned`, same reviewer                                                                                                                  |
 
 A task response carries `{id, projectId, name, stage, status, assignee: {id, name} | null, reviewer: {id, name} | null, audio: {originalName, mimeType, sizeBytes, durationMs}, createdAt, updatedAt, completedAt}`.
 
@@ -297,13 +299,13 @@ Segment rules are unchanged from v1:
 
 1. The admin asks for a presigned URL; the API checks the size and content type and generates `projects/<projectId>/audio/<uuid>.<ext>`.
 2. The browser PUTs the file straight to S3, sending the returned `headers`. The bucket's CORS rule (from `pnpm storage:setup`) allows `WEB_ORIGIN`.
-3. The admin confirms with `POST /projects/:projectId/tasks`: the API checks the key belongs to the project, HEADs the object, then streams it through `music-metadata` for type and duration. Non-audio is deleted with a 415; otherwise the task is inserted as `unassigned`.
+3. The admin confirms with `POST /projects/:projectId/tasks`: the API checks the key belongs to the project, HEADs the object, then streams it through `music-metadata` for type and duration. Non-audio is deleted with a 415. Then ffmpeg reads the object through an internal signed URL and the API stores waveform peaks at `projects/<projectId>/peaks/<uuid>.json` (D-060; a failure is logged and the task has no peaks). The task is inserted as `unassigned`.
 4. Objects uploaded but never confirmed stay in the bucket. A periodic orphan sweep is **(proposed)** for later.
 
 **Assignment and annotation**
 
 1. The admin assigns a task to an annotator member and, at any point before completion, a reviewer member.
-2. The annotator opens it (aggregate + signed audio URL) and starts it, or simply starts editing.
+2. The annotator opens it (aggregate + signed audio and peaks URLs) and starts it, or simply starts editing. The editor draws the waveform from the peaks and streams the audio; without peaks it downloads and decodes the audio in the browser (D-060).
 3. Edits are saved per field (D-055). Each write and its revision go in one transaction.
 4. Structural operations are single transactional endpoints.
 5. The annotator submits: the task moves to verification and `transcription.rsml` is saved to storage (D-057).
@@ -312,7 +314,7 @@ Segment rules are unchanged from v1:
 
 **Import (D-059):** as v1 (`parseTranscript` → `{cues, config}`), applied in one transaction: project-level config (tag sets, code-mix language) only if `rsml/core` accepts the whole tag set and the caller is a project admin; the speaker roster on the task; segments replaced (revisions record a `delete` per removed segment and a `create` per new one); an unknown `primary` becomes null plus a warning. Admins import at any stage, the annotator during transcription; reviewers don't.
 
-**Export:** as v1, from current rows. The config block carries the versions, the project's effective tag sets, the code-mix language and the task's roster.
+**Export:** as v1, from current rows. The config block carries the versions, the project's effective tag sets, the code-mix language and the task's roster. Files saved at submit end with an `[annotation]` section crediting the assigned annotator (`annotator_id`, `annotator_name`) and, in `verification.rsml`, the reviewer (`reviewer_id`, `reviewer_name`) (D-061). Flags and notes are per segment, one pair per cue.
 
 **VAD:**
 

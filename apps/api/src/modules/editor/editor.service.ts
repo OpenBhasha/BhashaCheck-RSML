@@ -1,15 +1,14 @@
-import type { SignedUrl } from "../../lib/storage";
 import type { EditorSettings, ProjectsService } from "../projects/projects.service";
 import type { SegmentRow } from "../segments/segments.repository";
 import type { SegmentsService } from "../segments/segments.service";
 import type { SpeakerRow } from "../speakers/speakers.repository";
 import type { SpeakersService } from "../speakers/speakers.service";
-import type { TaskScope, TasksService } from "../tasks/tasks.service";
+import type { AudioLinks, TaskScope, TasksService } from "../tasks/tasks.service";
 import type { PublicUser } from "../users/users.repository";
 
 export type TaskWorkspace = TaskScope & {
   settings: EditorSettings;
-  audio: SignedUrl;
+  audio: AudioLinks;
   speakers: SpeakerRow[];
   segments: SegmentRow[];
   canEdit: boolean;
@@ -17,6 +16,7 @@ export type TaskWorkspace = TaskScope & {
 
 export type EditorService = {
   load: (scope: TaskScope, user: PublicUser) => Promise<TaskWorkspace>;
+  audio: (scope: TaskScope) => Promise<AudioLinks>;
 };
 
 export function createEditorService({
@@ -35,7 +35,7 @@ export function createEditorService({
       const { task } = scope;
       const [settings, audio, speakerRows, segmentRows] = await Promise.all([
         projects.editorSettings(task.projectId),
-        tasks.audioUrl(task),
+        tasks.audioLinks(task),
         speakers.list(task.id),
         segments.list(task.id),
       ]);
@@ -48,5 +48,7 @@ export function createEditorService({
         canEdit: tasks.canEdit(scope, user),
       };
     },
+
+    audio: (scope) => tasks.audioLinks(scope.task),
   };
 }

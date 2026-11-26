@@ -1,6 +1,7 @@
 import { BHASHACHECK_VERSION, TASK_STAGES, type TaskStage } from "@bhashacheck/contracts";
 import {
   buildRsml,
+  type RsmlAnnotation,
   type RsmlConfig,
   type RsmlSegment,
   type RsmlSpeaker,
@@ -14,6 +15,7 @@ export type TranscriptDocument = {
   segments: readonly RsmlSegment[];
   speakers: readonly RsmlSpeaker[];
   settings: EditorSettings;
+  annotation: RsmlAnnotation;
 };
 
 export type TranscriptsService = {
@@ -39,12 +41,13 @@ export function createTranscriptsService({
   storage: ObjectStorage;
   tagSets: TagSetsService;
 }): TranscriptsService {
-  function configOf({ speakers, settings }: TranscriptDocument): RsmlConfig {
+  function configOf({ speakers, settings, annotation }: TranscriptDocument): RsmlConfig {
     return {
       versions: { bhashacheck: BHASHACHECK_VERSION, rsml: RSML_VERSION },
       defaultCodeMixLanguage: settings.defaultCodeMixLanguage,
       speakers,
       tagSets: tagSets.forTranscript(settings.tagOverrides),
+      annotation,
     };
   }
 

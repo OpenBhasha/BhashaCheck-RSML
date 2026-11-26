@@ -35,6 +35,7 @@ export const tasks = pgTable(
     audioMimeType: text().notNull(),
     audioSizeBytes: bigint({ mode: "number" }).notNull(),
     audioDurationMs: integer().notNull(),
+    audioPeaksKey: text(),
     nextSpeakerId: integer().notNull().default(1),
     createdBy: uuid()
       .notNull()

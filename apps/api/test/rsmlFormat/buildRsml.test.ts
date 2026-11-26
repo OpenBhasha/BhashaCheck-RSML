@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { buildRsml, formatTimestamp, tagSetOf } from "@bhashacheck/rsml-format";
+import {
+  buildRsml,
+  formatTimestamp,
+  parseConfig,
+  splitOffConfig,
+  tagSetOf,
+} from "@bhashacheck/rsml-format";
 import { describe, expect, it } from "vitest";
 
 const fixture = path.resolve(import.meta.dirname, "../fixtures/lite-export.rsml");
@@ -53,6 +59,51 @@ describe("buildRsml", () => {
     );
 
     expect(built).toBe(await readFile(fixture, "utf8"));
+  });
+});
+
+describe("annotation credits", () => {
+  const config = {
+    versions: { bhashacheck: "0.1.0", rsml: "3.5.0" },
+    defaultCodeMixLanguage: null,
+    speakers: [],
+    tagSets: {},
+  };
+
+  it("ends the config block with the annotator, and the reviewer when given", () => {
+    const built = buildRsml([], {
+      ...config,
+      annotation: {
+        annotator: { id: "a-1", name: "Ravi\n Kumar" },
+        reviewer: null,
+      },
+    });
+    expect(
+      built.endsWith(
+        [
+          "[annotation]",
+          "annotator_id = a-1",
+          "annotator_name = Ravi Kumar",
+          "reviewer_id =",
+          "reviewer_name =",
+          "",
+        ].join("\n"),
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves the reviewer out when it isn't part of the credits", () => {
+    const built = buildRsml([], { ...config, annotation: { annotator: null } });
+    expect(built.endsWith("[annotation]\nannotator_id =\nannotator_name =\n")).toBe(true);
+  });
+
+  it("is read back as credits, not as a tag set", () => {
+    const built = buildRsml([], {
+      ...config,
+      annotation: { annotator: { id: "a-1", name: "Ravi" }, reviewer: { id: "r-1", name: "Sita" } },
+    });
+    const { configText } = splitOffConfig(built);
+    expect(parseConfig(configText ?? "").tagSets).toEqual({});
   });
 });
 

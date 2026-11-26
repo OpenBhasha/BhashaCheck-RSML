@@ -206,6 +206,38 @@ Format for new entries:
 
 ## Decided
 
+### D-061 — Annotator credits in RSML files; flags stay per segment
+
+- Date: 2026-11-26 · Status: decided (owner); details proposed
+- Context: submitted `.rsml` files didn't say who did the work. Lite reads everything after `note=` on a cue's metadata line as the note, and skips config sections it doesn't know.
+- Options: a new section in the config block / extra fields on every cue line. Credit the annotator only / the annotator and the reviewer.
+- Decision:
+  - a new `[annotation]` section, last in the config block: `annotator_id` and `annotator_name` in both stage files; `verification.rsml` adds `reviewer_id` and `reviewer_name`. Lite ignores it; our parser skips it instead of reading it as a tag set;
+  - flags are already per segment (`segments.flagged` and `note`, one pair per cue); no change, now pinned by tests.
+- Details (proposed):
+  - the people are the task's assigned annotator and reviewer at submit, not whoever pressed Submit (an admin may submit on their behalf); an unset person is written as empty values;
+  - names are copied in when the file is written, flattened to one line; a later rename doesn't change old files;
+  - importing a file ignores its `[annotation]` section;
+  - files without credits (Lite's) are still written byte for byte as before.
+- Consequences: `RsmlConfig` gains optional `annotation`; the transcript document carries it from the workflow's submit.
+
+### D-060 — Server-side waveform peaks and streamed audio
+
+- Date: 2026-11-23 · Status: decided (owner); details proposed
+- Context: the editor downloaded the whole recording and decoded it in the browser before showing anything. A 32-minute, 342 MB WAV took 15 s in Firefox and 3 s in Chrome, used about 1.5 GB of memory, and grew with length. In dev, React Strict Mode started the load twice without cancelling the first, and in Firefox the second download never finished, so the editor stayed on "Loading audio…".
+- Options: keep decoding in the browser and fix the loader / compute peaks on the server and stream the audio. Peaks source: ffmpeg for every format / plain Node for WAV only. Record: nullable column / key derived and checked in S3. Expiring URLs: refresh on error / longer TTL. Tasks without peaks: browser fallback + backfill script / generate on first open.
+- Decision:
+  - **Peaks on the server, audio streamed:** the owner asked for the standard approach. ffmpeg decodes every upload format (mono, 16 kHz, as the VAD pipeline will) and the API writes peaks in the BBC audiowaveform JSON v2 layout (8-bit min/max pairs, 64 samples per pixel, so 250 per second), gzip-encoded, at `projects/<projectId>/peaks/<uuid>.json` beside the audio. The editor gives wavesurfer the peaks and duration and streams the audio through the media element; nothing is downloaded or decoded up front.
+  - **Record:** nullable `tasks.audio_peaks_key` (migration `0002_audio_peaks`). The editor aggregate's `audio` becomes `{url, expiresAt, peaksUrl | null}`.
+  - **Expiring URLs:** new `GET /tasks/:taskId/audio` (anyone who can open the task) returns fresh links; the editor calls it when playback fails and resumes at the same position (at most every 30 s).
+  - **No peaks:** the editor falls back to downloading and decoding in the browser, now cancelled properly on unmount. `pnpm audio:peaks` generates peaks for existing tasks.
+- Details (proposed):
+  - peaks are generated while confirming the upload (`POST /projects/:projectId/tasks`), outside any transaction; ffmpeg reads a 15-minute internal signed URL. A failure (ffmpeg missing, undecodable file, 10-minute timeout) is logged and the task is created without peaks;
+  - ffmpeg runs through `spawn` with an argument array and no shell, so its PCM output streams instead of being buffered whole as `execFile` would; signed URLs are stripped from its error output before logging;
+  - `FFMPEG_PATH` (default `ffmpeg`) configures the binary; the API image installs Debian's ffmpeg;
+  - peaks are deleted with their task or project.
+- Consequences: ffmpeg arrives in the API image ahead of slice 6 and must be installed for local development and tests. New `waveforms` service, `storage.presignInternalRead` and `storage.putBytes`, `tasks.audioLinks` and `tasks.generateMissingPeaks`.
+
 ### D-059 — Transcript import (slice 5)
 
 - Date: 2026-11-23 · Status: decided (owner); details proposed

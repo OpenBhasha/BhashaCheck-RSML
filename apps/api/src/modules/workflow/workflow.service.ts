@@ -1,4 +1,5 @@
 import type { MemberRole, TaskStage, TaskStatus } from "@bhashacheck/contracts";
+import type { RsmlAnnotation, RsmlPerson } from "@bhashacheck/rsml-format";
 import type { Db, Tx } from "../../db/client";
 import {
   ConflictError,
@@ -29,10 +30,20 @@ type Submission = {
   stage: TaskStage;
   undo: TaskPatch;
   undoGuard: TaskGuard;
-  document: Omit<TranscriptDocument, "settings">;
+  document: Omit<TranscriptDocument, "settings" | "annotation">;
 };
 
 const UNFINISHED: readonly TaskStatus[] = ["unassigned", "assigned", "in_progress"];
+
+function person(id: string | null, name: string | null): RsmlPerson | null {
+  return id === null ? null : { id, name: name ?? "" };
+}
+
+function creditsFor(task: TaskRecord, stage: TaskStage): RsmlAnnotation {
+  const annotator = person(task.assigneeId, task.assigneeName);
+  if (stage === "transcription") return { annotator };
+  return { annotator, reviewer: person(task.reviewerId, task.reviewerName) };
+}
 
 const STATUS_WORDS: Record<TaskStatus, string> = {
   unassigned: "unassigned",
@@ -124,6 +135,7 @@ export function createWorkflowService({
       await transcripts.save(task.projectId, task.id, submission.stage, {
         ...submission.document,
         settings,
+        annotation: creditsFor(task, submission.stage),
       });
     } catch (err) {
       logger.error({ err, taskId: task.id }, "failed to save the RSML file; undoing the submit");

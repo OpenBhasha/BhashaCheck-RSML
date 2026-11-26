@@ -10,7 +10,7 @@ import { signedInAccount } from "../helpers/auth";
 import { assignedTask, editorClient } from "../helpers/editor";
 import { insertMember, insertTask } from "../helpers/factories";
 import { projectWithTeam } from "../helpers/scenario";
-import { type TestApp, testConfig, useTestApp } from "../helpers/testApp";
+import { type TestApp, testConfig, testMediaConfig, useTestApp } from "../helpers/testApp";
 import { uploadTask } from "../helpers/uploads";
 
 const testApp = useTestApp();
@@ -225,14 +225,56 @@ describe("RSML files", () => {
     expect(transcription.startsWith(head)).toBe(true);
     expect(transcription).toContain("\n[languages]\n");
     expect(transcription).toContain("\nte = Telugu\n");
-    expect(transcription.endsWith("\n[accents]\n")).toBe(true);
+    expect(
+      transcription.endsWith(
+        [
+          "",
+          "[accents]",
+          "",
+          "[annotation]",
+          `annotator_id = ${annotator.user.id}`,
+          `annotator_name = ${annotator.user.name}`,
+          "",
+        ].join("\n"),
+      ),
+    ).toBe(true);
+    expect(transcription).not.toContain("reviewer_id");
 
     const asReviewer = editorClient(ctx, reviewer.auth, task.id);
     await asReviewer.editSegment(segment.id, { verified: true });
     await act(ctx, reviewer.auth, task.id, "submit").expect(200);
     const verification = await readTranscript(ctx, project.id, task.id, "verification");
     expect(verification).toContain("primary=1|verified=1|flagged=0|note=two\\nlines");
+    expect(
+      verification.endsWith(
+        [
+          "[annotation]",
+          `annotator_id = ${annotator.user.id}`,
+          `annotator_name = ${annotator.user.name}`,
+          `reviewer_id = ${reviewer.user.id}`,
+          `reviewer_name = ${reviewer.user.name}`,
+          "",
+        ].join("\n"),
+      ),
+    ).toBe(true);
     expect(await readTranscript(ctx, project.id, task.id, "transcription")).toBe(transcription);
+  });
+
+  it("writes each segment's own flag and note into its cue", async () => {
+    const ctx = testApp();
+    const { project, annotator, task } = await assignedTask(ctx);
+    const editor = editorClient(ctx, annotator.auth, task.id);
+    await editor.addSpeaker("te");
+    const flagged = await editor.addSegment({ startMs: 0, endMs: 1000 });
+    await editor.addSegment({ startMs: 1000, endMs: 2000 });
+    await editor.editSegment(flagged.id, { flagged: true, note: "check | this" });
+    await act(ctx, annotator.auth, task.id, "submit").expect(200);
+
+    const lines = (await readTranscript(ctx, project.id, task.id, "transcription")).split("\n");
+    expect(lines.filter((line) => line.startsWith("primary="))).toEqual([
+      "primary=1|verified=0|flagged=1|note=check | this",
+      "primary=1|verified=0|flagged=0|note=",
+    ]);
   });
 
   it("undoes the submit when the file can't be saved", async () => {
@@ -250,6 +292,7 @@ describe("RSML files", () => {
       logger,
       auth: testConfig.auth,
       storageConfig: ctx.storageConfig,
+      media: testMediaConfig,
     });
     const app = createApp({ config: testConfig, db: ctx.db, logger, services });
 

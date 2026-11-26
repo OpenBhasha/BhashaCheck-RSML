@@ -24,6 +24,7 @@ import { type AccessService, canWorkOn, isStageWorker } from "../access/access.s
 import type { MemberRecord } from "../projects/projects.repository";
 import type { TranscriptsService } from "../transcripts/transcripts.service";
 import type { PublicUser } from "../users/users.repository";
+import type { WaveformsService } from "../waveforms/waveforms.service";
 import {
   deleteTask,
   findTaskRecord,
@@ -31,11 +32,14 @@ import {
   type LockedTask,
   listTaskFiles,
   listTaskRecords,
+  listTasksWithoutPeaks,
   lockTask,
   raiseNextSpeakerId,
   releaseAnnotator,
   releaseReviewer,
+  setPeaksKey,
   storageKeyInUse,
+  type TaskFiles,
   takeNextSpeakerId,
   type TaskFilter,
   type TaskGuard,
@@ -47,6 +51,10 @@ import {
 export type TaskScope = { task: TaskRecord; access: ProjectAccess };
 
 export type TaskEdit<T> = (tx: Tx, task: LockedTask) => Promise<T>;
+
+export type AudioLinks = { audio: SignedUrl; peaks: SignedUrl | null };
+
+export type PeaksBackfill = { generated: number; failed: number };
 
 export type UploadTarget = {
   uploadUrl: string;
@@ -66,7 +74,8 @@ export type TasksService = {
   ) => Promise<TaskRecord[]>;
   createUploadTarget: (projectId: string, input: TaskUploadRequest) => Promise<UploadTarget>;
   create: (projectId: string, actor: PublicUser, input: CreateTaskRequest) => Promise<TaskRecord>;
-  audioUrl: (task: TaskRecord) => Promise<SignedUrl>;
+  audioLinks: (task: TaskRecord) => Promise<AudioLinks>;
+  generateMissingPeaks: () => Promise<PeaksBackfill>;
   rename: (task: TaskRecord, name: string) => Promise<TaskRecord>;
   remove: (task: TaskRecord) => Promise<void>;
   canEdit: (scope: TaskScope, user: PublicUser) => boolean;
@@ -98,6 +107,12 @@ function nameFromFile(originalName: string): string {
   return base.slice(0, 200);
 }
 
+function storedKeys(files: TaskFiles): string[] {
+  return files.audioPeaksKey
+    ? [files.audioStorageKey, files.audioPeaksKey]
+    : [files.audioStorageKey];
+}
+
 function visibleTo(access: ProjectAccess, user: PublicUser, filter: ListTasksQuery): TaskFilter {
   if (access === "annotate") return { ...filter, assigneeId: user.id };
   if (access === "review") return { ...filter, assigneeId: undefined, reviewerId: user.id };
@@ -110,6 +125,7 @@ export function createTasksService({
   storageConfig,
   access,
   transcripts,
+  waveforms,
   logger,
 }: {
   db: Db;
@@ -117,6 +133,7 @@ export function createTasksService({
   storageConfig: StorageConfig;
   access: AccessService;
   transcripts: TranscriptsService;
+  waveforms: WaveformsService;
   logger: Logger;
 }): TasksService {
   async function get(taskId: string): Promise<TaskRecord> {
@@ -201,6 +218,7 @@ export function createTasksService({
         await discard([storageKey]);
         throw new UnsupportedMediaError("This file isn't audio that BhashaCheck can read");
       }
+      const audioPeaksKey = await waveforms.generate(storageKey);
       try {
         const id = await insertTask(db, {
           projectId,
@@ -210,6 +228,7 @@ export function createTasksService({
           audioMimeType: mimeType,
           audioSizeBytes: stored.sizeBytes,
           audioDurationMs: audio.durationMs,
+          audioPeaksKey,
           createdBy: actor.id,
         });
         return await get(id);
@@ -221,7 +240,23 @@ export function createTasksService({
       }
     },
 
-    audioUrl: (task) => storage.presignDownload(task.audioStorageKey),
+    audioLinks: async (task) => {
+      const [audio, peaks] = await Promise.all([
+        storage.presignDownload(task.audioStorageKey),
+        task.audioPeaksKey ? storage.presignDownload(task.audioPeaksKey) : null,
+      ]);
+      return { audio, peaks };
+    },
+
+    generateMissingPeaks: async () => {
+      const outcome: PeaksBackfill = { generated: 0, failed: 0 };
+      for (const files of await listTasksWithoutPeaks(db)) {
+        const key = await waveforms.generate(files.audioStorageKey);
+        if (key) await setPeaksKey(db, files.id, key);
+        outcome[key ? "generated" : "failed"] += 1;
+      }
+      return outcome;
+    },
 
     rename: async (task, name) => {
       await updateTask(db, task.id, { name });
@@ -229,8 +264,9 @@ export function createTasksService({
     },
 
     remove: async (task) => {
-      const audioKey = await deleteTask(db, task.id);
-      if (audioKey) await discard([audioKey, ...transcripts.keysForTask(task.projectId, task.id)]);
+      const files = await deleteTask(db, task.id);
+      if (files)
+        await discard([...storedKeys(files), ...transcripts.keysForTask(task.projectId, task.id)]);
     },
 
     canEdit: (scope, user) =>
@@ -263,7 +299,7 @@ export function createTasksService({
     storageKeysForProject: async (projectId) => {
       const files = await listTaskFiles(db, projectId);
       return files.flatMap((file) => [
-        file.audioStorageKey,
+        ...storedKeys(file),
         ...transcripts.keysForTask(projectId, file.id),
       ]);
     },

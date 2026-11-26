@@ -15,6 +15,13 @@
       "when": 1795080275201,
       "tag": "0001_project_stages",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795441314034,
+      "tag": "0002_audio_peaks",
+      "breakpoints": true
     }
   ]
 }

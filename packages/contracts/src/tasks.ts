@@ -2,6 +2,7 @@ import { z } from "zod";
 import { projectAccessSchema, tagOverridesSchema } from "./projects";
 import { segmentSchema } from "./segments";
 import { speakerSchema } from "./speakers";
+import { audioAccessSchema } from "./waveforms";
 
 export const TASK_STATUSES = ["unassigned", "assigned", "in_progress", "completed"] as const;
 export const taskStatusSchema = z.enum(TASK_STATUSES);
@@ -52,7 +53,7 @@ export const taskDetailResponseSchema = z.object({
     defaultCodeMixLanguage: z.string().nullable(),
     tagOverrides: tagOverridesSchema,
   }),
-  audio: z.object({ url: z.string(), expiresAt: z.iso.datetime() }),
+  audio: audioAccessSchema,
   speakers: z.array(speakerSchema),
   segments: z.array(segmentSchema),
   canEdit: z.boolean(),

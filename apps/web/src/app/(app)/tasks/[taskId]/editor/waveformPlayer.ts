@@ -18,7 +18,12 @@ export type WaveformHandlers = {
   onTime: (timeMs: number) => void;
   onView: (startMs: number, endMs: number) => void;
   onPlayState: (playing: boolean, segmentId: string | null) => void;
+  onMediaError: () => void;
 };
+
+export type AudioSource =
+  | { kind: "stream"; url: string; peaks: number[]; durationMs: number }
+  | { kind: "blob"; blob: Blob };
 
 export type WaveformPlayer = {
   syncRegions: (regions: readonly RegionSpec[]) => void;
@@ -33,6 +38,7 @@ export type WaveformPlayer = {
   setSpeed: (rate: number) => void;
   setZoom: (pxPerSecond: number) => void;
   setLoop: (id: string | null) => void;
+  replaceAudioUrl: (url: string) => void;
   destroy: () => void;
 };
 
@@ -65,7 +71,7 @@ const millis = (s: number): number => Math.round(s * 1000);
 
 export async function createWaveformPlayer(
   container: HTMLElement,
-  audio: Blob,
+  source: AudioSource,
   handlers: WaveformHandlers,
   initial: { zoom: number; speed: number },
 ): Promise<WaveformPlayer> {
@@ -192,7 +198,12 @@ export async function createWaveformPlayer(
   ws.on("zoom", reportView);
   ws.on("redraw", reportView);
 
-  await ws.loadBlob(audio);
+  if (source.kind === "stream") {
+    ws.getMediaElement()?.addEventListener("error", handlers.onMediaError);
+    await ws.load(source.url, [source.peaks], seconds(source.durationMs));
+  } else {
+    await ws.loadBlob(source.blob);
+  }
   ws.setPlaybackRate(initial.speed, true);
   regions.enableDragSelection({ color: REGION_COLORS.default, drag: true, resize: true });
   reportView();
@@ -304,6 +315,14 @@ export async function createWaveformPlayer(
 
     setLoop: (id) => {
       loopId = id;
+    },
+
+    replaceAudioUrl: (url) => {
+      const media = ws.getMediaElement();
+      if (!media) return;
+      const resumeAt = media.currentTime;
+      media.src = url;
+      media.currentTime = resumeAt;
     },
 
     destroy: () => ws.destroy(),

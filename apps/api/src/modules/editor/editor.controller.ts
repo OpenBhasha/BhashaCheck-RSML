@@ -1,13 +1,22 @@
-import type { TaskDetailResponse } from "@bhashacheck/contracts";
+import type { AudioAccess, AudioAccessResponse, TaskDetailResponse } from "@bhashacheck/contracts";
 import type { RequestHandler } from "express";
 import { authUser } from "../../http/middleware/auth";
 import { taskScope } from "../../http/middleware/scope";
 import { toSegmentDto } from "../segments/segments.dto";
 import { toSpeakerDto } from "../speakers/speakers.dto";
 import { toTaskDto } from "../tasks/tasks.dto";
+import type { AudioLinks } from "../tasks/tasks.service";
 import type { EditorService } from "./editor.service";
 
-export type EditorController = Record<"get", RequestHandler>;
+export type EditorController = Record<"get" | "audio", RequestHandler>;
+
+function toAudioDto({ audio, peaks }: AudioLinks): AudioAccess {
+  return {
+    url: audio.url,
+    expiresAt: audio.expiresAt.toISOString(),
+    peaksUrl: peaks?.url ?? null,
+  };
+}
 
 export function createEditorController(editor: EditorService): EditorController {
   return {
@@ -23,10 +32,17 @@ export function createEditorController(editor: EditorService): EditorController 
           defaultCodeMixLanguage: workspace.settings.defaultCodeMixLanguage,
           tagOverrides: workspace.settings.tagOverrides,
         },
-        audio: { url: workspace.audio.url, expiresAt: workspace.audio.expiresAt.toISOString() },
+        audio: toAudioDto(workspace.audio),
         speakers: workspace.speakers.map(toSpeakerDto),
         segments: workspace.segments.map(toSegmentDto),
         canEdit: workspace.canEdit,
+      };
+      res.json(body);
+    },
+
+    audio: async (req, res) => {
+      const body: AudioAccessResponse = {
+        audio: toAudioDto(await editor.audio(taskScope(req))),
       };
       res.json(body);
     },

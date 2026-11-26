@@ -4,11 +4,16 @@ export type TagSet = { tags: readonly string[] } | { legend: Readonly<Record<str
 
 export type RsmlSpeaker = { id: number; gender: string; language: string | null };
 
+export type RsmlPerson = { id: string; name: string };
+
+export type RsmlAnnotation = { annotator: RsmlPerson | null; reviewer?: RsmlPerson | null };
+
 export type RsmlConfig = {
   versions: { bhashacheck: string; rsml: string };
   defaultCodeMixLanguage: string | null;
   speakers: readonly RsmlSpeaker[];
   tagSets: Readonly<Record<string, TagSet>>;
+  annotation?: RsmlAnnotation;
 };
 
 function oneLine(value: string): string {
@@ -46,7 +51,7 @@ export type ParsedConfig = {
 
 const CONFIG_MARKER_RE = /^# BhashaCheck config[ \t]*$/gm;
 const SECTION_RE = /^\[([^\]]+)\]$/;
-const OWN_SECTIONS = new Set(["versions", "settings", "speakers", "tags"]);
+const OWN_SECTIONS = new Set(["versions", "settings", "speakers", "tags", "annotation"]);
 
 export function splitOffConfig(text: string): { rest: string; configText: string | null } {
   let at = -1;
@@ -120,6 +125,18 @@ export function parseConfig(text: string): ParsedConfig {
   return config;
 }
 
+function personLines(role: string, person: RsmlPerson | null): string[] {
+  return [
+    keyValue(`${role}_id`, person?.id ?? ""),
+    keyValue(`${role}_name`, oneLine(person?.name ?? "")),
+  ];
+}
+
+function annotationLines({ annotator, reviewer }: RsmlAnnotation): string[] {
+  const lines = ["", "[annotation]", ...personLines("annotator", annotator)];
+  return reviewer === undefined ? lines : [...lines, ...personLines("reviewer", reviewer)];
+}
+
 export function configToLines(config: RsmlConfig): string[] {
   const lines = [
     CONFIG_MARKER,
@@ -147,5 +164,6 @@ export function configToLines(config: RsmlConfig): string[] {
     for (const [code, label] of Object.entries(set.legend))
       lines.push(keyValue(code, oneLine(label)));
   }
+  if (config.annotation) lines.push(...annotationLines(config.annotation));
   return lines;
 }

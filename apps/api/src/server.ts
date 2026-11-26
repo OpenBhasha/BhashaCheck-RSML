@@ -18,6 +18,7 @@ const services = createServices({
   logger,
   auth: config.auth,
   storageConfig: config.storage,
+  media: config.media,
 });
 
 if (config.superAdmin) {

@@ -1,5 +1,5 @@
 import type { TaskStage, TaskStatus } from "@bhashacheck/contracts";
-import { and, asc, eq, getTableColumns, inArray, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Executor, Tx } from "../../db/client";
 import { single } from "../../db/rows";
@@ -121,12 +121,25 @@ export async function updateTask(
   return updated.length === 1;
 }
 
-export async function deleteTask(executor: Executor, id: string): Promise<string | undefined> {
-  const [deleted] = await executor
-    .delete(tasks)
-    .where(eq(tasks.id, id))
-    .returning({ storageKey: tasks.audioStorageKey });
-  return deleted?.storageKey;
+export type TaskFiles = { id: string; audioStorageKey: string; audioPeaksKey: string | null };
+
+const fileColumns = {
+  id: tasks.id,
+  audioStorageKey: tasks.audioStorageKey,
+  audioPeaksKey: tasks.audioPeaksKey,
+};
+
+export async function deleteTask(executor: Executor, id: string): Promise<TaskFiles | undefined> {
+  const [deleted] = await executor.delete(tasks).where(eq(tasks.id, id)).returning(fileColumns);
+  return deleted;
+}
+
+export async function listTasksWithoutPeaks(executor: Executor): Promise<TaskFiles[]> {
+  return executor.select(fileColumns).from(tasks).where(isNull(tasks.audioPeaksKey));
+}
+
+export async function setPeaksKey(executor: Executor, id: string, key: string): Promise<void> {
+  await executor.update(tasks).set({ audioPeaksKey: key }).where(eq(tasks.id, id));
 }
 
 const UNFINISHED: readonly TaskStatus[] = ["assigned", "in_progress"];
@@ -181,14 +194,8 @@ export async function releaseReviewer(
   return reviewing.length;
 }
 
-export async function listTaskFiles(
-  executor: Executor,
-  projectId: string,
-): Promise<{ id: string; audioStorageKey: string }[]> {
-  return executor
-    .select({ id: tasks.id, audioStorageKey: tasks.audioStorageKey })
-    .from(tasks)
-    .where(eq(tasks.projectId, projectId));
+export async function listTaskFiles(executor: Executor, projectId: string): Promise<TaskFiles[]> {
+  return executor.select(fileColumns).from(tasks).where(eq(tasks.projectId, projectId));
 }
 
 export async function storageKeyInUse(executor: Executor, key: string): Promise<boolean> {

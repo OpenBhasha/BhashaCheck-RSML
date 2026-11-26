@@ -64,6 +64,26 @@ describe("adding and editing segments", () => {
     });
   });
 
+  it("keeps a flag and its note on the one segment they were set on", async () => {
+    const ctx = testApp();
+    const { annotator, task } = await assignedTask(ctx);
+    const editor = editorClient(ctx, annotator.auth, task.id);
+    const first = await editor.addSegment({ startMs: 0, endMs: 1000 });
+    const second = await editor.addSegment({ startMs: 1000, endMs: 2000 });
+
+    await editor.editSegment(first.id, { flagged: true, note: "unclear name" });
+
+    const flags = (await editor.detail()).segments.map(({ id, flagged, note }) => ({
+      id,
+      flagged,
+      note,
+    }));
+    expect(flags).toEqual([
+      { id: first.id, flagged: true, note: "unclear name" },
+      { id: second.id, flagged: false, note: "" },
+    ]);
+  });
+
   it("rejects a speaker that isn't part of the task", async () => {
     const ctx = testApp();
     const { annotator, task } = await assignedTask(ctx);
@@ -167,6 +187,21 @@ describe("merge and split", () => {
       verified: false,
       flagged: false,
     });
+  });
+});
+
+describe("flags across merge and split", () => {
+  it("keeps a split segment's flag and note on the first half only", async () => {
+    const ctx = testApp();
+    const { annotator, task } = await assignedTask(ctx);
+    const editor = editorClient(ctx, annotator.auth, task.id);
+    const segment = await editor.addSegment({ startMs: 1000, endMs: 2000 });
+    await editor.editSegment(segment.id, { flagged: true, note: "noisy" });
+
+    const res = await editor.post(`/segments/${segment.id}/split`, { atMs: 1500 }).expect(200);
+    const { updated, created } = splitSegmentResponseSchema.parse(res.body);
+    expect(updated).toMatchObject({ flagged: true, note: "noisy" });
+    expect(created).toMatchObject({ flagged: false, note: "" });
   });
 });
 
