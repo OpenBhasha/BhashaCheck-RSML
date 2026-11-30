@@ -35,6 +35,7 @@ import {
   type TaskStatus,
   type TaskUploadRequest,
   type TranscriptImportRequest,
+  type TransitionRequest,
   transcriptImportResponseSchema,
   taskUploadResponseSchema,
   type UpdateProjectRequest,
@@ -44,6 +45,8 @@ import {
   userResponseSchema,
   usersResponseSchema,
   verifyAllResponseSchema,
+  versionResponseSchema,
+  versionsResponseSchema,
 } from "@bhashacheck/contracts";
 import type { ApiClient } from "./client";
 
@@ -142,12 +145,22 @@ export const tasksApi = {
     }),
   start: (api: ApiClient, taskId: string) =>
     api.request("POST", `/tasks/${taskId}/start`, { schema: taskResponseSchema }),
-  submit: (api: ApiClient, taskId: string) =>
-    api.request("POST", `/tasks/${taskId}/submit`, { schema: taskResponseSchema }),
-  sendBack: (api: ApiClient, taskId: string) =>
-    api.request("POST", `/tasks/${taskId}/send-back`, { schema: taskResponseSchema }),
+  submit: (api: ApiClient, taskId: string, input: TransitionRequest) =>
+    api.request("POST", `/tasks/${taskId}/submit`, { body: input, schema: taskResponseSchema }),
+  sendBack: (api: ApiClient, taskId: string, input: TransitionRequest) =>
+    api.request("POST", `/tasks/${taskId}/send-back`, {
+      body: input,
+      schema: taskResponseSchema,
+    }),
   reopen: (api: ApiClient, taskId: string) =>
     api.request("POST", `/tasks/${taskId}/reopen`, { schema: taskResponseSchema }),
+};
+
+export const versionsApi = {
+  list: (api: ApiClient, taskId: string) =>
+    api.request("GET", `/tasks/${taskId}/versions`, { schema: versionsResponseSchema }),
+  get: (api: ApiClient, taskId: string, number: number) =>
+    api.request("GET", `/tasks/${taskId}/versions/${number}`, { schema: versionResponseSchema }),
 };
 
 export const speakersApi = {

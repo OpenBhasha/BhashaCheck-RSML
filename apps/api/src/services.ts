@@ -80,7 +80,7 @@ export function createServices({
   const users = createUsersService({ db, passwords, sessions });
   const access = createAccessService({ db });
   const tagSets = createTagSetsService({ db });
-  const transcripts = createTranscriptsService({ storage, tagSets });
+  const transcripts = createTranscriptsService({ db, storage, tagSets });
   const waveforms = createWaveformsService({ storage, media, logger });
   const tasks = createTasksService({
     db,
@@ -91,7 +91,7 @@ export function createServices({
     waveforms,
     logger,
   });
-  const projects = createProjectsService({ db, access, tasks, storage, logger });
+  const projects = createProjectsService({ db, access, tasks, transcripts, storage, logger });
   const revisions = createRevisionsService({ db });
   const segments = createSegmentsService({ db, tasks, revisions });
   const speakers = createSpeakersService({ db, tasks, segments });

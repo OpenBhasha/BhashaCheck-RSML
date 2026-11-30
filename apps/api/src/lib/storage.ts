@@ -5,6 +5,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
@@ -15,19 +16,24 @@ import type { StorageConfig } from "../config/env";
 
 export type SignedUrl = { url: string; expiresAt: Date };
 
-export type StoredObject = { sizeBytes: number; contentType: string | undefined };
+export type StoredObject = {
+  sizeBytes: number;
+  contentType: string | undefined;
+  lastModified: Date | undefined;
+};
 
 export type ObjectHeaders = { contentType: string; contentEncoding?: string };
 
 export type ObjectStorage = {
   presignUpload: (key: string, contentType: string, sizeBytes: number) => Promise<SignedUrl>;
-  presignDownload: (key: string) => Promise<SignedUrl>;
+  presignDownload: (key: string, downloadName?: string) => Promise<SignedUrl>;
   presignInternalRead: (key: string) => Promise<string>;
   stat: (key: string) => Promise<StoredObject | null>;
   openStream: (key: string) => Promise<ReadableStream<Uint8Array>>;
   putText: (key: string, text: string, contentType: string) => Promise<void>;
   putBytes: (key: string, bytes: Uint8Array, headers: ObjectHeaders) => Promise<void>;
   remove: (keys: readonly string[]) => Promise<void>;
+  removePrefix: (prefix: string) => Promise<void>;
   ensureBucket: (allowedOrigins: readonly string[]) => Promise<void>;
 };
 
@@ -76,10 +82,18 @@ export function createObjectStorage(config: StorageConfig): ObjectStorage {
       expiresAt: expiresIn(config.uploadUrlTtlSeconds),
     }),
 
-    presignDownload: async (key) => ({
-      url: await getSignedUrl(signer, new GetObjectCommand({ Bucket, Key: key }), {
-        expiresIn: config.audioUrlTtlSeconds,
-      }),
+    presignDownload: async (key, downloadName) => ({
+      url: await getSignedUrl(
+        signer,
+        new GetObjectCommand({
+          Bucket,
+          Key: key,
+          ...(downloadName
+            ? { ResponseContentDisposition: `attachment; filename="${downloadName}"` }
+            : {}),
+        }),
+        { expiresIn: config.audioUrlTtlSeconds },
+      ),
       expiresAt: expiresIn(config.audioUrlTtlSeconds),
     }),
 
@@ -91,7 +105,11 @@ export function createObjectStorage(config: StorageConfig): ObjectStorage {
     stat: async (key) => {
       try {
         const head = await client.send(new HeadObjectCommand({ Bucket, Key: key }));
-        return { sizeBytes: head.ContentLength ?? 0, contentType: head.ContentType };
+        return {
+          sizeBytes: head.ContentLength ?? 0,
+          contentType: head.ContentType,
+          lastModified: head.LastModified,
+        };
       } catch (err) {
         if (isNotFound(err)) return null;
         throw err;
@@ -132,6 +150,24 @@ export function createObjectStorage(config: StorageConfig): ObjectStorage {
           }),
         );
       }
+    },
+
+    removePrefix: async (prefix) => {
+      let token: string | undefined;
+      do {
+        const listed = await client.send(
+          new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken: token }),
+        );
+        const objects = (listed.Contents ?? []).flatMap((item) =>
+          item.Key ? [{ Key: item.Key }] : [],
+        );
+        if (objects.length > 0) {
+          await client.send(
+            new DeleteObjectsCommand({ Bucket, Delete: { Objects: objects, Quiet: true } }),
+          );
+        }
+        token = listed.IsTruncated ? listed.NextContinuationToken : undefined;
+      } while (token);
     },
 
     ensureBucket: async (allowedOrigins) => {

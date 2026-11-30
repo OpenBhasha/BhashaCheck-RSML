@@ -24,6 +24,7 @@
     "db:migrate": "pnpm --filter @bhashacheck/api db:migrate",
     "storage:setup": "pnpm --filter @bhashacheck/api storage:setup",
     "audio:peaks": "pnpm --filter @bhashacheck/api audio:peaks",
+    "transcripts:versions": "pnpm --filter @bhashacheck/api transcripts:versions",
     "docker:api": "docker build -f apps/api/Dockerfile -t bhashacheck-api .",
     "docker:web": "docker build -f apps/web/Dockerfile -t bhashacheck-web ."
   },

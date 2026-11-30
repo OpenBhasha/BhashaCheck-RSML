@@ -1,5 +1,4 @@
-import type { MemberRole, TaskStage, TaskStatus } from "@bhashacheck/contracts";
-import type { RsmlAnnotation, RsmlPerson } from "@bhashacheck/rsml-format";
+import type { MemberRole, TaskStage, TaskStatus, VersionEvent } from "@bhashacheck/contracts";
 import type { Db, Tx } from "../../db/client";
 import {
   ConflictError,
@@ -8,41 +7,45 @@ import {
   StorageWriteError,
 } from "../../lib/errors";
 import type { Logger } from "../../lib/logger";
-import { canWorkOn } from "../access/access.service";
+import { canWorkOn, isStageWorker } from "../access/access.service";
 import type { ProjectsService } from "../projects/projects.service";
 import type { SegmentsService } from "../segments/segments.service";
 import type { SpeakersService } from "../speakers/speakers.service";
 import type { LockedTask, TaskGuard, TaskPatch, TaskRecord } from "../tasks/tasks.repository";
 import type { TaskScope, TasksService } from "../tasks/tasks.service";
-import type { TranscriptDocument, TranscriptsService } from "../transcripts/transcripts.service";
+import type {
+  CommitAuthor,
+  PreparedCommit,
+  TranscriptsService,
+} from "../transcripts/transcripts.service";
+import type { EditorSettings } from "../projects/projects.service";
 import type { PublicUser } from "../users/users.repository";
 
 export type WorkflowService = {
   assign: (scope: TaskScope, userId: string | null) => Promise<TaskRecord>;
   assignReviewer: (scope: TaskScope, userId: string | null) => Promise<TaskRecord>;
   start: (scope: TaskScope, user: PublicUser) => Promise<TaskRecord>;
-  submit: (scope: TaskScope, user: PublicUser) => Promise<TaskRecord>;
-  sendBack: (scope: TaskScope, user: PublicUser) => Promise<TaskRecord>;
+  submit: (scope: TaskScope, user: PublicUser, message: string) => Promise<TaskRecord>;
+  sendBack: (scope: TaskScope, user: PublicUser, message: string) => Promise<TaskRecord>;
   reopen: (scope: TaskScope) => Promise<TaskRecord>;
 };
 
-type Submission = {
-  stage: TaskStage;
-  undo: TaskPatch;
-  undoGuard: TaskGuard;
-  document: Omit<TranscriptDocument, "settings" | "annotation">;
+type CommitStep = {
+  verb: string;
+  stage: TaskStage | null;
+  statuses: readonly TaskStatus[];
+  event: (task: LockedTask) => VersionEvent;
+  next: (task: LockedTask) => TaskPatch;
 };
+
+type Commit = { prepared: PreparedCommit; undo: TaskPatch; undoGuard: TaskGuard };
 
 const UNFINISHED: readonly TaskStatus[] = ["unassigned", "assigned", "in_progress"];
 
-function person(id: string | null, name: string | null): RsmlPerson | null {
-  return id === null ? null : { id, name: name ?? "" };
-}
-
-function creditsFor(task: TaskRecord, stage: TaskStage): RsmlAnnotation {
-  const annotator = person(task.assigneeId, task.assigneeName);
-  if (stage === "transcription") return { annotator };
-  return { annotator, reviewer: person(task.reviewerId, task.reviewerName) };
+function authorOf(task: LockedTask, user: PublicUser): CommitAuthor {
+  if (!isStageWorker(task, user.id)) return { id: user.id, name: user.name, role: "admin" };
+  const role = task.stage === "transcription" ? "annotator" : "reviewer";
+  return { id: user.id, name: user.name, role };
 }
 
 const STATUS_WORDS: Record<TaskStatus, string> = {
@@ -63,6 +66,22 @@ function nextAfterSubmit(task: LockedTask): TaskPatch {
   }
   return { status: "completed", completedAt: new Date() };
 }
+
+const SUBMIT: CommitStep = {
+  verb: "submitted",
+  stage: null,
+  statuses: ["in_progress"],
+  event: (task) => (task.stage === "transcription" ? "submitted" : "approved"),
+  next: nextAfterSubmit,
+};
+
+const SEND_BACK: CommitStep = {
+  verb: "sent back",
+  stage: "verification",
+  statuses: UNFINISHED,
+  event: () => "sent_back",
+  next: () => ({ stage: "transcription", status: "assigned" }),
+};
 
 export function createWorkflowService({
   db,
@@ -111,39 +130,61 @@ export function createWorkflowService({
     }
   }
 
-  async function lockForSubmit(tx: Tx, scope: TaskScope): Promise<Submission> {
+  async function lockAndCommit(
+    tx: Tx,
+    scope: TaskScope,
+    user: PublicUser,
+    step: CommitStep,
+    message: string,
+    settings: EditorSettings,
+  ): Promise<Commit> {
     const task = await tasks.lock(tx, scope.task.id);
-    if (task.status !== "in_progress") {
-      throw new ConflictError(`This task is ${describe(task)}, so it can't be submitted`);
+    if ((step.stage && task.stage !== step.stage) || !step.statuses.includes(task.status)) {
+      throw new ConflictError(`This task is ${describe(task)}, so it can't be ${step.verb}`);
     }
-    const next = nextAfterSubmit(task);
-    await tasks.transition(tx, task.id, next, { stage: task.stage, statuses: ["in_progress"] });
-    return {
+    const next = step.next(task);
+    await tasks.transition(tx, task.id, next, { stage: task.stage, statuses: step.statuses });
+    const prepared = await transcripts.prepare(tx, {
+      task: scope.task,
       stage: task.stage,
-      undo: { stage: task.stage, status: "in_progress", completedAt: null },
-      undoGuard: { stage: next.stage ?? task.stage, statuses: [next.status ?? task.status] },
+      event: step.event(task),
+      author: authorOf(task, user),
+      message,
       document: {
         speakers: await speakers.list(task.id, tx),
         segments: await segments.list(task.id, tx),
+        settings,
       },
+    });
+    return {
+      prepared,
+      undo: { stage: task.stage, status: task.status, completedAt: null },
+      undoGuard: { stage: next.stage ?? task.stage, statuses: [next.status ?? task.status] },
     };
   }
 
-  async function saveTranscript(task: TaskRecord, submission: Submission): Promise<void> {
+  async function commitTransition(
+    scope: TaskScope,
+    user: PublicUser,
+    step: CommitStep,
+    message: string,
+  ): Promise<TaskRecord> {
+    assertWorker(scope, user);
+    const settings = await projects.editorSettings(scope.task.projectId);
+    const commit = await db.transaction((tx) =>
+      lockAndCommit(tx, scope, user, step, message, settings),
+    );
     try {
-      const settings = await projects.editorSettings(task.projectId);
-      await transcripts.save(task.projectId, task.id, submission.stage, {
-        ...submission.document,
-        settings,
-        annotation: creditsFor(task, submission.stage),
-      });
+      await transcripts.publish(commit.prepared);
     } catch (err) {
-      logger.error({ err, taskId: task.id }, "failed to save the RSML file; undoing the submit");
-      await tasks.transition(db, task.id, submission.undo, submission.undoGuard);
+      logger.error({ err, taskId: scope.task.id }, "failed to save the RSML file; undoing");
+      await transcripts.abandon(commit.prepared);
+      await tasks.transition(db, scope.task.id, commit.undo, commit.undoGuard);
       throw new StorageWriteError(
-        "The RSML file couldn't be saved, so the task wasn't submitted. Try again.",
+        `The RSML file couldn't be saved, so the task wasn't ${step.verb}. Try again.`,
       );
     }
+    return tasks.get(scope.task.id);
   }
 
   return {
@@ -195,22 +236,9 @@ export function createWorkflowService({
       );
     },
 
-    submit: async (scope, user) => {
-      assertWorker(scope, user);
-      const submission = await db.transaction((tx) => lockForSubmit(tx, scope));
-      await saveTranscript(scope.task, submission);
-      return tasks.get(scope.task.id);
-    },
+    submit: (scope, user, message) => commitTransition(scope, user, SUBMIT, message),
 
-    sendBack: (scope, user) => {
-      assertWorker(scope, user);
-      return move(
-        scope.task,
-        { stage: "transcription", status: "assigned" },
-        { stage: "verification", statuses: UNFINISHED },
-        "sent back",
-      );
-    },
+    sendBack: (scope, user, message) => commitTransition(scope, user, SEND_BACK, message),
 
     reopen: (scope) =>
       move(

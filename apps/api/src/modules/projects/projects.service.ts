@@ -13,6 +13,7 @@ import type { Logger } from "../../lib/logger";
 import type { ObjectStorage } from "../../lib/storage";
 import { type AccessService, accessForMemberRole } from "../access/access.service";
 import type { TasksService } from "../tasks/tasks.service";
+import type { TranscriptsService } from "../transcripts/transcripts.service";
 import type { PublicUser } from "../users/users.repository";
 import {
   deleteMember,
@@ -98,12 +99,14 @@ export function createProjectsService({
   db,
   access,
   tasks,
+  transcripts,
   storage,
   logger,
 }: {
   db: Db;
   access: AccessService;
   tasks: TasksService;
+  transcripts: TranscriptsService;
   storage: ObjectStorage;
   logger: Logger;
 }): ProjectsService {
@@ -177,6 +180,9 @@ export function createProjectsService({
       await deleteProject(db, project.id);
       await storage.remove(keys).catch((err: unknown) => {
         logger.error({ err, projectId: project.id, count: keys.length }, "failed to delete files");
+      });
+      await transcripts.removeForProject(project.id).catch((err: unknown) => {
+        logger.error({ err, projectId: project.id }, "failed to delete transcript files");
       });
     },
 

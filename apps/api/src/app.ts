@@ -25,6 +25,7 @@ import {
   transcriptImportBody,
   transcriptImportRoutes,
 } from "./modules/transcriptImport/transcriptImport.routes";
+import { transcriptRoutes } from "./modules/transcripts/transcripts.routes";
 import { meRoutes, userAdminRoutes } from "./modules/users/users.routes";
 import { workflowRoutes } from "./modules/workflow/workflow.routes";
 import type { Services } from "./services";
@@ -91,6 +92,7 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
         segmentRoutes({ segments: services.segments }),
         revisionRoutes({ revisions: services.revisions }),
         transcriptImportRoutes({ transcriptImport: services.transcriptImport }),
+        transcriptRoutes({ transcripts: services.transcripts }),
       ],
     }),
   );

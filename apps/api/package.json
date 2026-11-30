@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "storage:setup": "node --env-file-if-exists=.env --import tsx src/scripts/setupStorage.ts",
-    "audio:peaks": "node --env-file-if-exists=.env --import tsx src/scripts/generatePeaks.ts"
+    "audio:peaks": "node --env-file-if-exists=.env --import tsx src/scripts/generatePeaks.ts",
+    "transcripts:versions": "node --env-file-if-exists=.env --import tsx src/scripts/registerTranscriptVersions.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",

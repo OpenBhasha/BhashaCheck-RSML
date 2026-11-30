@@ -8,12 +8,23 @@ export type RsmlPerson = { id: string; name: string };
 
 export type RsmlAnnotation = { annotator: RsmlPerson | null; reviewer?: RsmlPerson | null };
 
+export type RsmlVersion = {
+  number: number;
+  event: string;
+  stage: string;
+  createdAt: string;
+  author: RsmlPerson & { role: string };
+  message: string;
+  parentSha256: string | null;
+};
+
 export type RsmlConfig = {
   versions: { bhashacheck: string; rsml: string };
   defaultCodeMixLanguage: string | null;
   speakers: readonly RsmlSpeaker[];
   tagSets: Readonly<Record<string, TagSet>>;
   annotation?: RsmlAnnotation;
+  version?: RsmlVersion;
 };
 
 function oneLine(value: string): string {
@@ -51,7 +62,7 @@ export type ParsedConfig = {
 
 const CONFIG_MARKER_RE = /^# BhashaCheck config[ \t]*$/gm;
 const SECTION_RE = /^\[([^\]]+)\]$/;
-const OWN_SECTIONS = new Set(["versions", "settings", "speakers", "tags", "annotation"]);
+const OWN_SECTIONS = new Set(["versions", "settings", "speakers", "tags", "annotation", "version"]);
 
 export function splitOffConfig(text: string): { rest: string; configText: string | null } {
   let at = -1;
@@ -137,6 +148,22 @@ function annotationLines({ annotator, reviewer }: RsmlAnnotation): string[] {
   return reviewer === undefined ? lines : [...lines, ...personLines("reviewer", reviewer)];
 }
 
+function versionLines(version: RsmlVersion): string[] {
+  return [
+    "",
+    "[version]",
+    keyValue("number", String(version.number)),
+    keyValue("event", version.event),
+    keyValue("stage", version.stage),
+    keyValue("created_at", version.createdAt),
+    keyValue("author_id", version.author.id),
+    keyValue("author_name", oneLine(version.author.name)),
+    keyValue("author_role", version.author.role),
+    keyValue("message", oneLine(version.message)),
+    keyValue("parent_sha256", version.parentSha256 ?? ""),
+  ];
+}
+
 export function configToLines(config: RsmlConfig): string[] {
   const lines = [
     CONFIG_MARKER,
@@ -165,5 +192,6 @@ export function configToLines(config: RsmlConfig): string[] {
       lines.push(keyValue(code, oneLine(label)));
   }
   if (config.annotation) lines.push(...annotationLines(config.annotation));
+  if (config.version) lines.push(...versionLines(config.version));
   return lines;
 }

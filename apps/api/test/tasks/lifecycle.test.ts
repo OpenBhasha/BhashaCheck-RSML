@@ -27,9 +27,10 @@ function stateOf(res: request.Response) {
   return { stage, status };
 }
 
-async function readTranscript(ctx: TestApp, projectId: string, taskId: string, stage: string) {
+async function readTranscript(ctx: TestApp, projectId: string, taskId: string, version: number) {
   const storage = createObjectStorage(ctx.storageConfig);
-  const key = `projects/${projectId}/transcripts/${taskId}/${stage}.rsml`;
+  const file = `v${String(version).padStart(4, "0")}.rsml`;
+  const key = `projects/${projectId}/transcripts/${taskId}/${file}`;
   return new Response(await storage.openStream(key)).text();
 }
 
@@ -201,7 +202,7 @@ describe("RSML files", () => {
     await asAnnotator.editSegment(segment.id, { rsml: "నమస్కారం", note: "two\nlines" });
     await act(ctx, annotator.auth, task.id, "submit").expect(200);
 
-    const transcription = await readTranscript(ctx, project.id, task.id, "transcription");
+    const transcription = await readTranscript(ctx, project.id, task.id, 1);
     const head = [
       "1",
       "00:00:01,500 --> 00:00:02,750",
@@ -225,39 +226,45 @@ describe("RSML files", () => {
     expect(transcription.startsWith(head)).toBe(true);
     expect(transcription).toContain("\n[languages]\n");
     expect(transcription).toContain("\nte = Telugu\n");
-    expect(
-      transcription.endsWith(
-        [
-          "",
-          "[accents]",
-          "",
-          "[annotation]",
-          `annotator_id = ${annotator.user.id}`,
-          `annotator_name = ${annotator.user.name}`,
-          "",
-        ].join("\n"),
-      ),
-    ).toBe(true);
+    expect(transcription).toContain(
+      [
+        "",
+        "[accents]",
+        "",
+        "[annotation]",
+        `annotator_id = ${annotator.user.id}`,
+        `annotator_name = ${annotator.user.name}`,
+        "",
+        "[version]",
+        "number = 1",
+        "event = submitted",
+        "stage = transcription",
+        "",
+      ].join("\n"),
+    );
     expect(transcription).not.toContain("reviewer_id");
 
     const asReviewer = editorClient(ctx, reviewer.auth, task.id);
     await asReviewer.editSegment(segment.id, { verified: true });
     await act(ctx, reviewer.auth, task.id, "submit").expect(200);
-    const verification = await readTranscript(ctx, project.id, task.id, "verification");
+    const verification = await readTranscript(ctx, project.id, task.id, 2);
     expect(verification).toContain("primary=1|verified=1|flagged=0|note=two\\nlines");
-    expect(
-      verification.endsWith(
-        [
-          "[annotation]",
-          `annotator_id = ${annotator.user.id}`,
-          `annotator_name = ${annotator.user.name}`,
-          `reviewer_id = ${reviewer.user.id}`,
-          `reviewer_name = ${reviewer.user.name}`,
-          "",
-        ].join("\n"),
-      ),
-    ).toBe(true);
-    expect(await readTranscript(ctx, project.id, task.id, "transcription")).toBe(transcription);
+    expect(verification).toContain(
+      [
+        "[annotation]",
+        `annotator_id = ${annotator.user.id}`,
+        `annotator_name = ${annotator.user.name}`,
+        `reviewer_id = ${reviewer.user.id}`,
+        `reviewer_name = ${reviewer.user.name}`,
+        "",
+        "[version]",
+        "number = 2",
+        "event = approved",
+        "stage = verification",
+        "",
+      ].join("\n"),
+    );
+    expect(await readTranscript(ctx, project.id, task.id, 1)).toBe(transcription);
   });
 
   it("writes each segment's own flag and note into its cue", async () => {
@@ -270,7 +277,7 @@ describe("RSML files", () => {
     await editor.editSegment(flagged.id, { flagged: true, note: "check | this" });
     await act(ctx, annotator.auth, task.id, "submit").expect(200);
 
-    const lines = (await readTranscript(ctx, project.id, task.id, "transcription")).split("\n");
+    const lines = (await readTranscript(ctx, project.id, task.id, 1)).split("\n");
     expect(lines.filter((line) => line.startsWith("primary="))).toEqual([
       "primary=1|verified=0|flagged=1|note=check | this",
       "primary=1|verified=0|flagged=0|note=",

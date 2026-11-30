@@ -26,6 +26,7 @@ import { languagesOf } from "@/lib/tagSets";
 import { queryKeys } from "@/lib/queries";
 import { EditorToolbar } from "./editorToolbar";
 import { FlagModal } from "./flagModal";
+import { HistoryDrawer } from "./historyDrawer";
 import { regionLabel } from "./labels";
 import { createPlayheadStore } from "./playhead";
 import { SegmentList } from "./segmentList";
@@ -52,6 +53,7 @@ const FIRST_SEGMENT_SPAN_MS = 2000;
 type Modal =
   | { kind: "shortcuts" }
   | { kind: "settings" }
+  | { kind: "history" }
   | { kind: "flag"; segmentId: string }
   | {
       kind: "speaker";
@@ -318,7 +320,12 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       className="task-editor"
       style={{ "--rsml-font-size": `${preferences.fontSize}px` } as CSSProperties}
     >
-      <TaskHeader detail={detail} userId={userId} onTransition={actions.transition} />
+      <TaskHeader
+        detail={detail}
+        userId={userId}
+        onTransition={actions.transition}
+        onOpenHistory={() => setModal({ kind: "history" })}
+      />
       <EditorToolbar
         segments={segments}
         readOnly={readOnly}
@@ -379,6 +386,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         </div>
       </div>
       {modal?.kind === "shortcuts" ? <ShortcutsModal onClose={closeModal} /> : null}
+      {modal?.kind === "history" ? <HistoryDrawer taskId={task.id} onClose={closeModal} /> : null}
       {modal?.kind === "settings" ? (
         <SettingsDrawer
           projectId={project.id}

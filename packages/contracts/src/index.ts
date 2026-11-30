@@ -10,4 +10,5 @@ export * from "./tasks";
 export * from "./transcripts";
 export * from "./users";
 export * from "./version";
+export * from "./versions";
 export * from "./waveforms";

@@ -136,6 +136,13 @@ segment_revisions  id bigint identity, task_id → tasks cascade, segment_id uui
                    action('create'|'update'|'delete'|'merge'|'split'), previous jsonb null,
                    edited_by → users, edited_at                       idx(segment_id, edited_at), idx(task_id, edited_at)
 
+transcript_versions (D-062) id, task_id → tasks cascade, number int, stage,
+                   event('submitted'|'approved'|'sent_back'|'restored'), author_id → users, author_name,
+                   author_role('annotator'|'reviewer'|'admin'), annotator_id/name null, reviewer_id/name null,
+                   message ≤ 500, restored_from int null, storage_key unique, sha256, parent_sha256 null,
+                   size_bytes, segment/verified/flagged/speaker counts, created_at
+                   unique(task_id, number); restored_from set exactly when event = 'restored'
+
 segmentation_jobs  id, task_id → tasks cascade, status('queued'|'running'|'succeeded'|'failed'),
                    segments_found null, error null, created_by → users, created_at, finished_at null
                    unique(task_id) where status in ('queued','running')
@@ -232,8 +239,8 @@ Every project in a response carries `access` (`manage` | `annotate` | `review`) 
 | POST   | `/tasks/:taskId/assign`                                 | admin/SA          | `{userId \| null}`; transcription only; an annotator member                                                                                                           |
 | POST   | `/tasks/:taskId/assign-reviewer`                        | admin/SA          | `{userId \| null}`; a reviewer member; before completion                                                                                                              |
 | POST   | `/tasks/:taskId/start`                                  | worker/admin/SA   | `assigned → in_progress` in the current stage                                                                                                                         |
-| POST   | `/tasks/:taskId/submit`                                 | worker/admin/SA   | transcription → verification, or verification → `completed`; saves `<stage>.rsml` (D-057)                                                                             |
-| POST   | `/tasks/:taskId/send-back`                              | reviewer/admin/SA | verification → transcription, assigned to the same annotator                                                                                                          |
+| POST   | `/tasks/:taskId/submit`                                 | worker/admin/SA   | `{message?}`; transcription → verification, or verification → `completed`; commits a version (D-062)                                                                  |
+| POST   | `/tasks/:taskId/send-back`                              | reviewer/admin/SA | `{message?}`; verification → transcription, assigned to the same annotator; commits a version (D-062)                                                                 |
 | POST   | `/tasks/:taskId/reopen`                                 | admin/SA          | `completed` → verification `assigned`, same reviewer                                                                                                                  |
 
 A task response carries `{id, projectId, name, stage, status, assignee: {id, name} | null, reviewer: {id, name} | null, audio: {originalName, mimeType, sizeBytes, durationMs}, createdAt, updatedAt, completedAt}`.
@@ -256,6 +263,8 @@ Speakers, segments and revisions ✅ implemented (D-053). Import, export, insigh
 | POST           | `/tasks/:taskId/segments/verify-all`                 | `{verified}`                                                                                    |
 | GET            | `/tasks/:taskId/segments/:segmentId/revisions`       | newest first                                                                                    |
 | GET            | `/tasks/:taskId/revisions?cursor=`                   | task-wide activity, paginated                                                                   |
+| GET            | `/tasks/:taskId/versions`                            | `{versions}`, newest first (D-062)                                                              |
+| GET            | `/tasks/:taskId/versions/:number`                    | `{version, download: {url, expiresAt}}`, a signed link named `<task>-v0003.rsml`                |
 | POST           | `/tasks/:taskId/transcript-import`                   | `{text, replaceExisting}` → `{segmentsImported, configApplied, configError?, warnings}` (D-059) |
 | GET            | `/tasks/:taskId/export?format=rsml\|srt`             | attachment                                                                                      |
 | GET            | `/tasks/:taskId/insights`                            | tag frequencies                                                                                 |
@@ -308,13 +317,13 @@ Segment rules are unchanged from v1:
 2. The annotator opens it (aggregate + signed audio and peaks URLs) and starts it, or simply starts editing. The editor draws the waveform from the peaks and streams the audio; without peaks it downloads and decodes the audio in the browser (D-060).
 3. Edits are saved per field (D-055). Each write and its revision go in one transaction.
 4. Structural operations are single transactional endpoints.
-5. The annotator submits: the task moves to verification and `transcription.rsml` is saved to storage (D-057).
-6. The reviewer edits and verifies, then either sends the task back to the annotator or approves it: the task is `completed` and `verification.rsml` is saved.
+5. The annotator submits, with an optional message: the task moves to verification and a new version of the `.rsml` file is committed (D-057, D-062).
+6. The reviewer edits and verifies, then either sends the task back to the annotator or approves it, each committing a version; approving makes the task `completed`. The editor's History drawer lists every version with its author, credits, message and stats, and downloads any of them.
 7. An admin may reopen a completed task; it returns to its reviewer.
 
 **Import (D-059):** as v1 (`parseTranscript` → `{cues, config}`), applied in one transaction: project-level config (tag sets, code-mix language) only if `rsml/core` accepts the whole tag set and the caller is a project admin; the speaker roster on the task; segments replaced (revisions record a `delete` per removed segment and a `create` per new one); an unknown `primary` becomes null plus a warning. Admins import at any stage, the annotator during transcription; reviewers don't.
 
-**Export:** as v1, from current rows. The config block carries the versions, the project's effective tag sets, the code-mix language and the task's roster. Files saved at submit end with an `[annotation]` section crediting the assigned annotator (`annotator_id`, `annotator_name`) and, in `verification.rsml`, the reviewer (`reviewer_id`, `reviewer_name`) (D-061). Flags and notes are per segment, one pair per cue.
+**Export:** as v1, from current rows. The config block carries the versions, the project's effective tag sets, the code-mix language and the task's roster. Committed files (`projects/<p>/transcripts/<task>/v0001.rsml`, written once) end with an `[annotation]` section crediting the assigned annotator (`annotator_id`, `annotator_name`) and, from verification on, the reviewer (`reviewer_id`, `reviewer_name`) (D-061), then a `[version]` section with the number, event, stage, time, author, message and the previous version's SHA-256 (D-062). Flags and notes are per segment, one pair per cue.
 
 **VAD:**
 

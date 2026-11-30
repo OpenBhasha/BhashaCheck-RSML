@@ -6,6 +6,7 @@ export {
   type RsmlConfig,
   type RsmlPerson,
   type RsmlSpeaker,
+  type RsmlVersion,
   splitOffConfig,
   type TagSet,
   tagSetOf,

@@ -2,9 +2,10 @@ import type { TaskDetailResponse } from "@bhashacheck/contracts";
 import Link from "next/link";
 import { useState } from "react";
 import { TaskStageBadges } from "@/components/taskStatus";
+import { CommitModal, type CommitPrompt } from "./commitModal";
 import type { Transition } from "./useEditorActions";
 
-type Action = { transition: Transition; label: string; primary: boolean; confirm?: string };
+type Action = { transition: Transition; label: string; primary: boolean; commit?: CommitPrompt };
 
 function availableActions(detail: TaskDetailResponse, userId: string): Action[] {
   const { task, project } = detail;
@@ -22,13 +23,21 @@ function availableActions(detail: TaskDetailResponse, userId: string): Action[] 
             transition: "submit",
             label: "Submit for verification",
             primary: true,
-            confirm: "Submit this transcription for verification? You won't be able to edit it.",
+            commit: {
+              title: "Submit for verification",
+              question: "Submit this transcription for verification? You won't be able to edit it.",
+              confirmLabel: "Submit",
+            },
           }
         : {
             transition: "submit",
             label: "Approve",
             primary: true,
-            confirm: "Approve this task? It becomes read-only until an admin reopens it.",
+            commit: {
+              title: "Approve",
+              question: "Approve this task? It becomes read-only until an admin reopens it.",
+              confirmLabel: "Approve",
+            },
           },
     );
   }
@@ -37,7 +46,11 @@ function availableActions(detail: TaskDetailResponse, userId: string): Action[] 
       transition: "sendBack",
       label: "Send back",
       primary: false,
-      confirm: "Send this task back to its annotator?",
+      commit: {
+        title: "Send back",
+        question: "Send this task back to its annotator? Say what needs fixing.",
+        confirmLabel: "Send back",
+      },
     });
   }
   if (task.status === "completed" && manage) {
@@ -50,19 +63,27 @@ export function TaskHeader({
   detail,
   userId,
   onTransition,
+  onOpenHistory,
 }: {
   detail: TaskDetailResponse;
   userId: string;
-  onTransition: (transition: Transition) => Promise<boolean>;
+  onTransition: (transition: Transition, message?: string) => Promise<boolean>;
+  onOpenHistory: () => void;
 }) {
   const { task, project } = detail;
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Action | null>(null);
 
-  async function run(action: Action): Promise<void> {
-    if (action.confirm && !window.confirm(action.confirm)) return;
+  async function run(action: Action, message?: string): Promise<void> {
+    setPending(null);
     setBusy(true);
-    await onTransition(action.transition);
+    await onTransition(action.transition, message);
     setBusy(false);
+  }
+
+  function choose(action: Action): void {
+    if (action.commit) setPending(action);
+    else void run(action);
   }
 
   return (
@@ -79,18 +100,33 @@ export function TaskHeader({
         <div>Reviewer: {task.reviewer?.name ?? "not assigned"}</div>
       </div>
       <div className="task-head-actions">
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-secondary"
+          title="Every saved version of this task's RSML file"
+          onClick={onOpenHistory}
+        >
+          <i className="bi bi-clock-history" aria-hidden="true" /> History
+        </button>
         {availableActions(detail, userId).map((action) => (
           <button
             key={action.transition}
             type="button"
             className={`btn btn-sm ${action.primary ? "btn-primary" : "btn-outline-secondary"}`}
             disabled={busy}
-            onClick={() => void run(action)}
+            onClick={() => choose(action)}
           >
             {action.label}
           </button>
         ))}
       </div>
+      {pending?.commit ? (
+        <CommitModal
+          prompt={pending.commit}
+          onConfirm={(message) => void run(pending, message)}
+          onClose={() => setPending(null)}
+        />
+      ) : null}
     </div>
   );
 }

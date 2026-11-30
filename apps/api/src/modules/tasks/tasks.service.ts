@@ -31,6 +31,7 @@ import {
   insertTask,
   type LockedTask,
   listTaskFiles,
+  listAllTaskRecords,
   listTaskRecords,
   listTasksWithoutPeaks,
   lockTask,
@@ -66,6 +67,7 @@ export type UploadTarget = {
 export type TasksService = {
   findAccessible: (taskId: string, user: PublicUser) => Promise<TaskScope | null>;
   get: (taskId: string) => Promise<TaskRecord>;
+  listAll: () => Promise<TaskRecord[]>;
   list: (
     projectId: string,
     access: ProjectAccess,
@@ -177,6 +179,8 @@ export function createTasksService({
 
     get,
 
+    listAll: () => listAllTaskRecords(db),
+
     list: (projectId, level, user, filter) =>
       listTaskRecords(db, projectId, visibleTo(level, user, filter)),
 
@@ -265,8 +269,11 @@ export function createTasksService({
 
     remove: async (task) => {
       const files = await deleteTask(db, task.id);
-      if (files)
-        await discard([...storedKeys(files), ...transcripts.keysForTask(task.projectId, task.id)]);
+      if (!files) return;
+      await discard(storedKeys(files));
+      await transcripts.removeForTask(task.projectId, task.id).catch((err: unknown) => {
+        logger.error({ err, taskId: task.id }, "failed to delete transcript files");
+      });
     },
 
     canEdit: (scope, user) =>
@@ -298,10 +305,7 @@ export function createTasksService({
 
     storageKeysForProject: async (projectId) => {
       const files = await listTaskFiles(db, projectId);
-      return files.flatMap((file) => [
-        ...storedKeys(file),
-        ...transcripts.keysForTask(projectId, file.id),
-      ]);
+      return files.flatMap(storedKeys);
     },
   };
 }

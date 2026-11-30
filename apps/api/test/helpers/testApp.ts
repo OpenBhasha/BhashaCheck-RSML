@@ -127,11 +127,14 @@ async function createTestApp(
   };
 }
 
-export function appWith(ctx: TestApp, deps: Partial<Pick<ServiceDeps, "media">>): Express {
+export function appWith(
+  ctx: TestApp,
+  deps: Partial<Pick<ServiceDeps, "media" | "storage">>,
+): Express {
   const logger = pino({ level: "silent" });
   const services = createServices({
     db: ctx.db,
-    storage: createObjectStorage(ctx.storageConfig),
+    storage: deps.storage ?? createObjectStorage(ctx.storageConfig),
     logger,
     auth: testConfig.auth,
     storageConfig: ctx.storageConfig,

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useApi } from "./api/context";
-import { projectsApi, tagSetsApi, tasksApi } from "./api/endpoints";
+import { projectsApi, tagSetsApi, tasksApi, versionsApi } from "./api/endpoints";
 
 export const queryKeys = {
   projects: () => ["projects"] as const,
@@ -13,6 +13,7 @@ export const queryKeys = {
   projectTasks: (projectId: string) => ["projects", projectId, "tasks"] as const,
   tagSets: (projectId: string) => ["projects", projectId, "tag-sets"] as const,
   task: (taskId: string) => ["tasks", taskId] as const,
+  versions: (taskId: string) => ["tasks", taskId, "versions"] as const,
   preferences: () => ["preferences"] as const,
 };
 
@@ -62,5 +63,13 @@ export function useTagSets(projectId: string) {
   return useQuery({
     queryKey: queryKeys.tagSets(projectId),
     queryFn: () => tagSetsApi.list(api, projectId),
+  });
+}
+
+export function useVersions(taskId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.versions(taskId),
+    queryFn: () => versionsApi.list(api, taskId),
   });
 }

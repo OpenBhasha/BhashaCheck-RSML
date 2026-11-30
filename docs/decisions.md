@@ -20,6 +20,12 @@ Format for new entries:
 
 ## Open
 
+### D-063 — Showing who last edited each segment
+
+- Date: 2026-11-30 · Status: open (owner will decide later)
+- Context: the data exists already. `segments.updated_by` / `updated_at` hold the last edit (the editor isn't in the API response yet); `segment_revisions` holds the full history (same-editor edits within 60 s collapsed), served by `GET /tasks/:taskId/segments/:segmentId/revisions` and `GET /tasks/:taskId/revisions`, with no UI yet. The `.rsml` cue line can't carry it without breaking Lite.
+- Options: (A) in the app: "last edited by X · time" on each segment row and/or a per-segment history popover; (B) in the file: a `[segment_edits]` section at the end of the config block (cue number = editor id, name, time), last editor only, a snapshot at each version; or both. Recommended: A, plus B if the files are used outside the app.
+
 ### D-034 — Export scope
 
 - Status: open · Proposed default: anyone who can open a task can export it as `.rsml`/`.srt`; admins can export a whole project (a zip of `.rsml` files).
@@ -205,6 +211,25 @@ Format for new entries:
 ---
 
 ## Decided
+
+### D-062 — Version history for RSML files
+
+- Date: 2026-11-26 · Status: decided (owner); plan details proposed, awaiting approval
+- Context: each submit overwrites `transcripts/<task>/<stage>.rsml`, so a send-back and resubmit loses the earlier file. Per-edit history exists per segment (`segment_revisions`), but not whole-file versions.
+- Options: numbered write-once files + index table / S3 bucket versioning / a git repository per project / snapshots in Postgres / a history log inside the file.
+- Decision:
+  - **numbered write-once files plus an index table**: every commit writes a new `.rsml` that is never overwritten and a `transcript_versions` row;
+  - **commits on** submit (including approve), send back, and restore; not on reopen (nothing changes);
+  - each commit records its **author** and the **credited annotator and reviewer** (ids and names copied at that moment), plus an **optional message**;
+  - **UI:** a timeline list, newest first; a cue-by-cue compare view; **restore by admins only**, as a new version on top (history is never rewritten).
+- Details (approved 2026-11-26; slice 1 built):
+  - `transcript_versions` row per commit: number (1, 2, 3… per task), stage, event (`submitted`, `approved`, `sent_back`, `restored`), author id/name/role (`annotator`, `reviewer`, `admin`: admin when the person isn't the stage's worker), credited annotator and reviewer ids and names, message (≤ 500 characters), `restored_from`, storage key, SHA-256, the previous version's SHA-256, size, and segment / verified / flagged / speaker counts;
+  - files at `projects/<p>/transcripts/<task>/v0001.rsml`, written once; they end with `[annotation]` then a `[version]` section (number, event, stage, created_at, author, message, parent_sha256), which Lite and our importer skip;
+  - the stage files `<stage>.rsml` are no longer written; `pnpm transcripts:versions` registers existing ones as the first versions (author = that stage's worker, message says so);
+  - submit, approve and send back take an optional `{message}`; the row and file text are prepared in the submit transaction, the file is uploaded after it, and a failed upload removes the row and undoes the transition;
+  - `GET /tasks/:taskId/versions` and `GET /tasks/:taskId/versions/:number` (with a signed download link named `<task>-v0003.rsml`) for anyone who can open the task;
+  - deleting a task or project removes everything under its transcripts prefix;
+  - compare (slice 2) uses our own LCS over cues, then word-level, computed on the server; restore (slice 3) is admin-only and creates a new version.
 
 ### D-061 — Annotator credits in RSML files; flags stay per segment
 

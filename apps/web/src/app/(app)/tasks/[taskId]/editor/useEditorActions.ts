@@ -37,13 +37,13 @@ export type EditorActions = {
   updateSpeaker: (speakerId: number, patch: UpdateSpeakerRequest) => Promise<void>;
   removeSpeaker: (speakerId: number) => Promise<void>;
   fillUnassigned: (speakerId: number) => Promise<void>;
-  transition: (transition: Transition) => Promise<boolean>;
+  transition: (transition: Transition, message?: string) => Promise<boolean>;
 };
 
 const TRANSITION_MESSAGES: Record<Transition, string> = {
   start: "Task started.",
-  submit: "Submitted. The RSML file was saved.",
-  sendBack: "Sent back to the annotator.",
+  submit: "Submitted. A new version of the RSML file was saved.",
+  sendBack: "Sent back to the annotator. A new version of the RSML file was saved.",
   reopen: "Task reopened.",
 };
 
@@ -151,9 +151,13 @@ export function useEditorActions(taskId: string, autosave: Autosave): EditorActi
         });
       },
 
-      transition: async (transition) => {
+      transition: async (transition, message = "") => {
         const done = await attempt(async () => {
-          await tasksApi[transition](api, taskId);
+          if (transition === "submit" || transition === "sendBack") {
+            await tasksApi[transition](api, taskId, { message });
+          } else {
+            await tasksApi[transition](api, taskId);
+          }
           return true;
         });
         if (!done) return false;

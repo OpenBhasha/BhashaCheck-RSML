@@ -1,4 +1,8 @@
-import { assignTaskRequestSchema, type TaskResponse } from "@bhashacheck/contracts";
+import {
+  assignTaskRequestSchema,
+  type TaskResponse,
+  transitionRequestSchema,
+} from "@bhashacheck/contracts";
 import type { RequestHandler, Response } from "express";
 import { authUser } from "../../http/middleware/auth";
 import { taskScope } from "../../http/middleware/scope";
@@ -33,11 +37,13 @@ export function createWorkflowController(workflow: WorkflowService): WorkflowCon
     },
 
     submit: async (req, res) => {
-      sendTask(res, await workflow.submit(taskScope(req), authUser(req)));
+      const { message } = transitionRequestSchema.parse(req.body);
+      sendTask(res, await workflow.submit(taskScope(req), authUser(req), message));
     },
 
     sendBack: async (req, res) => {
-      sendTask(res, await workflow.sendBack(taskScope(req), authUser(req)));
+      const { message } = transitionRequestSchema.parse(req.body);
+      sendTask(res, await workflow.sendBack(taskScope(req), authUser(req), message));
     },
 
     reopen: async (req, res) => {

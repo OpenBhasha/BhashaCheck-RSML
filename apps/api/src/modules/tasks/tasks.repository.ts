@@ -55,6 +55,10 @@ export async function findTaskRecord(
   return record;
 }
 
+export async function listAllTaskRecords(executor: Executor): Promise<TaskRecord[]> {
+  return selectRecords(executor).orderBy(asc(tasks.createdAt), asc(tasks.id));
+}
+
 export async function listTaskRecords(
   executor: Executor,
   projectId: string,
