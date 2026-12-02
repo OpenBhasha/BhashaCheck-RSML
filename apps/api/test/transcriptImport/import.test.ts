@@ -5,6 +5,7 @@ import {
   type TranscriptImportRequest,
   tagSetsResponseSchema,
   transcriptImportResponseSchema,
+  versionsResponseSchema,
 } from "@bhashacheck/contracts";
 import { eq } from "drizzle-orm";
 import request from "supertest";
@@ -380,5 +381,51 @@ describe("transcript import", () => {
     const res = await importer(ctx, annotator.auth, task.id)({ text }).expect(200);
 
     expect(transcriptImportResponseSchema.parse(res.body).segmentsImported).toBe(100);
+  });
+
+  it("keeps each imported file as a new version in the task's history", async () => {
+    const ctx = testApp();
+    const { annotator, task } = await assignedTask(ctx, { audioDurationMs: 4_000_000 });
+    const text = await readFile(fixture, "utf8");
+    const importFile = importer(ctx, annotator.auth, task.id);
+
+    await importFile({ text, fileName: "lecture_01.rsml" }).expect(200);
+    await importFile({ text, replaceExisting: true }).expect(200);
+
+    const res = await request(ctx.app)
+      .get(`/api/v1/tasks/${task.id}/versions`)
+      .set("Authorization", annotator.auth)
+      .expect(200);
+    const [second, first] = versionsResponseSchema.parse(res.body).versions;
+    expect(first).toMatchObject({
+      number: 1,
+      event: "imported",
+      author: { id: annotator.user.id, role: "annotator" },
+      annotator: { id: annotator.user.id },
+      message: "Imported from lecture_01.rsml",
+      parentSha256: null,
+    });
+    expect(second).toMatchObject({
+      number: 2,
+      event: "imported",
+      message: "Imported from a file",
+      parentSha256: first?.sha256,
+    });
+  });
+
+  it("doesn't record a version when the import is refused", async () => {
+    const ctx = testApp();
+    const { annotator, task } = await assignedTask(ctx, { audioDurationMs: 4_000_000 });
+    const text = await readFile(fixture, "utf8");
+    const importFile = importer(ctx, annotator.auth, task.id);
+    await importFile({ text }).expect(200);
+
+    await importFile({ text }).expect(409);
+
+    const res = await request(ctx.app)
+      .get(`/api/v1/tasks/${task.id}/versions`)
+      .set("Authorization", annotator.auth)
+      .expect(200);
+    expect(versionsResponseSchema.parse(res.body).versions).toHaveLength(1);
   });
 });

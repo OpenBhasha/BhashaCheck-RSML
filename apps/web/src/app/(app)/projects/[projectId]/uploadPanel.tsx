@@ -1,91 +1,74 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
-import { type DragEvent, useRef, useState } from "react";
-import { errorMessage } from "@/components/forms";
-import { useApi } from "@/lib/api/context";
-import { tasksApi } from "@/lib/api/endpoints";
-import { queryKeys } from "@/lib/queries";
-import { ACCEPTED_AUDIO, audioContentType, putFile } from "@/lib/upload";
+import { type DragEvent, useMemo, useRef, useState } from "react";
+import {
+  ACCEPTED_TRANSCRIPTS,
+  type BulkRow,
+  type FileKind,
+  issuesOf,
+  MAX_BULK_ROWS,
+  type RowIssue,
+} from "@/lib/bulkPairing";
+import { droppedFiles } from "@/lib/droppedFiles";
+import { useProjectTasks } from "@/lib/queries";
+import { ACCEPTED_AUDIO } from "@/lib/upload";
+import { BulkUploadRow } from "./bulkUploadRow";
+import { useBulkUpload } from "./useBulkUpload";
 
-type UploadState = "waiting" | "uploading" | "processing" | "done" | "failed";
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
 
-type UploadItem = {
-  id: number;
-  name: string;
-  progress: number;
-  state: UploadState;
-  error?: string;
-};
-
-const STATE_LABELS: Record<UploadState, string> = {
-  waiting: "Waiting",
-  uploading: "Uploading",
-  processing: "Checking audio",
-  done: "Added",
-  failed: "Failed",
-};
-
-let nextUploadId = 0;
+function summaryOf(rows: readonly BulkRow[], blocked: number): string {
+  if (rows.length > MAX_BULK_ROWS) {
+    return `At most ${MAX_BULK_ROWS} recordings per batch; remove ${rows.length - MAX_BULK_ROWS}`;
+  }
+  const done = rows.filter((row) => row.state === "done").length;
+  const failed = rows.filter((row) => row.state === "failed").length;
+  const parts = [done > 0 ? `${done} added` : "", failed > 0 ? `${failed} failed` : ""];
+  if (blocked > 0)
+    parts.push(`${plural(blocked, "row")} need${blocked === 1 ? "s" : ""} attention`);
+  return parts.filter(Boolean).join(" · ") || "Everything is ready";
+}
 
 export function UploadPanel({ projectId }: { projectId: string }) {
-  const api = useApi();
-  const queryClient = useQueryClient();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const bulk = useBulkUpload(projectId);
+  const tasks = useProjectTasks(projectId);
+  const pickAll = useRef<HTMLInputElement>(null);
+  const pickAudio = useRef<HTMLInputElement>(null);
+  const pickTranscript = useRef<HTMLInputElement>(null);
+  const slotKey = useRef<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
-  const [items, setItems] = useState<UploadItem[]>([]);
 
-  function update(id: number, patch: Partial<UploadItem>) {
-    setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  const existingNames = useMemo(
+    () => new Set((tasks.data?.tasks ?? []).map((task) => task.name.toLowerCase())),
+    [tasks.data],
+  );
+  const issues = new Map<string, RowIssue[]>(
+    bulk.rows.map((row) => [row.key, row.state === "done" ? [] : issuesOf(row, existingNames)]),
+  );
+  const pending = bulk.rows.filter((row) => row.state !== "done");
+  const blocked = pending.filter((row) => (issues.get(row.key) ?? []).length > 0).length;
+  const failed = pending.some((row) => row.state === "failed");
+  const canUpload =
+    !bulk.running && pending.length > 0 && blocked === 0 && bulk.rows.length <= MAX_BULK_ROWS;
+
+  function pick(key: string, kind: FileKind): void {
+    slotKey.current = key;
+    (kind === "audio" ? pickAudio : pickTranscript).current?.click();
   }
 
-  async function uploadOne(id: number, file: File) {
-    const contentType = audioContentType(file);
-    if (!contentType) {
-      update(id, { state: "failed", error: "Not an audio file" });
-      return;
-    }
-    try {
-      update(id, { state: "uploading" });
-      const target = await tasksApi.uploadTarget(api, projectId, {
-        fileName: file.name,
-        contentType,
-        sizeBytes: file.size,
-      });
-      await putFile(target.uploadUrl, file, target.headers, (progress) => update(id, { progress }));
-      update(id, { state: "processing", progress: 1 });
-      await tasksApi.create(api, projectId, {
-        storageKey: target.storageKey,
-        originalName: file.name,
-      });
-      update(id, { state: "done" });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.projectTasks(projectId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.project(projectId) }),
-      ]);
-    } catch (error) {
-      update(id, { state: "failed", error: errorMessage(error) });
-    }
+  function onSlotFiles(kind: FileKind, files: File[]): void {
+    const key = slotKey.current;
+    slotKey.current = null;
+    if (key && files.length > 0) bulk.add(files, { key, kind });
   }
 
-  async function handleFiles(files: File[]) {
-    const queued = files.map((file) => ({ file, id: nextUploadId++ }));
-    setItems((current) => [
-      ...queued.map(({ file, id }) => ({
-        id,
-        name: file.name,
-        progress: 0,
-        state: "waiting" as const,
-      })),
-      ...current,
-    ]);
-    for (const { file, id } of queued) await uploadOne(id, file);
-  }
-
-  function onDrop(event: DragEvent<HTMLDivElement>) {
+  function onDrop(event: DragEvent<HTMLDivElement>): void {
     event.preventDefault();
     setDragOver(false);
-    void handleFiles([...event.dataTransfer.files]);
+    if (bulk.running) return;
+    void droppedFiles(event.dataTransfer).then((files) => bulk.add(files));
   }
 
   return (
@@ -94,9 +77,10 @@ export function UploadPanel({ projectId }: { projectId: string }) {
         className={`dropzone${dragOver ? " dragover" : ""}`}
         role="button"
         tabIndex={0}
-        onClick={() => inputRef.current?.click()}
+        aria-disabled={bulk.running}
+        onClick={() => pickAll.current?.click()}
         onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") inputRef.current?.click();
+          if (event.key === "Enter" || event.key === " ") pickAll.current?.click();
         }}
         onDragOver={(event) => {
           event.preventDefault();
@@ -106,39 +90,110 @@ export function UploadPanel({ projectId }: { projectId: string }) {
         onDrop={onDrop}
       >
         <i className="bi bi-cloud-arrow-up" aria-hidden="true" />
-        <div className="dz-title">Drop recordings here, or click to choose</div>
+        <div className="dz-title">Drop recordings and their transcripts, or click to choose</div>
         <div className="dz-sub">
-          Each file becomes one task · wav, mp3, m4a, flac, ogg, opus, webm
+          Files with the same name are paired (lecture_01.wav + lecture_01.rsml) · folders work too
+          · audio: wav, mp3, m4a, flac, ogg, opus, webm · transcripts: .rsml, .srt
         </div>
       </div>
       <input
-        ref={inputRef}
+        ref={pickAll}
         type="file"
-        accept={ACCEPTED_AUDIO}
+        accept={`${ACCEPTED_AUDIO},${ACCEPTED_TRANSCRIPTS}`}
         multiple
         hidden
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = "";
-          void handleFiles(files);
+          bulk.add(files);
         }}
       />
-      {items.length > 0 ? (
-        <ul className="upload-list">
-          {items.map((item) => (
-            <li key={item.id} className={`upload-${item.state}`}>
-              <span className="upload-name">{item.name}</span>
-              <span className="upload-state">
-                {item.state === "uploading"
-                  ? `${STATE_LABELS.uploading} ${Math.round(item.progress * 100)}%`
-                  : (item.error ?? STATE_LABELS[item.state])}
-              </span>
-              <span className="upload-bar">
-                <span style={{ width: `${Math.round(item.progress * 100)}%` }} />
-              </span>
-            </li>
-          ))}
-        </ul>
+      <input
+        ref={pickAudio}
+        type="file"
+        accept={ACCEPTED_AUDIO}
+        hidden
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          onSlotFiles("audio", files);
+        }}
+      />
+      <input
+        ref={pickTranscript}
+        type="file"
+        accept={ACCEPTED_TRANSCRIPTS}
+        hidden
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          onSlotFiles("transcript", files);
+        }}
+      />
+      {bulk.ignored.length > 0 ? (
+        <p className="bulk-ignored">
+          Ignored {plural(bulk.ignored.length, "file")} that{" "}
+          {bulk.ignored.length === 1 ? "isn't" : "aren't"} audio or .rsml/.srt:{" "}
+          {bulk.ignored.join(", ")}
+        </p>
+      ) : null}
+      {bulk.rows.length > 0 ? (
+        <>
+          <div className="bulk-table-wrap">
+            <table className="bulk-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Recording</th>
+                  <th>Transcript</th>
+                  <th>Status</th>
+                  <th aria-label="Remove" />
+                </tr>
+              </thead>
+              <tbody>
+                {bulk.rows.map((row) => (
+                  <BulkUploadRow
+                    key={row.key}
+                    row={row}
+                    issues={issues.get(row.key) ?? []}
+                    editable={!bulk.running && row.state !== "done"}
+                    onPick={(kind) => pick(row.key, kind)}
+                    onRemoveFile={(file) => bulk.removeFile(row.key, file)}
+                    onRemoveRow={() => bulk.removeRow(row.key)}
+                    onNoTranscript={(noTranscript) => bulk.setNoTranscript(row.key, noTranscript)}
+                    onAllowDuplicate={() => bulk.allowDuplicate(row.key)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="bulk-foot">
+            <span className={blocked > 0 ? "bulk-issue" : "muted"}>
+              {bulk.running ? "Uploading… keep this page open" : summaryOf(bulk.rows, blocked)}
+            </span>
+            {!bulk.running && pending.length < bulk.rows.length ? (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={bulk.clearFinished}
+              >
+                Clear added
+              </button>
+            ) : null}
+            {pending.length > 0 ? (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={!canUpload}
+                onClick={() => void bulk.upload()}
+              >
+                {failed
+                  ? `Retry ${plural(pending.length, "recording")}`
+                  : `Upload ${plural(pending.length, "task")}`}
+              </button>
+            ) : null}
+          </div>
+        </>
       ) : null}
     </div>
   );

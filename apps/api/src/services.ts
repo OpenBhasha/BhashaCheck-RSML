@@ -112,11 +112,13 @@ export function createServices({
     tagSets,
     transcripts,
     transcriptImport: createTranscriptImportService({
+      db,
       tasks,
       projects,
       speakers,
       segments,
       tagSets,
+      transcripts,
     }),
     waveforms,
     workflow: createWorkflowService({

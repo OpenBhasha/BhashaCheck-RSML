@@ -212,6 +212,33 @@ Format for new entries:
 
 ## Decided
 
+### D-064 — Bulk upload of recordings with their transcripts
+
+- Date: 2026-11-30 · Status: decided (owner)
+- Context: admins need to create many tasks at once from audio files and `.rsml` / `.srt` files that share a name (`lecture_01.wav` + `lecture_01.rsml`). Today the upload panel takes several audio files but handles them one by one, and a transcript can only be imported afterwards, inside the editor.
+- Options: scale (tens / hundreds / thousands per batch); orchestration (browser pipeline / server batch job / one ZIP); the files' project settings (never apply, warn / apply the first file's / apply each); keep the imported file as a version (yes / no).
+- Decision:
+  - **scale:** tens of pairs per batch (up to about 100), uploaded by an admin from their computer;
+  - **browser pipeline:** the browser pairs the files, uploads each audio straight to storage, then makes one call that creates the task and imports its transcript atomically; no server-side job machinery;
+  - **project settings are never applied** by a bulk upload; rows whose file uses tags or a code-mixing language the project lacks get a warning;
+  - **provenance:** each task's transcript is kept as its first version, a new event `imported`, with the original file stored byte for byte.
+  - **UI (owner's design):** the admin selects all audio and transcript files at once; the panel matches them by name into a table, one row per name. A missing file leaves a slot in its cell: "+ Add" for that row's file, and for a missing transcript also "No transcript". Problems show in the row with Replace or ×. Upload is enabled only when every row is ready; the same table then shows each row's progress;
+  - **existing names:** a row whose name matches a task already in the project is flagged, with "Upload anyway" or ×;
+  - **the editor's Import button** also saves an `imported` version;
+  - **ffmpeg cap:** at most 2 ffmpeg runs at once per API process (`FFMPEG_CONCURRENCY`, default 2).
+- Details (approved with the plan):
+  - pairing by file name without the extension, case-insensitive; audio in the formats accepted today, transcripts `.rsml` or `.srt`; two audio files or two transcripts for one name make the row a conflict to fix;
+  - transcripts are parsed in the browser before upload (with `packages/rsml-format`): a file that doesn't parse, has no cues, or is over 5 MB marks its row; tags or languages the project lacks add a warning;
+  - three rows upload at a time; failed rows can be retried; leaving the page mid-batch asks first; at most 100 rows per batch;
+  - `POST /projects/:projectId/tasks` takes an optional `transcript: {fileName, text}`: after the audio check and peaks, the original file is stored as `v0001.rsml`, then one transaction inserts the task, speakers, segments (with revisions) and version 1 (`imported`, message `Imported from <file name>`, author = the uploader); any failure leaves no task and removes the stored file. The response adds `transcript: {segmentsImported, warnings}`;
+  - the transcript import rules are shared by bulk upload and the editor's Import (clamping, short segments dropped, unknown speakers unassigned, all with warnings); bulk upload never applies project settings;
+  - tasks start unassigned; assigning a whole batch and sweeping orphaned uploads are later work.
+- As built (2026-11-30), differences from the details above:
+  - the original transcript is stored at `projects/<p>/transcripts/<task>/imports/<uuid>.rsml` rather than `v0001.rsml`: it is written before the transaction, when the version number isn't known yet for the editor's Import. Its version row points there; download names are still `<task>-v0001.rsml`;
+  - there's no tag-set warning before upload, because files BhashaCheck exports always carry their tag sets and would all be flagged. The server's warning appears on the row after upload, only when the file really differs from the project;
+  - the create call also sends the row's name, so a recording added through a slot is named after its row;
+  - the web app has no test runner (adding one is a dependency decision), so the pairing rules were checked in a headless browser run rather than unit tests.
+
 ### D-062 — Version history for RSML files
 
 - Date: 2026-11-26 · Status: decided (owner); plan details proposed, awaiting approval

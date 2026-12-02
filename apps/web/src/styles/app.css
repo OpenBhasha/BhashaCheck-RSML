@@ -451,6 +451,151 @@ main {
   color: var(--muted);
 }
 
+.bulk-ignored {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--warn);
+}
+
+.bulk-table-wrap {
+  margin-top: 14px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.bulk-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.bulk-table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.bulk-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.bulk-table tr:last-child td {
+  border-bottom: none;
+}
+
+.bulk-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bulk-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.file-chip-problem {
+  background: #fdeaea;
+  color: var(--err);
+}
+
+.file-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-chip-remove {
+  border: none;
+  background: none;
+  color: inherit;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.slot-btn {
+  border: 1px dashed #c9c3da;
+  border-radius: 999px;
+  background: none;
+  padding: 2px 10px;
+  color: var(--accent);
+}
+
+.slot-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.bulk-ready {
+  color: var(--ok);
+}
+
+.bulk-issue {
+  color: var(--warn);
+}
+
+.bulk-issue .btn-link {
+  display: block;
+}
+
+.bulk-error {
+  color: var(--err);
+}
+
+.bulk-done {
+  color: var(--ok);
+}
+
+.bulk-warning {
+  color: var(--warn);
+  font-size: 12px;
+}
+
+.bulk-progress {
+  display: grid;
+  gap: 4px;
+  min-width: 140px;
+}
+
+.bulk-actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.bulk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.bulk-foot > span {
+  margin-right: auto;
+}
+
 .upload-list {
   list-style: none;
   margin: 14px 0 0;

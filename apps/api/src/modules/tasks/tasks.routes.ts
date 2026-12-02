@@ -1,15 +1,27 @@
-import { type RequestHandler, Router } from "express";
+import { MAX_TRANSCRIPT_FILE_BYTES } from "@bhashacheck/contracts";
+import express, { type RequestHandler, Router } from "express";
 import { requireApproved } from "../../http/middleware/auth";
 import { loadTask, requireManage } from "../../http/middleware/scope";
 import { createProjectTasksController, createTaskController } from "./tasks.controller";
+import type { TranscriptImportService } from "../transcriptImport/transcriptImport.service";
 import type { TasksService } from "./tasks.service";
 
-export function projectTaskRoutes({ tasks }: { tasks: TasksService }): Router {
+export const PROJECT_TASKS_PATH = "/tasks";
+
+export const createTaskBody = express.json({ limit: MAX_TRANSCRIPT_FILE_BYTES * 2 });
+
+export function projectTaskRoutes({
+  tasks,
+  transcriptImport,
+}: {
+  tasks: TasksService;
+  transcriptImport: TranscriptImportService;
+}): Router {
   const router = Router({ mergeParams: true });
-  const controller = createProjectTasksController(tasks);
+  const controller = createProjectTasksController(tasks, transcriptImport);
   router.get("/tasks", controller.list);
   router.post("/task-uploads", requireManage, controller.uploadTarget);
-  router.post("/tasks", requireManage, controller.create);
+  router.post(PROJECT_TASKS_PATH, requireManage, controller.create);
   return router;
 }
 

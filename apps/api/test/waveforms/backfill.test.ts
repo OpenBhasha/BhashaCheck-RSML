@@ -15,7 +15,9 @@ describe("waveform peaks backfill", () => {
       name: "tone.wav",
       bytes: makeSquareWav(1000),
     });
-    const created = await request(appWith(ctx, { media: { ffmpegPath: "ffmpeg-missing" } }))
+    const created = await request(
+      appWith(ctx, { media: { ffmpegPath: "ffmpeg-missing", ffmpegConcurrency: 1 } }),
+    )
       .post(`/api/v1/projects/${project.id}/tasks`)
       .set("Authorization", admin.auth)
       .send({ storageKey, originalName: "tone.wav" })

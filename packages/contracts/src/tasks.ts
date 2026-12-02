@@ -2,6 +2,7 @@ import { z } from "zod";
 import { projectAccessSchema, tagOverridesSchema } from "./projects";
 import { segmentSchema } from "./segments";
 import { speakerSchema } from "./speakers";
+import { importSummarySchema, transcriptFileSchema } from "./transcripts";
 import { audioAccessSchema } from "./waveforms";
 
 export const TASK_STATUSES = ["unassigned", "assigned", "in_progress", "completed"] as const;
@@ -88,8 +89,14 @@ export const createTaskRequestSchema = z.object({
   storageKey: z.string().min(1).max(500),
   originalName: z.string().trim().min(1).max(255),
   name: taskNameSchema.optional(),
+  transcript: transcriptFileSchema.optional(),
 });
 export type CreateTaskRequest = z.infer<typeof createTaskRequestSchema>;
+
+export const createTaskResponseSchema = taskResponseSchema.extend({
+  transcript: importSummarySchema.optional(),
+});
+export type CreateTaskResponse = z.infer<typeof createTaskResponseSchema>;
 
 export const updateTaskRequestSchema = z.object({ name: taskNameSchema });
 export type UpdateTaskRequest = z.infer<typeof updateTaskRequestSchema>;

@@ -31,6 +31,7 @@ import {
   insertTask,
   type LockedTask,
   listTaskFiles,
+  type NewTask,
   listAllTaskRecords,
   listTaskRecords,
   listTasksWithoutPeaks,
@@ -50,6 +51,10 @@ import {
 } from "./tasks.repository";
 
 export type TaskScope = { task: TaskRecord; access: ProjectAccess };
+
+export type TaskSource = Omit<CreateTaskRequest, "transcript">;
+
+export type PreparedTask = NewTask & { id: string; audioDurationMs: number };
 
 export type TaskEdit<T> = (tx: Tx, task: LockedTask) => Promise<T>;
 
@@ -75,7 +80,9 @@ export type TasksService = {
     filter: ListTasksQuery,
   ) => Promise<TaskRecord[]>;
   createUploadTarget: (projectId: string, input: TaskUploadRequest) => Promise<UploadTarget>;
-  create: (projectId: string, actor: PublicUser, input: CreateTaskRequest) => Promise<TaskRecord>;
+  prepare: (projectId: string, actor: PublicUser, input: TaskSource) => Promise<PreparedTask>;
+  insert: (executor: Executor, prepared: PreparedTask) => Promise<LockedTask>;
+  create: (projectId: string, actor: PublicUser, input: TaskSource) => Promise<TaskRecord>;
   audioLinks: (task: TaskRecord) => Promise<AudioLinks>;
   generateMissingPeaks: () => Promise<PeaksBackfill>;
   rename: (task: TaskRecord, name: string) => Promise<TaskRecord>;
@@ -156,6 +163,46 @@ export function createTasksService({
     });
   }
 
+  async function prepare(
+    projectId: string,
+    actor: PublicUser,
+    { storageKey, originalName, name }: TaskSource,
+  ): Promise<PreparedTask> {
+    if (!storageKey.startsWith(audioPrefix(projectId)) || storageKey.includes("..")) {
+      throw new RuleViolationError("That upload doesn't belong to this project");
+    }
+    if (await storageKeyInUse(db, storageKey)) {
+      throw new ConflictError("A task already uses this upload");
+    }
+    const stored = await storage.stat(storageKey);
+    if (!stored) throw new RuleViolationError("The upload wasn't found; upload the file again");
+    if (stored.sizeBytes > storageConfig.maxAudioBytes) {
+      await discard([storageKey]);
+      throw new PayloadTooLargeError("The uploaded file is larger than allowed");
+    }
+    const mimeType = stored.contentType ?? "application/octet-stream";
+    const audio = await probeAudio(await storage.openStream(storageKey), {
+      mimeType,
+      sizeBytes: stored.sizeBytes,
+    });
+    if (!audio) {
+      await discard([storageKey]);
+      throw new UnsupportedMediaError("This file isn't audio that BhashaCheck can read");
+    }
+    return {
+      id: randomUUID(),
+      projectId,
+      name: name ?? nameFromFile(originalName),
+      audioStorageKey: storageKey,
+      audioOriginalName: originalName,
+      audioMimeType: mimeType,
+      audioSizeBytes: stored.sizeBytes,
+      audioDurationMs: audio.durationMs,
+      audioPeaksKey: await waveforms.generate(storageKey),
+      createdBy: actor.id,
+    };
+  }
+
   function assertEditable(task: LockedTask, scope: TaskScope, editor: PublicUser): void {
     if (task.status === "completed") {
       throw new ConflictError("This task is completed; reopen it to make changes");
@@ -169,7 +216,7 @@ export function createTasksService({
     }
   }
 
-  return {
+  const service: TasksService = {
     findAccessible: async (taskId, user) => {
       const task = await findTaskRecord(db, taskId);
       if (!task) return null;
@@ -200,48 +247,32 @@ export function createTasksService({
       };
     },
 
-    create: async (projectId, actor, { storageKey, originalName, name }) => {
-      if (!storageKey.startsWith(audioPrefix(projectId)) || storageKey.includes("..")) {
-        throw new RuleViolationError("That upload doesn't belong to this project");
-      }
-      if (await storageKeyInUse(db, storageKey)) {
-        throw new ConflictError("A task already uses this upload");
-      }
-      const stored = await storage.stat(storageKey);
-      if (!stored) throw new RuleViolationError("The upload wasn't found; upload the file again");
-      if (stored.sizeBytes > storageConfig.maxAudioBytes) {
-        await discard([storageKey]);
-        throw new PayloadTooLargeError("The uploaded file is larger than allowed");
-      }
-      const mimeType = stored.contentType ?? "application/octet-stream";
-      const audio = await probeAudio(await storage.openStream(storageKey), {
-        mimeType,
-        sizeBytes: stored.sizeBytes,
-      });
-      if (!audio) {
-        await discard([storageKey]);
-        throw new UnsupportedMediaError("This file isn't audio that BhashaCheck can read");
-      }
-      const audioPeaksKey = await waveforms.generate(storageKey);
+    prepare,
+
+    insert: async (executor, prepared) => {
       try {
-        const id = await insertTask(db, {
-          projectId,
-          name: name ?? nameFromFile(originalName),
-          audioStorageKey: storageKey,
-          audioOriginalName: originalName,
-          audioMimeType: mimeType,
-          audioSizeBytes: stored.sizeBytes,
-          audioDurationMs: audio.durationMs,
-          audioPeaksKey,
-          createdBy: actor.id,
-        });
-        return await get(id);
+        await insertTask(executor, prepared);
       } catch (err) {
         if (isUniqueViolation(err, "tasks_audio_storage_key_unique")) {
           throw new ConflictError("A task already uses this upload");
         }
         throw err;
       }
+      return {
+        id: prepared.id,
+        projectId: prepared.projectId,
+        stage: "transcription",
+        status: "unassigned",
+        assigneeId: null,
+        reviewerId: null,
+        audioDurationMs: prepared.audioDurationMs,
+      };
+    },
+
+    create: async (projectId, actor, input) => {
+      const prepared = await prepare(projectId, actor, input);
+      await service.insert(db, prepared);
+      return get(prepared.id);
     },
 
     audioLinks: async (task) => {
@@ -308,4 +339,5 @@ export function createTasksService({
       return files.flatMap(storedKeys);
     },
   };
+  return service;
 }

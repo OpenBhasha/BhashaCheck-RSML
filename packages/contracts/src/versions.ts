@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { taskStageSchema } from "./tasks";
 
-export const VERSION_EVENTS = ["submitted", "approved", "sent_back", "restored"] as const;
+export const VERSION_EVENTS = [
+  "submitted",
+  "approved",
+  "sent_back",
+  "restored",
+  "imported",
+] as const;
 export const versionEventSchema = z.enum(VERSION_EVENTS);
 export type VersionEvent = z.infer<typeof versionEventSchema>;
 

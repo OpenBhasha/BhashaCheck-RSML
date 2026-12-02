@@ -9,6 +9,7 @@ import {
   type CreateSegmentRequest,
   type CreateSpeakerRequest,
   type CreateTaskRequest,
+  createTaskResponseSchema,
   type AddTagEntryRequest,
   type TagSetCategory,
   tagSetsResponseSchema,
@@ -124,7 +125,7 @@ export const tasksApi = {
   create: (api: ApiClient, projectId: string, input: CreateTaskRequest) =>
     api.request("POST", `/projects/${projectId}/tasks`, {
       body: input,
-      schema: taskResponseSchema,
+      schema: createTaskResponseSchema,
     }),
   get: (api: ApiClient, taskId: string) =>
     api.request("GET", `/tasks/${taskId}`, { schema: taskDetailResponseSchema }),

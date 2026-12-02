@@ -24,7 +24,7 @@ async function peaksKeyOf(ctx: TestApp, taskId: string): Promise<string | null> 
   return row?.key ?? null;
 }
 
-const MISSING_FFMPEG = { ffmpegPath: "ffmpeg-that-is-not-installed" };
+const MISSING_FFMPEG = { ffmpegPath: "ffmpeg-that-is-not-installed", ffmpegConcurrency: 1 };
 
 describe("waveform peaks", () => {
   it("generates peaks when a task is created and links them in the editor", async () => {

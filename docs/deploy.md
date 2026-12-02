@@ -138,5 +138,6 @@ Environment variables:
 ## 5. Later
 
 - **ffmpeg:** the API image installs Debian's `ffmpeg` for waveform peaks (D-060); auto-segmentation (slice 6) will use it too. After deploying this change, run `pnpm audio:peaks` once against production to give existing tasks their peaks.
+- **Bulk upload (D-064):** `FFMPEG_CONCURRENCY` (default 2) caps waveform jobs per API process; lower it on a very small VPS.
 - **Version history (D-062):** after deploying it, run `pnpm transcripts:versions` once against production so `.rsml` files saved before version history appear as each task's first versions.
 - **Rolling back:** redeploy a previous build from the application's _Deployments_ tab. Migrations only move forward, so roll back code, not the schema.

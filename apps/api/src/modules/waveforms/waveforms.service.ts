@@ -2,6 +2,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import type { MediaConfig } from "../../config/env";
+import { createLimiter } from "../../lib/limiter";
 import type { Logger } from "../../lib/logger";
 import type { ObjectStorage } from "../../lib/storage";
 import { computePeaks } from "../../lib/waveformPeaks";
@@ -27,12 +28,13 @@ export function createWaveformsService({
   media: MediaConfig;
   logger: Logger;
 }): WaveformsService {
+  const limit = createLimiter(media.ffmpegConcurrency);
   return {
     generate: async (audioKey) => {
       const peaksKey = peaksKeyFor(audioKey);
       try {
         const source = await storage.presignInternalRead(audioKey);
-        const peaks = await computePeaks(media.ffmpegPath, source);
+        const peaks = await limit(() => computePeaks(media.ffmpegPath, source));
         const body = await compress(JSON.stringify(peaks));
         await storage.putBytes(peaksKey, body, {
           contentType: "application/json",

@@ -1,6 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   BHASHACHECK_VERSION,
+  MAX_VERSION_MESSAGE_CHARS,
   TASK_STAGES,
   type TaskStage,
   type TranscriptVersion,
@@ -19,6 +20,7 @@ import {
 import { VERSION as RSML_VERSION } from "rsml/core";
 import type { Db, Tx } from "../../db/client";
 import { NotFoundError } from "../../lib/errors";
+import { isStageWorker, type TaskWorkers } from "../access/access.service";
 import type { ObjectStorage, SignedUrl } from "../../lib/storage";
 import type { EditorSettings } from "../projects/projects.service";
 import type { TagSetsService } from "../tagSets/tagSets.service";
@@ -52,6 +54,24 @@ export type CommitDraft = {
 
 export type PreparedCommit = { id: string; key: string; text: string };
 
+export type VersionStats = {
+  segments: number;
+  verified: number;
+  flagged: number;
+  speakers: number;
+};
+
+export type ImportRecord = {
+  taskId: string;
+  stage: TaskStage;
+  author: CommitAuthor;
+  credits: RsmlAnnotation;
+  fileName: string;
+  storageKey: string;
+  text: string;
+  stats: VersionStats;
+};
+
 export type VersionDownload = { version: TranscriptVersion; download: SignedUrl };
 
 export type TranscriptsService = {
@@ -63,6 +83,9 @@ export type TranscriptsService = {
   removeForTask: (projectId: string, taskId: string) => Promise<void>;
   removeForProject: (projectId: string) => Promise<void>;
   registerLegacyFiles: (task: TaskRecord) => Promise<number>;
+  storeImport: (projectId: string, taskId: string, text: string) => Promise<string>;
+  recordImport: (tx: Tx, record: ImportRecord) => Promise<void>;
+  discardImport: (storageKey: string) => Promise<void>;
 };
 
 const RSML_CONTENT_TYPE = "text/plain; charset=utf-8";
@@ -97,7 +120,15 @@ function person(id: string | null, name: string | null): RsmlPerson | null {
   return id === null ? null : { id, name: name ?? "" };
 }
 
-function creditsFor(task: TaskRecord, stage: TaskStage): RsmlAnnotation {
+export function commitAuthor(
+  task: TaskWorkers & { stage: TaskStage },
+  user: RsmlPerson,
+): CommitAuthor {
+  if (!isStageWorker(task, user.id)) return { id: user.id, name: user.name, role: "admin" };
+  return { ...user, role: task.stage === "transcription" ? "annotator" : "reviewer" };
+}
+
+export function creditsFor(task: TaskRecord, stage: TaskStage): RsmlAnnotation {
   const annotator = person(task.assigneeId, task.assigneeName);
   if (stage === "transcription") return { annotator };
   return { annotator, reviewer: person(task.reviewerId, task.reviewerName) };
@@ -203,6 +234,41 @@ export function createTranscriptsService({
         download: await storage.presignDownload(row.storageKey, downloadName(task.name, number)),
       };
     },
+
+    storeImport: async (projectId, taskId, text) => {
+      const key = `${taskPrefix(projectId, taskId)}imports/${randomUUID()}.rsml`;
+      await storage.putText(key, text, RSML_CONTENT_TYPE);
+      return key;
+    },
+
+    recordImport: async (tx, record) => {
+      const latest = await findLatestVersion(tx, record.taskId);
+      const { annotator, reviewer } = record.credits;
+      await insertVersion(tx, {
+        taskId: record.taskId,
+        number: (latest?.number ?? 0) + 1,
+        stage: record.stage,
+        event: "imported",
+        authorId: record.author.id,
+        authorName: record.author.name,
+        authorRole: record.author.role,
+        annotatorId: annotator?.id ?? null,
+        annotatorName: annotator?.name ?? null,
+        reviewerId: reviewer?.id ?? null,
+        reviewerName: reviewer?.name ?? null,
+        message: `Imported from ${record.fileName}`.slice(0, MAX_VERSION_MESSAGE_CHARS),
+        storageKey: record.storageKey,
+        sha256: sha256(record.text),
+        parentSha256: latest?.sha256 ?? null,
+        sizeBytes: Buffer.byteLength(record.text, "utf8"),
+        segmentCount: record.stats.segments,
+        verifiedCount: record.stats.verified,
+        flaggedCount: record.stats.flagged,
+        speakerCount: record.stats.speakers,
+      });
+    },
+
+    discardImport: (storageKey) => storage.remove([storageKey]),
 
     removeForTask: (projectId, taskId) => storage.removePrefix(taskPrefix(projectId, taskId)),
 

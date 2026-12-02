@@ -57,7 +57,11 @@ export function useTranscriptImport({
       try {
         await flush();
         const text = await file.text();
-        const result = await transcriptsApi.importFile(api, taskId, { text, replaceExisting });
+        const result = await transcriptsApi.importFile(api, taskId, {
+          text,
+          fileName: file.name,
+          replaceExisting,
+        });
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: queryKeys.task(taskId) }),
           queryClient.invalidateQueries({ queryKey: queryKeys.project(projectId) }),

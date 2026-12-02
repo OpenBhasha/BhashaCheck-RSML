@@ -11,6 +11,7 @@ const EVENT_LABELS: Record<VersionEvent, string> = {
   approved: "Approved",
   sent_back: "Sent back",
   restored: "Restored",
+  imported: "Imported",
 };
 
 const ROLE_LABELS: Record<VersionAuthorRole, string> = {

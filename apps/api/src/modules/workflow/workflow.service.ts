@@ -7,16 +7,16 @@ import {
   StorageWriteError,
 } from "../../lib/errors";
 import type { Logger } from "../../lib/logger";
-import { canWorkOn, isStageWorker } from "../access/access.service";
+import { canWorkOn } from "../access/access.service";
 import type { ProjectsService } from "../projects/projects.service";
 import type { SegmentsService } from "../segments/segments.service";
 import type { SpeakersService } from "../speakers/speakers.service";
 import type { LockedTask, TaskGuard, TaskPatch, TaskRecord } from "../tasks/tasks.repository";
 import type { TaskScope, TasksService } from "../tasks/tasks.service";
-import type {
-  CommitAuthor,
-  PreparedCommit,
-  TranscriptsService,
+import {
+  commitAuthor,
+  type PreparedCommit,
+  type TranscriptsService,
 } from "../transcripts/transcripts.service";
 import type { EditorSettings } from "../projects/projects.service";
 import type { PublicUser } from "../users/users.repository";
@@ -41,12 +41,6 @@ type CommitStep = {
 type Commit = { prepared: PreparedCommit; undo: TaskPatch; undoGuard: TaskGuard };
 
 const UNFINISHED: readonly TaskStatus[] = ["unassigned", "assigned", "in_progress"];
-
-function authorOf(task: LockedTask, user: PublicUser): CommitAuthor {
-  if (!isStageWorker(task, user.id)) return { id: user.id, name: user.name, role: "admin" };
-  const role = task.stage === "transcription" ? "annotator" : "reviewer";
-  return { id: user.id, name: user.name, role };
-}
 
 const STATUS_WORDS: Record<TaskStatus, string> = {
   unassigned: "unassigned",
@@ -148,7 +142,7 @@ export function createWorkflowService({
       task: scope.task,
       stage: task.stage,
       event: step.event(task),
-      author: authorOf(task, user),
+      author: commitAuthor(task, user),
       message,
       document: {
         speakers: await speakers.list(task.id, tx),

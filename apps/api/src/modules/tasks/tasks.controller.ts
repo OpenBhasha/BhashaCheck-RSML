@@ -1,4 +1,5 @@
 import {
+  type CreateTaskResponse,
   createTaskRequestSchema,
   listTasksQuerySchema,
   type TaskResponse,
@@ -12,6 +13,7 @@ import { authUser } from "../../http/middleware/auth";
 import { projectScope, taskScope } from "../../http/middleware/scope";
 import { toTaskDto } from "./tasks.dto";
 import type { TaskRecord } from "./tasks.repository";
+import type { TranscriptImportService } from "../transcriptImport/transcriptImport.service";
 import type { TasksService } from "./tasks.service";
 
 function sendTask(res: Response, task: TaskRecord, status = 200): void {
@@ -21,7 +23,10 @@ function sendTask(res: Response, task: TaskRecord, status = 200): void {
 
 export type ProjectTasksController = Record<"list" | "uploadTarget" | "create", RequestHandler>;
 
-export function createProjectTasksController(tasks: TasksService): ProjectTasksController {
+export function createProjectTasksController(
+  tasks: TasksService,
+  transcriptImport: TranscriptImportService,
+): ProjectTasksController {
   return {
     list: async (req, res) => {
       const scope = projectScope(req);
@@ -39,8 +44,21 @@ export function createProjectTasksController(tasks: TasksService): ProjectTasksC
     },
 
     create: async (req, res) => {
-      const input = createTaskRequestSchema.parse(req.body);
-      sendTask(res, await tasks.create(projectScope(req).project.id, authUser(req), input), 201);
+      const { transcript, ...source } = createTaskRequestSchema.parse(req.body);
+      const projectId = projectScope(req).project.id;
+      if (!transcript) {
+        sendTask(res, await tasks.create(projectId, authUser(req), source), 201);
+        return;
+      }
+      const created = await transcriptImport.createTask(projectId, authUser(req), {
+        ...source,
+        transcript,
+      });
+      const body: CreateTaskResponse = {
+        task: toTaskDto(created.task),
+        transcript: created.transcript,
+      };
+      res.status(201).json(body);
     },
   };
 }

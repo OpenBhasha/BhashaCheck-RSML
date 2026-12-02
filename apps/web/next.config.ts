@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
-  transpilePackages: ["@bhashacheck/contracts"],
+  transpilePackages: ["@bhashacheck/contracts", "@bhashacheck/rsml-format"],
   poweredByHeader: false,
   reactStrictMode: true,
 };

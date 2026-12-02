@@ -35,6 +35,7 @@ export const testConfig: AppConfig = {
 
 export const testMediaConfig: MediaConfig = {
   ffmpegPath: process.env.TEST_FFMPEG_PATH ?? "ffmpeg",
+  ffmpegConcurrency: 2,
 };
 
 export const TEST_MAX_AUDIO_BYTES = 2 * 1024 * 1024;
