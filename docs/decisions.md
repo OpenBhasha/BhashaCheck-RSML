@@ -212,6 +212,14 @@ Format for new entries:
 
 ## Decided
 
+### D-065 — Ship rsml 3.5.0 inside the repo until it is on npm
+
+- Date: 2026-12-02 · Status: decided (owner)
+- Context: BhashaCheck needs rsml 3.5.0 (`rsml/core` and the editor's public options). It is merged and tested on OpenBhasha/RSML branch `feat/3.5.0-core` (PR #12), but the review and npm release will take a while, and deployment is urgent. Docker builds can't reach the local `../rsml` folder the apps pointed at.
+- Options: a vendored tarball (`npm pack` output committed in the repo) / a git dependency on the pushed commit / copying rsml's source in as a workspace package. Which build: the branch before merging rsml's `main` (`850d76c`) / the merged build (`bcd47cd`).
+- Decision: the **vendored tarball of the merged build**: `vendor/rsml-3.5.0-8ff0ba0.tgz`, exactly what `npm publish` would upload, installed by both apps as `file:../../vendor/rsml-3.5.0-8ff0ba0.tgz` (the lockfile pins its sha512). `8ff0ba0` is the merge (`bcd47cd`) plus a fix found while testing: Next.js's bundler broke rsml's runtime CodeMirror import, so the editor had fallen back to a plain textarea since the 3.5.0 build; the imports now carry `/* webpackIgnore: true */`. Both Dockerfiles copy `vendor/` before installing; both apps watch `vendor/**`.
+- Consequences: a temporary deviation from installing packages from the registry. When rsml 3.5.0 is published, both apps switch to `"3.5.0"` and `vendor/` goes (steps in `vendor/README.md`). The merged build includes rsml `main`'s "Speaker 1:" label on plain text in every segment preview, which can mislead in BhashaCheck; an option to turn it off is proposed to the rsml owner.
+
 ### D-064 — Bulk upload of recordings with their transcripts
 
 - Date: 2026-11-30 · Status: decided (owner)
@@ -330,7 +338,7 @@ Format for new entries:
   - **rsml 3.5.0** (in `../rsml`, owner to publish): source split into `src/` with a browser-free `src/core/` (defaults, `addEntry`/`removeEntry` with the existing rules, a new code rule matching the parser, `findTagUses`/`countEntryUses`, `VERSION`); esbuild (dev) builds `rsml.js` (same UMD), `rsml.cjs`, a real ES module `rsml.esm.js`, and `core.js`/`core.cjs`; TypeScript declarations; node:test tests. Fixes `require("rsml")` crashing in Node. New editor options `renderMode`, `hideDisfluencies`, `toolbar`, `alwaysShowStatus`, `onChange`, `preferredLanguage`, `accents` and setters; kept out of `opts` so Lite, which lists `opts` keys as categories, keeps working.
   - **API:** `modules/tagSets` — `GET /projects/:projectId/tag-sets` (members), `POST :category/entries`, `DELETE :category/entries/:value`, `POST :category/reset` (admins; return the full tag sets), `GET :category/entries/:value/usage` (admins; `{segments, tasks}`). Each change locks the project row. Overrides are stored as before in `projects.tag_overrides`, with `accents` as one more key; an absent category means rsml's defaults. Removing an entry that isn't there is 404; rsml rejections are 422 with rsml's message.
   - **Web:** a shared `TagSetsPanel` (Lite's `.rsml-cat` markup) on the project Settings page and in the editor's settings drawer; read-only for non-admins. Removing a tag in use asks first, with the segment and task counts. Changes update open editors (their rsml instances are rebuilt with the new vocabulary).
-  - **Until 3.5.0 is published**, both apps depend on `"rsml": "file:../../../rsml/npm-package"`. Switch to `"3.5.0"` before committing; the Docker builds can't see a folder outside the repo.
+  - **Until 3.5.0 is published**, both apps install rsml from a tarball in `vendor/` (D-065, which replaced the earlier `file:../../../rsml/npm-package` link the Docker builds couldn't see).
 
 ### D-057 — RSML files are saved to S3 at each stage submit
 

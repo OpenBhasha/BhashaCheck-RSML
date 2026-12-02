@@ -71,15 +71,15 @@ The API talks to storage only through the S3 API (D-035). Locally that's the Rus
 
 ## 2. API application
 
-| Setting         | Value                                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| Source          | GitHub · `OpenBhasha/BhashaCheck-RSML` · branch `main`                                                      |
-| Build type      | Dockerfile                                                                                                  |
-| Dockerfile path | `apps/api/Dockerfile`                                                                                       |
-| Build context   | `.` (repository root)                                                                                       |
-| Watch paths     | `apps/api/**`, `packages/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` |
-| Domain          | `api.<domain>` → container port **4000**, HTTPS on                                                          |
-| Health check    | `GET /api/v1/health` (also built into the image)                                                            |
+| Setting         | Value                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Source          | GitHub · `OpenBhasha/BhashaCheck-RSML` · branch `main`                                                                   |
+| Build type      | Dockerfile                                                                                                               |
+| Dockerfile path | `apps/api/Dockerfile`                                                                                                    |
+| Build context   | `.` (repository root)                                                                                                    |
+| Watch paths     | `apps/api/**`, `packages/**`, `vendor/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` |
+| Domain          | `api.<domain>` → container port **4000**, HTTPS on                                                                       |
+| Health check    | `GET /api/v1/health` (also built into the image)                                                                         |
 
 Environment variables:
 
@@ -112,14 +112,14 @@ On boot, the API runs pending migrations and then seeds the super admin (D-038).
 
 ## 3. Web application
 
-| Setting         | Value                                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| Source          | same repository and branch                                                                                  |
-| Build type      | Dockerfile                                                                                                  |
-| Dockerfile path | `apps/web/Dockerfile`                                                                                       |
-| Build context   | `.` (repository root)                                                                                       |
-| Watch paths     | `apps/web/**`, `packages/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` |
-| Domain          | `app.<domain>` → container port **3000**, HTTPS on                                                          |
+| Setting         | Value                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Source          | same repository and branch                                                                                               |
+| Build type      | Dockerfile                                                                                                               |
+| Dockerfile path | `apps/web/Dockerfile`                                                                                                    |
+| Build context   | `.` (repository root)                                                                                                    |
+| Watch paths     | `apps/web/**`, `packages/**`, `vendor/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` |
+| Domain          | `app.<domain>` → container port **3000**, HTTPS on                                                                       |
 
 Environment variables:
 

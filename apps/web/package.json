@@ -21,7 +21,7 @@
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.91.0",
     "react-select": "^5.10.2",
-    "rsml": "file:../../../rsml/npm-package",
+    "rsml": "file:../../vendor/rsml-3.5.0-8ff0ba0.tgz",
     "wavesurfer.js": "8.1.0",
     "zod": "^4.6.7"
   },

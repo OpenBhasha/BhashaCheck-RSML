@@ -14,7 +14,7 @@ Sessions start in the **workspace folder** `BashaCheck/`. Paths here are relativ
 
 - `../rsml/npm-package`: rsml **3.5.0** — source in `src/`, browser-free `src/core/` (`defaultVocabulary`, `vocabularyFrom`, `addEntry`, `removeEntry`, `findTagUses`, `countEntryUses`, `VERSION`), esbuild builds `rsml.js` (UMD), `rsml.cjs`, `rsml.esm.js`, `core.js`, `core.cjs`; types; 18 node:test tests (`npm test`). New editor options `renderMode`, `hideDisfluencies`, `toolbar`, `alwaysShowStatus`, `onChange`, `preferredLanguage`, `accents` + setters. **The owner reviews and publishes it**; not committed in that repo either.
 - BhashaCheck: `apps/api/src/modules/tagSets` (`GET/POST/DELETE /projects/:id/tag-sets…`, `…/usage`), `apps/web/src/components/tagSetsPanel.tsx` (project Settings page + editor settings drawer `editor/settingsDrawer.tsx`), the editor now uses rsml 3.5.0's public options (`useRsmlEditor.ts`), `.rsml` files list full effective tag sets, `/meta` and file versions come from `rsml/core`.
-- **Both apps depend on `"rsml": "file:../../../rsml/npm-package"`.** After 3.5.0 is on npm: set `"3.5.0"` in `apps/api/package.json` and `apps/web/package.json`, `pnpm install`, run `pnpm check`, then commit (the owner asks). Docker/Dokploy builds can't see `../rsml`.
+- **Both apps install rsml from `vendor/rsml-3.5.0-8ff0ba0.tgz`** (D-065) until 3.5.0 is on npm; switch-back steps are in `vendor/README.md`.
 - Format, lint, typecheck and `next build` pass. **The API tests have not run since tagging** (Docker was off): first thing, `pnpm db:up && pnpm check` and fix failures (new tests in `test/tagSets/`, changed `test/tasks/lifecycle.test.ts` and `test/meta.test.ts`).
 - **Nothing has been clicked through in a real browser yet** (editor or tagging).
 
