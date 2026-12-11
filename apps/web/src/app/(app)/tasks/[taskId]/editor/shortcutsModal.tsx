@@ -3,6 +3,10 @@ import { EditorModal } from "./editorModal";
 const SHORTCUTS: { keys: string[][]; action: string }[] = [
   { keys: [["Shift", "Space"]], action: "Play / pause" },
   { keys: [["Ctrl", "Shift", "Space"]], action: "Play active segment from its start" },
+  {
+    keys: [["Ctrl/Cmd", "Shift", "["], ["]"]],
+    action: "Seek 2 seconds back / forward",
+  },
   { keys: [["Tab"], ["Shift", "Tab"]], action: "Next / previous segment" },
   { keys: [["Shift", "Enter"]], action: "Verify segment, move to next" },
   { keys: [["Ctrl", "Shift", ">"], ["<"]], action: "Speed up / down" },

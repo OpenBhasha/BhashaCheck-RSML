@@ -66,7 +66,8 @@ The owner writes a lot of this code themselves and **owns every decision**. Clau
   - RSML files (D-057): each stage's submit writes `projects/<p>/transcripts/<task>/<stage>.rsml` via `modules/transcripts` and `packages/rsml-format` (byte-identical to Lite's writer);
   - web: `app/(app)/tasks/[taskId]/editor/` is the ported Lite editor (wavesurfer.js 8.1.0, rsml 3.4.0, public APIs only, D-054); per-field autosave (D-055); members page and task table handle reviewers and stages.
 - Done, slice 5 part 1, tagging (D-058): rsml 3.5.0 with `rsml/core` in the rsml repo (`../rsml`, unpublished); `modules/tagSets` (list, add, remove, reset, usage); `components/tagSetsPanel.tsx` on the project Settings page and in the editor's settings drawer; the editor uses rsml's new public options (global display switches, code-mix boost, accents, status line, `onChange`). Until rsml 3.5.0 is on npm, both apps install it from `vendor/rsml-3.5.0-8ff0ba0.tgz` (D-065; switch-back steps in `vendor/README.md`).
-- Next: the rest of slice 5 (import, insights, RSML issue counters). Start from `docs/handoff.md` §2.
+- Done, rest of slice 5 (D-059, D-068, D-069, D-070): transcript import, RSML download, insights, speaker colours, math preview.
+- Next: RSML issue counters (waiting for rsml) and slice 6 (VAD). Start from `docs/handoff.md`.
 - Scoped routes: project routes run `loadProject`, task routes run `loadTask`. Read them with `projectScope(req)` / `taskScope(req)` (`{project|task, access}`); guard admin actions with `requireManage`. New routes under `/projects/:projectId` or `/tasks/:taskId` go into the matching `nested` list in `app.ts`.
 - Build order: vertical slices (D-047). Each slice ships a backend increment together with its UI.
 - Wiring: services are created once in `src/services.ts` (`createServices`). `createApp` receives them, and so do `server.ts` and tests. New modules add their service there.

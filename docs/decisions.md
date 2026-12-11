@@ -28,7 +28,7 @@ Format for new entries:
 
 ### D-034 — Export scope
 
-- Status: open · Proposed default: anyone who can open a task can export it as `.rsml`/`.srt`; admins can export a whole project (a zip of `.rsml` files).
+- Status: open for the whole-project zip (proposed: admins can export a project as a zip of `.rsml` files). Per-task download is decided in D-068.
 
 ### D-031 — How the reference spreadsheet's corpus features fit
 
@@ -211,6 +211,34 @@ Format for new entries:
 ---
 
 ## Decided
+
+### D-070 — Math in the RSML preview, with MathJax served by the web app
+
+- Date: 2026-12-11 · Status: decided (owner)
+- Context: the RichSpeech editor renders `$…$` and `$$…$$` inside the normalized part of a tag.
+- Decision: the web app depends on `mathjax` 4.1.3 and serves it itself, with its fonts, instead of loading it from a CDN. It is fetched only when a preview contains math.
+- Consequences: `next.config.ts` copies the needed files into `apps/web/public/mathjax/` (ignored by git) whenever Next loads its config.
+
+### D-069 — RichSpeech editor parity: what was ported and what was left out
+
+- Date: 2026-12-11 · Status: decided (owner)
+- Context: bring the editor up to `richspeech/editor` 1.1.6 without changing rsml.
+- Decision: ported the ±2 s seek shortcut, speaker colours, the Insights popup (counted in the browser, replacing the designed `/insights` endpoint), the About section and math rendering; Import moved into the editor's Settings drawer; the importer also reads `# Rich Speech Editor config` blocks.
+- Consequences: left out, because they need new public rsml features: toolbar totals of RSML errors and warnings, and default dialect, accent and domain. Also not included: link import and automatic segmentation.
+
+### D-068 — Download a task's transcript as RSML
+
+- Date: 2026-12-11 · Status: decided (owner)
+- Context: D-057 saved RSML files at each submit and offered no export button.
+- Decision: `GET /tasks/:taskId/export` returns the current transcript as `.rsml`, for anyone who can open the task, completed ones included. RSML only, no SRT. Downloaded and submitted files carry the task's `[metadata]`.
+- Consequences: replaces D-057's "no export button" and settles the per-task half of D-034; the whole-project zip stays open. Per-cue pipeline keys (`vad_conf`, …) are not stored, so they are not written.
+
+### D-067 — Task filters and sorting, from the RSML file's `[metadata]`
+
+- Date: 2026-12-11 · Status: decided (owner: filter and sort by the uploaded file's metadata); the storage shape below is Claude's, awaiting review
+- Context: admins and annotators need to filter and sort a project's tasks. InRichBench `.rsml` files describe each recording in a `[metadata]` section, and add pipeline keys (`vad_conf`, `asr_conf`, …) to each cue's metadata line.
+- Decision: `tasks.metadata` (jsonb) holds the file's `[metadata]` pairs and is part of the task response. Filtering and sorting happen in the browser over the full task list, which isn't paginated; the choice is kept in the page address. The reader accepts and drops unknown keys between `flagged=` and `note=` on a cue's metadata line.
+- Consequences: tasks imported before this have no metadata, and files with the extra keys put the whole metadata line into the segment text; importing those files again repairs both. Submitted `.rsml` files don't carry the pipeline keys over (`[metadata]` is carried since D-068).
 
 ### D-066 — Public API docs pages in the web app
 

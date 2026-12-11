@@ -108,7 +108,7 @@ export function createServices({
     revisions,
     segments,
     speakers,
-    editor: createEditorService({ tasks, projects, speakers, segments }),
+    editor: createEditorService({ tasks, projects, speakers, segments, transcripts }),
     tagSets,
     transcripts,
     transcriptImport: createTranscriptImportService({

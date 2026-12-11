@@ -2,11 +2,13 @@ import { type ReactNode, useEffect } from "react";
 
 export function EditorModal({
   title,
+  className,
   onClose,
   footer,
   children,
 }: {
   title: string;
+  className?: string;
   onClose: () => void;
   footer?: ReactNode;
   children: ReactNode;
@@ -22,7 +24,12 @@ export function EditorModal({
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} />
-      <div className="shortcuts-modal" role="dialog" aria-modal="true" aria-label={title}>
+      <div
+        className={`shortcuts-modal ${className ?? ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
         <div className="shortcuts-modal-head">
           <strong>{title}</strong>
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>

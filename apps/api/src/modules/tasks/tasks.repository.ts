@@ -7,7 +7,10 @@ import { projects, tasks, users } from "../../db/schema";
 
 export type NewTask = typeof tasks.$inferInsert;
 export type TaskPatch = Partial<
-  Pick<NewTask, "name" | "stage" | "status" | "assigneeId" | "reviewerId" | "completedAt">
+  Pick<
+    NewTask,
+    "name" | "stage" | "status" | "assigneeId" | "reviewerId" | "completedAt" | "metadata"
+  >
 >;
 export type TaskGuard = { stage: TaskStage; statuses: readonly TaskStatus[] };
 export type LockedTask = Pick<

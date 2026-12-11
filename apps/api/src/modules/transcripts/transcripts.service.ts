@@ -74,7 +74,10 @@ export type ImportRecord = {
 
 export type VersionDownload = { version: TranscriptVersion; download: SignedUrl };
 
+export type TranscriptFile = { name: string; text: string };
+
 export type TranscriptsService = {
+  render: (task: TaskRecord, document: TranscriptDocument) => TranscriptFile;
   prepare: (tx: Tx, draft: CommitDraft) => Promise<PreparedCommit>;
   publish: (commit: PreparedCommit) => Promise<void>;
   abandon: (commit: PreparedCommit) => Promise<void>;
@@ -111,9 +114,12 @@ function sha256(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
+function fileStem(taskName: string): string {
+  return taskName.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80) || "transcript";
+}
+
 function downloadName(taskName: string, number: number): string {
-  const safe = taskName.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80) || "transcript";
-  return `${safe}-v${String(number).padStart(4, "0")}.rsml`;
+  return `${fileStem(taskName)}-v${String(number).padStart(4, "0")}.rsml`;
 }
 
 function person(id: string | null, name: string | null): RsmlPerson | null {
@@ -153,18 +159,28 @@ export function createTranscriptsService({
   tagSets: TagSetsService;
 }): TranscriptsService {
   function configOf(
-    draft: CommitDraft,
-    number: number,
-    parent: string | null,
-    at: Date,
+    task: TaskRecord,
+    stage: TaskStage,
+    { speakers, settings }: TranscriptDocument,
   ): RsmlConfig {
-    const { speakers, settings } = draft.document;
     return {
       versions: { bhashacheck: BHASHACHECK_VERSION, rsml: RSML_VERSION },
       defaultCodeMixLanguage: settings.defaultCodeMixLanguage,
       speakers,
       tagSets: tagSets.forTranscript(settings.tagOverrides),
-      annotation: creditsFor(draft.task, draft.stage),
+      annotation: creditsFor(task, stage),
+      metadata: task.metadata,
+    };
+  }
+
+  function versionedConfig(
+    draft: CommitDraft,
+    number: number,
+    parent: string | null,
+    at: Date,
+  ): RsmlConfig {
+    return {
+      ...configOf(draft.task, draft.stage, draft.document),
       version: {
         number,
         event: draft.event,
@@ -182,13 +198,21 @@ export function createTranscriptsService({
   }
 
   return {
+    render: (task, document) => ({
+      name: `${fileStem(task.name)}.rsml`,
+      text: buildRsml(document.segments, configOf(task, task.stage, document)),
+    }),
+
     prepare: async (tx, draft) => {
       const { task, document } = draft;
       const latest = await findLatestVersion(tx, task.id);
       const number = (latest?.number ?? 0) + 1;
       const parentSha256 = latest?.sha256 ?? null;
       const createdAt = new Date();
-      const text = buildRsml(document.segments, configOf(draft, number, parentSha256, createdAt));
+      const text = buildRsml(
+        document.segments,
+        versionedConfig(draft, number, parentSha256, createdAt),
+      );
       const credits = creditsFor(task, draft.stage);
       const key = versionKey(task.projectId, task.id, number);
       const row = await insertVersion(tx, {

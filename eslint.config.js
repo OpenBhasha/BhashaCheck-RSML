@@ -14,6 +14,7 @@ export default tseslint.config(
       "apps/api/drizzle/**",
       "apps/web/.next/**",
       "apps/web/next-env.d.ts",
+      "apps/web/public/mathjax/**",
     ],
   },
   js.configs.recommended,

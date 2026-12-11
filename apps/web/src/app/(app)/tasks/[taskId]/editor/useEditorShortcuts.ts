@@ -7,6 +7,7 @@ export type ShortcutHandlers = {
   stepSpeed: (direction: 1 | -1) => void;
   verifyAndNext: () => void;
   stepSegment: (direction: 1 | -1) => void;
+  seek: (direction: 1 | -1) => void;
 };
 
 const SHORTCUT_SCOPE = ".seg-list, .wf-controls, .wf-scrub, .waveform-panel";
@@ -18,6 +19,15 @@ function inScope(target: EventTarget | null): boolean {
 
 function isSpeedKey(event: KeyboardEvent, keys: readonly string[], code: string): boolean {
   return event.ctrlKey && event.shiftKey && (event.code === code || keys.includes(event.key));
+}
+
+function seekDirection(event: KeyboardEvent): 1 | -1 | null {
+  const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+  const modifier = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+  if (!modifier || !event.shiftKey || event.altKey || event.isComposing) return null;
+  if (event.code === "BracketLeft" || event.key === "[" || event.key === "{") return -1;
+  if (event.code === "BracketRight" || event.key === "]" || event.key === "}") return 1;
+  return null;
 }
 
 export function useEditorShortcuts(handlers: ShortcutHandlers, modalOpen: boolean): void {
@@ -32,7 +42,11 @@ export function useEditorShortcuts(handlers: ShortcutHandlers, modalOpen: boolea
       event.preventDefault();
       action();
     };
-    if (event.shiftKey && event.code === "Space") {
+    const seek = seekDirection(event);
+    if (seek !== null) {
+      event.stopPropagation();
+      run(() => handlers.seek(seek));
+    } else if (event.shiftKey && event.code === "Space") {
       run(event.ctrlKey ? handlers.playActiveSegment : handlers.playPause);
     } else if (isSpeedKey(event, [">", "."], "Period")) {
       run(() => handlers.stepSpeed(1));

@@ -4,6 +4,7 @@ import type { SegmentsService } from "../segments/segments.service";
 import type { SpeakerRow } from "../speakers/speakers.repository";
 import type { SpeakersService } from "../speakers/speakers.service";
 import type { AudioLinks, TaskScope, TasksService } from "../tasks/tasks.service";
+import type { TranscriptFile, TranscriptsService } from "../transcripts/transcripts.service";
 import type { PublicUser } from "../users/users.repository";
 
 export type TaskWorkspace = TaskScope & {
@@ -17,6 +18,7 @@ export type TaskWorkspace = TaskScope & {
 export type EditorService = {
   load: (scope: TaskScope, user: PublicUser) => Promise<TaskWorkspace>;
   audio: (scope: TaskScope) => Promise<AudioLinks>;
+  exportTranscript: (scope: TaskScope) => Promise<TranscriptFile>;
 };
 
 export function createEditorService({
@@ -24,11 +26,13 @@ export function createEditorService({
   projects,
   speakers,
   segments,
+  transcripts,
 }: {
   tasks: TasksService;
   projects: ProjectsService;
   speakers: SpeakersService;
   segments: SegmentsService;
+  transcripts: TranscriptsService;
 }): EditorService {
   return {
     load: async (scope, user) => {
@@ -50,5 +54,18 @@ export function createEditorService({
     },
 
     audio: (scope) => tasks.audioLinks(scope.task),
+
+    exportTranscript: async ({ task }) => {
+      const [settings, speakerRows, segmentRows] = await Promise.all([
+        projects.editorSettings(task.projectId),
+        speakers.list(task.id),
+        segments.list(task.id),
+      ]);
+      return transcripts.render(task, {
+        settings,
+        speakers: speakerRows,
+        segments: segmentRows,
+      });
+    },
   };
 }

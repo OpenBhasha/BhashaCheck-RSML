@@ -4012,6 +4012,15 @@
                               }
                             ]
                           },
+                          "metadata": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          },
                           "audio": {
                             "type": "object",
                             "properties": {
@@ -4066,6 +4075,7 @@
                           "status",
                           "assignee",
                           "reviewer",
+                          "metadata",
                           "audio",
                           "createdAt",
                           "updatedAt",
@@ -4259,6 +4269,15 @@
                             }
                           ]
                         },
+                        "metadata": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -4313,6 +4332,7 @@
                         "status",
                         "assignee",
                         "reviewer",
+                        "metadata",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -4653,6 +4673,15 @@
                             }
                           ]
                         },
+                        "metadata": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -4707,6 +4736,7 @@
                         "status",
                         "assignee",
                         "reviewer",
+                        "metadata",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -5033,6 +5063,15 @@
                             }
                           ]
                         },
+                        "metadata": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -5087,6 +5126,7 @@
                         "status",
                         "assignee",
                         "reviewer",
+                        "metadata",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -5417,6 +5457,15 @@
                             }
                           ]
                         },
+                        "metadata": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -5471,6 +5520,7 @@
                         "status",
                         "assignee",
                         "reviewer",
+                        "metadata",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -5666,6 +5716,15 @@
                             }
                           ]
                         },
+                        "metadata": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -5720,6 +5779,7 @@
                         "status",
                         "assignee",
                         "reviewer",
+                        "metadata",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -5890,6 +5950,15 @@
                             }
                           ]
                         },
+                        "metadata": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -5944,6 +6013,7 @@
                         "status",
                         "assignee",
                         "reviewer",
+                        "metadata",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -6124,6 +6194,15 @@
                             }
                           ]
                         },
+                        "metadata": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -6178,6 +6257,7 @@
                         "status",
                         "assignee",
                         "reviewer",
+                        "metadata",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -6368,6 +6448,15 @@
                             }
                           ]
                         },
+                        "metadata": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -6422,6 +6511,7 @@
                         "status",
                         "assignee",
                         "reviewer",
+                        "metadata",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -6592,6 +6682,15 @@
                             }
                           ]
                         },
+                        "metadata": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -6646,6 +6745,7 @@
                         "status",
                         "assignee",
                         "reviewer",
+                        "metadata",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -8548,6 +8648,77 @@
                   },
                   "required": ["revisions", "nextCursor"],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION: malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: account status, or you can see this but may not change it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: missing, or not visible to you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{taskId}/export": {
+      "get": {
+        "tags": ["History"],
+        "summary": "Download the current transcript as an .rsml file",
+        "description": "**Who:** Project admin, super admin, the task's annotator or its reviewer.",
+        "operationId": "getTasksTaskIdExport",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }

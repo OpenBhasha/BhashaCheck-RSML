@@ -428,4 +428,23 @@ describe("transcript import", () => {
       .expect(200);
     expect(versionsResponseSchema.parse(res.body).versions).toHaveLength(1);
   });
+
+  it("replaces the task's metadata when an admin imports, but not when its annotator does", async () => {
+    const ctx = testApp();
+    const { admin, annotator, task } = await assignedTask(ctx, { metadata: { channel: "Old" } });
+    const text = rsmlFile(
+      [cue(1, "00:00:00,000 --> 00:00:01,000", ["hello"])],
+      ["# BhashaCheck config", "[metadata]", "channel = New"],
+    );
+    const stored = async () => {
+      const [row] = await ctx.db.select().from(tasks).where(eq(tasks.id, task.id));
+      return row?.metadata;
+    };
+
+    await importer(ctx, annotator.auth, task.id)({ text }).expect(200);
+    expect(await stored()).toEqual({ channel: "Old" });
+
+    await importer(ctx, admin.auth, task.id)({ text, replaceExisting: true }).expect(200);
+    expect(await stored()).toEqual({ channel: "New" });
+  });
 });

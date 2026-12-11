@@ -215,6 +215,7 @@ export const segmentsApi = {
 };
 
 export const transcriptsApi = {
+  exportRsml: (api: ApiClient, taskId: string) => api.text(`/tasks/${taskId}/export`),
   importFile: (api: ApiClient, taskId: string, input: TranscriptImportRequest) =>
     api.request("POST", `/tasks/${taskId}/transcript-import`, {
       body: input,

@@ -1,8 +1,15 @@
 import type { Segment, Speaker, UpdateSegmentRequest } from "@bhashacheck/contracts";
-import { type MouseEvent, memo, useCallback, useSyncExternalStore } from "react";
+import {
+  type CSSProperties,
+  type MouseEvent,
+  memo,
+  useCallback,
+  useSyncExternalStore,
+} from "react";
 import { speakerLabel } from "./labels";
 import type { PlayheadStore } from "./playhead";
 import { SegmentPanes } from "./segmentPanes";
+import { hasOwnColor, speakerColor } from "./speakerColors";
 import { formatSeconds } from "./time";
 import { TimeField } from "./timeField";
 import type { RowActivation } from "./useRowActivation";
@@ -22,6 +29,14 @@ export type RowHandlers = {
 
 const ADD_SPEAKER = "__add__";
 const BAR_CONTROLS = "button, input, select, .time-group";
+
+function speakerStyle(speakerId: number | null): CSSProperties | undefined {
+  if (!hasOwnColor(speakerId)) return undefined;
+  return {
+    "--speaker-color": speakerColor(speakerId),
+    "--speaker-soft": speakerColor(speakerId, 0.1),
+  } as CSSProperties;
+}
 
 function SpeakerOptions({
   speakers,
@@ -109,13 +124,20 @@ export const SegmentRow = memo(function SegmentRow({
     segment.flagged ? "flagged" : "",
     isActive ? "is-active" : "",
     isLive ? "cm-live" : "",
+    hasOwnColor(segment.speakerId) ? "has-speaker-color" : "",
   ]
     .filter(Boolean)
     .join(" ");
 
   return (
     <>
-      <div ref={rowRef} className={rowClass} data-id={id} onPointerDown={() => handlers.select(id)}>
+      <div
+        ref={rowRef}
+        className={rowClass}
+        style={speakerStyle(segment.speakerId)}
+        data-id={id}
+        onPointerDown={() => handlers.select(id)}
+      >
         <div className="seg-bar" onClick={onBarClick}>
           <input
             type="checkbox"

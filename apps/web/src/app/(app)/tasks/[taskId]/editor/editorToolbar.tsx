@@ -1,5 +1,4 @@
 import type { Preferences, Segment } from "@bhashacheck/contracts";
-import type { ReactNode } from "react";
 import type { SaveState } from "./useAutosave";
 
 export const FONT_SIZE = { min: 12, max: 20, default: 16 } as const;
@@ -32,7 +31,6 @@ export function EditorToolbar({
   onFontSize,
   onJumpToLatest,
   onOpenSettings,
-  importButton,
 }: {
   segments: readonly Segment[];
   readOnly: boolean;
@@ -48,7 +46,6 @@ export function EditorToolbar({
   onFontSize: (size: number) => void;
   onJumpToLatest: () => void;
   onOpenSettings: () => void;
-  importButton: ReactNode;
 }) {
   const total = segments.length;
   const verified = segments.filter((segment) => segment.verified).length;
@@ -154,7 +151,6 @@ export function EditorToolbar({
       >
         <i className="bi bi-skip-end" /> Jump to latest
       </button>
-      {importButton}
       <button
         type="button"
         className="btn btn-sm btn-outline-secondary"

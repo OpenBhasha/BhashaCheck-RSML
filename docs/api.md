@@ -193,6 +193,8 @@ A task moves through two stages, `transcription` then `verification`, with statu
 | POST   | `/tasks/{taskId}/send-back`                              | Reviewer, Admin | `{message?}`; back to transcription                 |
 | POST   | `/tasks/{taskId}/reopen`                                 | Admin           | `completed` → verification                          |
 
+Each task carries `metadata`, the string pairs from the `[metadata]` section of its transcript file. It is set when a task is created with a transcript, and replaced when an admin imports a file that has the section.
+
 ### Speakers and segments
 
 All of these need Worker. A completed task returns 409. The worker's first edit moves an `assigned` task to `in_progress`.
@@ -219,7 +221,8 @@ All of these need Worker. A completed task returns 409. The worker's first edit 
 | GET    | `/tasks/{taskId}/versions`                       | Viewer                               | RSML versions                           |
 | GET    | `/tasks/{taskId}/versions/{number}`              | Viewer                               | `{version, download: {url, expiresAt}}` |
 | POST   | `/tasks/{taskId}/transcript-import`              | Admin, or annotator in transcription | `{text, fileName?, replaceExisting}`    |
+| GET    | `/tasks/{taskId}/export`                         | Viewer                               | Current transcript, `.rsml` attachment  |
 
 ## Not implemented
 
-The design also describes project export, task export, insights and segmentation jobs. These routes do not exist yet and return 404.
+The design also describes project export and segmentation jobs. These routes do not exist yet and return 404.

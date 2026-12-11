@@ -1,6 +1,7 @@
 import { PLAYBACK_SPEEDS, type Segment } from "@bhashacheck/contracts";
 import { type PointerEvent, type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 import type { PlayheadStore } from "./playhead";
+import { speakerColor } from "./speakerColors";
 import { formatClock } from "./time";
 import type { WaveformStatus } from "./useWaveform";
 import type { WaveformPlayer } from "./waveformPlayer";
@@ -43,20 +44,24 @@ function ScrubMarks({
   if (viewEnd <= viewStart) return null;
   return (
     <div className="wf-scrub-marks">
-      {segments
-        .filter((segment) => segment.verified || segment.flagged)
-        .map((segment) => {
-          const left = fractionOf(segment.startMs, viewStart, viewEnd);
-          const right = fractionOf(segment.endMs, viewStart, viewEnd);
-          if (right <= left) return null;
-          return (
-            <div
-              key={segment.id}
-              className={`wf-scrub-mark${segment.flagged ? " wf-scrub-mark-flagged" : ""}`}
-              style={{ left: `${left * 100}%`, width: `${(right - left) * 100}%` }}
-            />
-          );
-        })}
+      {segments.map((segment) => {
+        const left = fractionOf(segment.startMs, viewStart, viewEnd);
+        const right = fractionOf(segment.endMs, viewStart, viewEnd);
+        if (right <= left) return null;
+        const status = segment.flagged ? "var(--warn)" : segment.verified ? "var(--ok)" : null;
+        return (
+          <div
+            key={segment.id}
+            className="wf-scrub-mark"
+            style={{
+              left: `${left * 100}%`,
+              width: `${(right - left) * 100}%`,
+              background: speakerColor(segment.speakerId, 0.35),
+              borderTop: status ? `2px solid ${status}` : undefined,
+            }}
+          />
+        );
+      })}
     </div>
   );
 }

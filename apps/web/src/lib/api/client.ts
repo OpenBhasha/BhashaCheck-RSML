@@ -24,6 +24,7 @@ export type ApiClient = {
     options: { body?: unknown; schema: z.ZodType<T> },
   ) => Promise<T>;
   send: (method: HttpMethod, path: string, body?: unknown) => Promise<void>;
+  text: (path: string) => Promise<string>;
   refreshAccessToken: () => Promise<boolean>;
   setAccessToken: (token: string | null) => void;
 };
@@ -92,6 +93,7 @@ export function createApiClient(baseUrl: string): ApiClient {
     send: async (method, path, body) => {
       await call(method, path, body, true);
     },
+    text: async (path) => (await call("GET", path, undefined, true)).text(),
     refreshAccessToken,
     setAccessToken: (token) => {
       accessToken = token;

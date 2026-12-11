@@ -24,9 +24,11 @@ import { tasksApi } from "@/lib/api/endpoints";
 import { usePreferences } from "@/lib/preferences";
 import { languagesOf } from "@/lib/tagSets";
 import { queryKeys } from "@/lib/queries";
+import { DownloadRsmlButton } from "./downloadRsmlButton";
 import { EditorToolbar } from "./editorToolbar";
 import { FlagModal } from "./flagModal";
 import { HistoryDrawer } from "./historyDrawer";
+import { InsightsModal } from "./insightsModal";
 import { regionLabel } from "./labels";
 import { createPlayheadStore } from "./playhead";
 import { SegmentList } from "./segmentList";
@@ -35,7 +37,7 @@ import { ShortcutsModal } from "./shortcutsModal";
 import { SpeakerModal } from "./speakerModal";
 import { SettingsDrawer } from "./settingsDrawer";
 import { TaskHeader } from "./taskHeader";
-import { ImportButton, TranscriptSetup } from "./transcriptSetup";
+import { TranscriptSetup } from "./transcriptSetup";
 import { useAutosave } from "./useAutosave";
 import { useEditorActions } from "./useEditorActions";
 import { useEditorShortcuts } from "./useEditorShortcuts";
@@ -49,11 +51,13 @@ import type { WaveformPlayer } from "./waveformPlayer";
 
 const NEW_SEGMENT_MIN_SPAN_MS = 1000;
 const FIRST_SEGMENT_SPAN_MS = 2000;
+const SEEK_STEP_MS = 2000;
 
 type Modal =
   | { kind: "shortcuts" }
   | { kind: "settings" }
   | { kind: "history" }
+  | { kind: "insights" }
   | { kind: "flag"; segmentId: string }
   | {
       kind: "speaker";
@@ -179,6 +183,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         endMs: segment.endMs,
         verified: segment.verified,
         flagged: segment.flagged,
+        speakerId: segment.speakerId,
         label: regionLabel(segment, index, speakers),
       })),
     );
@@ -307,6 +312,12 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         navigation.stepSegment(1);
       },
       stepSegment: navigation.stepSegment,
+      seek: (direction) => {
+        const player = playerRef.current;
+        if (!player) return;
+        const target = player.currentTimeMs() + direction * SEEK_STEP_MS;
+        player.seekTo(Math.max(0, Math.min(target, durationMs)));
+      },
     },
     modal !== null,
   );
@@ -341,7 +352,6 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         onFontSize={(fontSize) => updatePreferences({ fontSize })}
         onJumpToLatest={navigation.jumpToLatest}
         onOpenSettings={() => setModal({ kind: "settings" })}
-        importButton={canImport ? <ImportButton importer={importer} /> : null}
       />
       <SegmentList
         listRef={listRef}
@@ -383,6 +393,8 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
           >
             <i className="bi bi-keyboard" /> Shortcuts
           </button>
+          <span className="flex-spacer" />
+          <DownloadRsmlButton taskId={task.id} taskName={task.name} flush={autosave.flush} />
         </div>
       </div>
       {modal?.kind === "shortcuts" ? <ShortcutsModal onClose={closeModal} /> : null}
@@ -393,10 +405,19 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
           canEditTags={project.access === "manage"}
           speakers={speakers}
           readOnly={readOnly}
+          importer={canImport ? importer : null}
+          onInsights={() => setModal({ kind: "insights" })}
           onAdd={() => openSpeakerModal(null, null)}
           onEdit={(speaker) => openSpeakerModal(speaker, null)}
           onRemove={(speaker) => void actions.removeSpeaker(speaker.id)}
           onFill={(speaker) => void actions.fillUnassigned(speaker.id)}
+          onClose={closeModal}
+        />
+      ) : null}
+      {modal?.kind === "insights" ? (
+        <InsightsModal
+          segments={segments}
+          tagOverrides={project.tagOverrides}
           onClose={closeModal}
         />
       ) : null}

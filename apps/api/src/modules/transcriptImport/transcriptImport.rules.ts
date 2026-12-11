@@ -85,6 +85,19 @@ export function statedCodeMixLanguage(config: ParsedConfig): StatedLanguage | nu
   return language === undefined ? null : { stated: true, language };
 }
 
+const MAX_METADATA_KEYS = 50;
+const MAX_METADATA_KEY_CHARS = 64;
+const MAX_METADATA_VALUE_CHARS = 500;
+
+export function statedMetadata(config: ParsedConfig | null): Record<string, string> | null {
+  if (!config?.metadata) return null;
+  const entries = Object.entries(config.metadata)
+    .filter(([key, value]) => key && key.length <= MAX_METADATA_KEY_CHARS && value)
+    .slice(0, MAX_METADATA_KEYS)
+    .map(([key, value]) => [key, value.slice(0, MAX_METADATA_VALUE_CHARS)] as const);
+  return Object.fromEntries(entries);
+}
+
 export function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }

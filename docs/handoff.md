@@ -24,6 +24,8 @@ Sessions start in the **workspace folder** `BashaCheck/`. Paths here are relativ
 
 ## 2. Next: import (rest of slice 5)
 
+> 2026-12-11: import, RSML download and insights are built (D-059, D-068, D-069). Still open from this section: the toolbar error/warning counters, which wait for a public `findIssues` in rsml.
+
 Goal: start a task's transcript from an existing `.rsml` or `.srt` file, like Lite's setup screen, so files like `english_001.rsml` load straight in.
 
 ### 2a. Ask the owner first (design decisions, `CLAUDE.md` §1)

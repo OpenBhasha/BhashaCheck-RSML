@@ -7,5 +7,6 @@ export function editorRoutes({ editor }: { editor: EditorService }): Router {
   const controller = createEditorController(editor);
   router.get("/", controller.get);
   router.get("/audio", controller.audio);
+  router.get("/export", controller.exportTranscript);
   return router;
 }

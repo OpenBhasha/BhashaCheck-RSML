@@ -5,6 +5,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -37,6 +38,7 @@ export const tasks = pgTable(
     audioDurationMs: integer().notNull(),
     audioPeaksKey: text(),
     nextSpeakerId: integer().notNull().default(1),
+    metadata: jsonb().$type<Record<string, string>>().notNull().default({}),
     createdBy: uuid()
       .notNull()
       .references(() => users.id),

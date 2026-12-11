@@ -8,7 +8,7 @@ import { toTaskDto } from "../tasks/tasks.dto";
 import type { AudioLinks } from "../tasks/tasks.service";
 import type { EditorService } from "./editor.service";
 
-export type EditorController = Record<"get" | "audio", RequestHandler>;
+export type EditorController = Record<"get" | "audio" | "exportTranscript", RequestHandler>;
 
 function toAudioDto({ audio, peaks }: AudioLinks): AudioAccess {
   return {
@@ -45,6 +45,11 @@ export function createEditorController(editor: EditorService): EditorController 
         audio: toAudioDto(await editor.audio(taskScope(req))),
       };
       res.json(body);
+    },
+
+    exportTranscript: async (req, res) => {
+      const file = await editor.exportTranscript(taskScope(req));
+      res.attachment(file.name).type("text/plain; charset=utf-8").send(file.text);
     },
   };
 }

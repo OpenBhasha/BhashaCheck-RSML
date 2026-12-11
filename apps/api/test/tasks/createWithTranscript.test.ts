@@ -151,6 +151,31 @@ describe("creating a task with its transcript", () => {
     expect(detail.project.defaultCodeMixLanguage).toBeNull();
   });
 
+  it("keeps the file's [metadata] on the task and shows it to the people on it", async () => {
+    const ctx = testApp();
+    const { project, admin, annotator, create } = await setUp(ctx);
+    const text = `${TRANSCRIPT}\n[metadata]\nchannel = NPTEL\nspeech_style = spontaneous\nblank =\n`;
+
+    const res = await create({ transcript: { fileName: "lecture_01.rsml", text } });
+    expect(res.status).toBe(201);
+    const { task, transcript } = createTaskResponseSchema.parse(res.body);
+    expect(task.metadata).toEqual({ channel: "NPTEL", speech_style: "spontaneous" });
+    expect(transcript?.warnings).toEqual([]);
+
+    await request(ctx.app)
+      .post(`/api/v1/tasks/${task.id}/assign`)
+      .set("Authorization", admin.auth)
+      .send({ userId: annotator.user.id })
+      .expect(200);
+    const listed = await request(ctx.app)
+      .get(`/api/v1/projects/${project.id}/tasks`)
+      .set("Authorization", annotator.auth)
+      .expect(200);
+    expect(tasksResponseSchema.parse(listed.body).tasks.map((item) => item.metadata)).toEqual([
+      task.metadata,
+    ]);
+  });
+
   it("leaves no task and no files when the transcript can't be imported, and can be retried", async () => {
     const ctx = testApp();
     const { project, admin, create } = await setUp(ctx);

@@ -32,6 +32,7 @@ import {
   plural,
   segmentDrafts,
   statedCodeMixLanguage,
+  statedMetadata,
 } from "./transcriptImport.rules";
 
 type ConfigOutcome = Pick<TranscriptImportResponse, "configApplied" | "configError">;
@@ -226,6 +227,10 @@ export function createTranscriptImportService({
             );
           }
           await segments.removeAll(tx, locked.id, editor.id);
+          const metadata = statedMetadata(parsed.config);
+          if (metadata && scope.access === "manage") {
+            await tasks.setMetadata(tx, locked.id, metadata);
+          }
           const policy = { apply: scope.access === "manage", keptWarning: KEPT_FOR_NON_ADMINS };
           const { stats, ...response } = await importInto(
             tx,
@@ -258,7 +263,8 @@ export function createTranscriptImportService({
 
       const summary = await withStoredFile(projectId, prepared.id, transcript.text, (storageKey) =>
         db.transaction(async (tx) => {
-          const task = await tasks.insert(tx, prepared);
+          const metadata = statedMetadata(parsed.config) ?? {};
+          const task = await tasks.insert(tx, { ...prepared, metadata });
           const policy = { apply: false, keptWarning: KEPT_FOR_BULK };
           const outcome = await importInto(tx, task, actor.id, parsed, settings, policy);
           await transcripts.recordImport(

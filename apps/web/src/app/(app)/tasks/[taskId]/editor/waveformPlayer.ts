@@ -1,6 +1,7 @@
 import type WaveSurfer from "wavesurfer.js";
 import type { Region } from "wavesurfer.js/dist/plugins/regions.esm.js";
 import type { RegionLabel } from "./labels";
+import { hasOwnColor, speakerColor } from "./speakerColors";
 
 export type RegionSpec = {
   id: string;
@@ -8,6 +9,7 @@ export type RegionSpec = {
   endMs: number;
   verified: boolean;
   flagged: boolean;
+  speakerId: number | null;
   label: RegionLabel;
 };
 
@@ -50,9 +52,15 @@ const REGION_COLORS = {
 const SEGMENT_END_SLACK_SECONDS = 0.006;
 
 function colorOf(spec: RegionSpec): string {
+  if (hasOwnColor(spec.speakerId)) return speakerColor(spec.speakerId, 0.2);
   if (spec.flagged) return REGION_COLORS.flagged;
   if (spec.verified) return REGION_COLORS.verified;
   return REGION_COLORS.default;
+}
+
+function statusShadow(spec: RegionSpec): string {
+  const status = spec.flagged ? "#b26a00" : spec.verified ? "#1f9d64" : "transparent";
+  return `inset 0 3px 0 ${status}`;
 }
 
 function sameSpec(a: RegionSpec, b: RegionSpec): boolean {
@@ -61,6 +69,7 @@ function sameSpec(a: RegionSpec, b: RegionSpec): boolean {
     a.endMs === b.endMs &&
     a.verified === b.verified &&
     a.flagged === b.flagged &&
+    a.speakerId === b.speakerId &&
     a.label.text === b.label.text &&
     a.label.title === b.label.title
   );
@@ -232,7 +241,10 @@ export async function createWaveformPlayer(
           else regions.addRegion({ ...options, id: spec.id, drag: true, resize: true });
           known.set(spec.id, spec);
           const element = findRegion(spec.id)?.element;
-          if (element) element.title = spec.label.title;
+          if (element) {
+            element.title = spec.label.title;
+            element.style.boxShadow = statusShadow(spec);
+          }
         }
       });
     },

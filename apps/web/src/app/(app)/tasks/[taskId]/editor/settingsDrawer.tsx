@@ -1,13 +1,18 @@
-import { DEFAULT_SPEAKER_ID, type Speaker } from "@bhashacheck/contracts";
+import { BHASHACHECK_VERSION, DEFAULT_SPEAKER_ID, type Speaker } from "@bhashacheck/contracts";
 import { useEffect } from "react";
+import { VERSION as RSML_VERSION } from "rsml/core";
 import { TagSetsPanel } from "@/components/tagSetsPanel";
 import { speakerLabel } from "./labels";
+import { ImportButton } from "./transcriptSetup";
+import type { TranscriptImport } from "./useTranscriptImport";
 
 export function SettingsDrawer({
   projectId,
   canEditTags,
   speakers,
   readOnly,
+  importer,
+  onInsights,
   onAdd,
   onEdit,
   onRemove,
@@ -18,6 +23,8 @@ export function SettingsDrawer({
   canEditTags: boolean;
   speakers: readonly Speaker[];
   readOnly: boolean;
+  importer: TranscriptImport | null;
+  onInsights: () => void;
   onAdd: () => void;
   onEdit: (speaker: Speaker) => void;
   onRemove: (speaker: Speaker) => void;
@@ -43,6 +50,13 @@ export function SettingsDrawer({
           </button>
         </div>
         <div className="drawer-body">
+          {importer ? (
+            <section>
+              <h4>Transcript</h4>
+              <p className="muted small">Replace the segments with an RSML or SRT file.</p>
+              <ImportButton importer={importer} />
+            </section>
+          ) : null}
           <section>
             <h4>RSML tags</h4>
             <p className="muted small">
@@ -108,6 +122,19 @@ export function SettingsDrawer({
             >
               Add speaker
             </button>
+          </section>
+          <section>
+            <h4>Insights</h4>
+            <p className="muted small">How often each RSML tag is used in this task.</p>
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onInsights}>
+              <i className="bi bi-bar-chart" /> View insights
+            </button>
+          </section>
+          <section>
+            <h4>About</h4>
+            <p className="muted small">
+              BhashaCheck v{BHASHACHECK_VERSION} · rsml v{RSML_VERSION}
+            </p>
           </section>
         </div>
       </aside>

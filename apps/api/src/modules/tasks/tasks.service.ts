@@ -52,6 +52,8 @@ import {
 
 export type TaskScope = { task: TaskRecord; access: ProjectAccess };
 
+export type TaskMetadata = TaskRecord["metadata"];
+
 export type TaskSource = Omit<CreateTaskRequest, "transcript">;
 
 export type PreparedTask = NewTask & { id: string; audioDurationMs: number };
@@ -82,6 +84,7 @@ export type TasksService = {
   createUploadTarget: (projectId: string, input: TaskUploadRequest) => Promise<UploadTarget>;
   prepare: (projectId: string, actor: PublicUser, input: TaskSource) => Promise<PreparedTask>;
   insert: (executor: Executor, prepared: PreparedTask) => Promise<LockedTask>;
+  setMetadata: (executor: Executor, taskId: string, metadata: TaskMetadata) => Promise<void>;
   create: (projectId: string, actor: PublicUser, input: TaskSource) => Promise<TaskRecord>;
   audioLinks: (task: TaskRecord) => Promise<AudioLinks>;
   generateMissingPeaks: () => Promise<PeaksBackfill>;
@@ -267,6 +270,10 @@ export function createTasksService({
         reviewerId: null,
         audioDurationMs: prepared.audioDurationMs,
       };
+    },
+
+    setMetadata: async (executor, taskId, metadata) => {
+      await updateTask(executor, taskId, { metadata });
     },
 
     create: async (projectId, actor, input) => {

@@ -27,6 +27,7 @@ export const taskSchema = z.object({
   status: taskStatusSchema,
   assignee: taskPersonSchema.nullable(),
   reviewer: taskPersonSchema.nullable(),
+  metadata: z.record(z.string(), z.string()),
   audio: z.object({
     originalName: z.string(),
     mimeType: z.string(),

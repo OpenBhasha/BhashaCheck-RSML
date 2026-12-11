@@ -25,6 +25,7 @@ export type RsmlConfig = {
   tagSets: Readonly<Record<string, TagSet>>;
   annotation?: RsmlAnnotation;
   version?: RsmlVersion;
+  metadata?: Readonly<Record<string, string>>;
 };
 
 function oneLine(value: string): string {
@@ -57,12 +58,21 @@ export type ParsedConfig = {
   versions?: { bhashacheck: string; rsml: string };
   defaultCodeMixLanguage?: string | null;
   speakers?: RsmlSpeaker[];
+  metadata?: Record<string, string>;
   tagSets: Record<string, TagSet>;
 };
 
-const CONFIG_MARKER_RE = /^# BhashaCheck config[ \t]*$/gm;
+const CONFIG_MARKER_RE = /^# (?:BhashaCheck|Rich Speech Editor) config[ \t]*$/gm;
 const SECTION_RE = /^\[([^\]]+)\]$/;
-const OWN_SECTIONS = new Set(["versions", "settings", "speakers", "tags", "annotation", "version"]);
+const OWN_SECTIONS = new Set([
+  "versions",
+  "settings",
+  "speakers",
+  "tags",
+  "annotation",
+  "version",
+  "metadata",
+]);
 
 export function splitOffConfig(text: string): { rest: string; configText: string | null } {
   let at = -1;
@@ -111,6 +121,7 @@ export function parseConfig(text: string): ParsedConfig {
       if (legend) config.tagSets[section] = { legend };
       if (section === "speakers") config.speakers = [];
       if (section === "versions") config.versions = versions;
+      if (section === "metadata") config.metadata = {};
       continue;
     }
     const pair = splitKeyValue(line);
@@ -127,6 +138,8 @@ export function parseConfig(text: string): ParsedConfig {
       if (speaker && !config.speakers?.some((known) => known.id === speaker.id)) {
         config.speakers?.push(speaker);
       }
+    } else if (section === "metadata" && config.metadata) {
+      config.metadata[key] = value;
     } else if (section === "tags") {
       config.tagSets[key] = { tags: tagList(value) };
     } else if (legend) {
@@ -164,6 +177,12 @@ function versionLines(version: RsmlVersion): string[] {
   ];
 }
 
+function metadataLines(metadata: Readonly<Record<string, string>>): string[] {
+  const entries = Object.entries(metadata);
+  if (entries.length === 0) return [];
+  return ["", "[metadata]", ...entries.map(([key, value]) => keyValue(key, oneLine(value)))];
+}
+
 export function configToLines(config: RsmlConfig): string[] {
   const lines = [
     CONFIG_MARKER,
@@ -193,5 +212,6 @@ export function configToLines(config: RsmlConfig): string[] {
   }
   if (config.annotation) lines.push(...annotationLines(config.annotation));
   if (config.version) lines.push(...versionLines(config.version));
+  if (config.metadata) lines.push(...metadataLines(config.metadata));
   return lines;
 }

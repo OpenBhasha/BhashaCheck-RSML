@@ -19,7 +19,7 @@ export type ParsedCue = {
 export type ParsedTranscript = { cues: ParsedCue[]; config: ParsedConfig | null };
 
 const META_LINE_RE =
-  /^primary=([^|]*)(?:\|speakers=([^|]*))?\|verified=([01])\|flagged=([01])\|note=(.*)$/s;
+  /^primary=([^|]*)(?:\|speakers=([^|]*))?\|verified=([01])\|flagged=([01])(?:\|(?!note=)\w+=[^|]*)*\|note=(.*)$/s;
 const LEGACY_CONFIG_CUE_RE = /^\[bhashacheck-config v\d+\]/;
 const WORD_LEVEL_RE = /^[ \t]+\d+:\d+:\d+[,.]\d+\s*-->/;
 

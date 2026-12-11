@@ -1,4 +1,5 @@
 import { type CSSProperties, type PointerEvent, useRef, useState } from "react";
+import { useMathPreview } from "./useMathPreview";
 import { type RsmlSettings, useRsmlEditor } from "./useRsmlEditor";
 
 const PLACEHOLDER = "(no transcript yet - click to edit)";
@@ -41,6 +42,7 @@ export function SegmentPanes({
     settings,
     onChange: onText,
   });
+  useMathPreview(outputRef, live);
 
   function startResize(event: PointerEvent<HTMLDivElement>): void {
     event.preventDefault();

@@ -3,7 +3,8 @@
 import type { Member, MemberRole, Project, Task } from "@bhashacheck/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, usePathname, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { errorMessage } from "@/components/forms";
 import { LoadingScreen } from "@/components/navigation";
 import { TaskStageBadges } from "@/components/taskStatus";
@@ -13,6 +14,14 @@ import { useApi } from "@/lib/api/context";
 import { tasksApi } from "@/lib/api/endpoints";
 import { formatDuration } from "@/lib/format";
 import { queryKeys, useProject, useProjectMembers, useProjectTasks } from "@/lib/queries";
+import {
+  applyTaskView,
+  isFiltered,
+  readTaskView,
+  taskViewQuery,
+  type TaskView,
+} from "@/lib/taskList";
+import { TaskToolbar } from "./taskToolbar";
 import { UploadPanel } from "./uploadPanel";
 
 type TaskAction =
@@ -112,7 +121,9 @@ function ManagedTaskTable({ project, tasks }: { project: Project; tasks: Task[] 
                   <Link href={`/tasks/${task.id}`} className="fw-semibold text-decoration-none">
                     {task.name}
                   </Link>
-                  <div className="small muted">{task.audio.originalName}</div>
+                  <div className="small muted">
+                    {task.metadata.title ?? task.audio.originalName}
+                  </div>
                 </td>
                 <td className="small">{formatDuration(task.audio.durationMs)}</td>
                 <td>
@@ -198,7 +209,12 @@ function AssignedTaskTable({ tasks }: { tasks: Task[] }) {
         <tbody>
           {tasks.map((task) => (
             <tr key={task.id}>
-              <td className="fw-semibold">{task.name}</td>
+              <td>
+                <div className="fw-semibold">{task.name}</div>
+                {task.metadata.title ? (
+                  <div className="small muted">{task.metadata.title}</div>
+                ) : null}
+              </td>
               <td className="small">{formatDuration(task.audio.durationMs)}</td>
               <td>
                 <TaskStageBadges task={task} />
@@ -215,6 +231,55 @@ function AssignedTaskTable({ tasks }: { tasks: Task[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [view, setView] = useState(() => readTaskView(params));
+  const manage = project.access === "manage";
+  const shown = applyTaskView(tasks, view);
+  const show = (next: TaskView) => {
+    setView(next);
+    const query = taskViewQuery(next);
+    window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
+  };
+
+  return (
+    <>
+      <TaskToolbar
+        tasks={tasks}
+        view={view}
+        manage={manage}
+        onChange={(patch) => show({ ...view, ...patch })}
+      />
+      {isFiltered(view) ? (
+        <p className="small muted" role="status">
+          Showing {shown.length} of {tasks.length} tasks.{" "}
+          <button
+            type="button"
+            className="btn btn-link btn-sm p-0 align-baseline"
+            onClick={() =>
+              show({
+                ...readTaskView(new URLSearchParams()),
+                sort: view.sort,
+                descending: view.descending,
+              })
+            }
+          >
+            Clear filters
+          </button>
+        </p>
+      ) : null}
+      {shown.length === 0 ? (
+        <div className="panel empty-state">No tasks match these filters.</div>
+      ) : manage ? (
+        <ManagedTaskTable project={project} tasks={shown} />
+      ) : (
+        <AssignedTaskTable tasks={shown} />
+      )}
+    </>
   );
 }
 
@@ -239,10 +304,8 @@ export default function ProjectTasksPage() {
             ? "No tasks yet. Upload recordings above; each one becomes a task."
             : "Nothing is assigned to you in this project yet."}
         </div>
-      ) : manage ? (
-        <ManagedTaskTable project={project.data.project} tasks={list} />
       ) : (
-        <AssignedTaskTable tasks={list} />
+        <TaskList project={project.data.project} tasks={list} />
       )}
     </>
   );

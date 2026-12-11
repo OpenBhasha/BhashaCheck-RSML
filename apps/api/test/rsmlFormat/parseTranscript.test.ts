@@ -34,6 +34,32 @@ describe("parseTranscript", () => {
     expect(cues[2]?.startMs).toBe(3_725_007);
   });
 
+  it("keeps pipeline keys on a cue's metadata line out of the text, and reads [metadata]", () => {
+    const text = [
+      "1",
+      "00:00:00,280 --> 00:00:06,980",
+      "primary=2|verified=0|flagged=1|vad_conf=0.898|speaker_shares=1:0.87,2:0.1|note=a=b|c",
+      "Hi, welcome.",
+      "",
+      "# BhashaCheck config",
+      "[metadata]",
+      "title = Fashion | Full Interview",
+      "url = https://example.test/watch?v=-1r2",
+      "empty =",
+    ].join("\n");
+
+    const { cues, config } = parseTranscript(text);
+
+    expect(cues[0]?.text).toBe("Hi, welcome.");
+    expect(cues[0]?.meta).toMatchObject({ speakerId: 2, flagged: true, note: "a=b|c" });
+    expect(config?.metadata).toEqual({
+      title: "Fashion | Full Interview",
+      url: "https://example.test/watch?v=-1r2",
+      empty: "",
+    });
+    expect(config?.tagSets).toEqual({});
+  });
+
   it("reads a plain SRT with CRLF line ends, dot milliseconds and no index lines", () => {
     const text =
       "00:00:01.5 --> 00:00:02.250\r\nhello there\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nline one\r\nline two\r\n";
@@ -125,6 +151,26 @@ describe("parseTranscript", () => {
         entities: { legend: { GPE: "Geo --> Political", BLANK: "BLANK" } },
       },
     });
+  });
+});
+
+describe("RichSpeech editor files", () => {
+  it("reads the config block under the Rich Speech Editor marker", () => {
+    const { cues, config } = parseTranscript(
+      [
+        "1",
+        "00:00:00,000 --> 00:00:01,000",
+        "primary=1|verified=0|flagged=0|note=",
+        "hello",
+        "",
+        "# Rich Speech Editor config",
+        "[speakers]",
+        "1 = female, te",
+      ].join("\n"),
+    );
+
+    expect(cues.map((cue) => cue.text)).toEqual(["hello"]);
+    expect(config?.speakers).toEqual([{ id: 1, gender: "female", language: "te" }]);
   });
 });
 
