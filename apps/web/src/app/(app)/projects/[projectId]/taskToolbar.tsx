@@ -137,7 +137,7 @@ export function TaskToolbar({
           options={Object.entries(TASK_SORTS)
             .filter(([key, sort]) => key === view.sort || tasks.some(sort.has))
             .map(([key, sort]) => [key, `Sort: ${sort.label}`])}
-          onChange={(sort) => onChange({ sort: sort as TaskView["sort"] })}
+          onChange={(sort) => onChange({ sort })}
         />
         <button
           type="button"

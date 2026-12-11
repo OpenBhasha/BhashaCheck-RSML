@@ -9,6 +9,7 @@ export type RsmlSegment = {
   verified: boolean;
   flagged: boolean;
   note: string;
+  attributes?: Readonly<Record<string, string>> | null;
 };
 
 function escapeNote(note: string): string {
@@ -19,9 +20,16 @@ function flag(value: boolean): string {
   return value ? "1" : "0";
 }
 
+function attributePairs({ verified, attributes }: RsmlSegment): string {
+  if (verified) return "";
+  return Object.entries(attributes ?? {})
+    .map(([key, value]) => `|${key}=${value}`)
+    .join("");
+}
+
 function metaLine(segment: RsmlSegment): string {
   const primary = segment.speakerId === null ? "" : String(segment.speakerId);
-  return `primary=${primary}|verified=${flag(segment.verified)}|flagged=${flag(segment.flagged)}|note=${escapeNote(segment.note)}`;
+  return `primary=${primary}|verified=${flag(segment.verified)}|flagged=${flag(segment.flagged)}${attributePairs(segment)}|note=${escapeNote(segment.note)}`;
 }
 
 function cueLines(segment: RsmlSegment, index: number): string[] {

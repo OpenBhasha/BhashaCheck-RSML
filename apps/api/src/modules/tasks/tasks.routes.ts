@@ -42,6 +42,7 @@ export function taskRoutes({
   scoped.use(loadTask(tasks));
   scoped.patch("/", requireManage, controller.rename);
   scoped.delete("/", requireManage, controller.remove);
+  scoped.put("/metadata", controller.updateMetadata);
   for (const child of nested) scoped.use(child);
   router.use("/:taskId", scoped);
   return router;

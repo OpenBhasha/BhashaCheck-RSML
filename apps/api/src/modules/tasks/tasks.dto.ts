@@ -15,6 +15,7 @@ export function toTaskDto(record: TaskRecord): Task {
     assignee: person(record.assigneeId, record.assigneeName),
     reviewer: person(record.reviewerId, record.reviewerName),
     metadata: record.metadata,
+    scores: record.scores,
     audio: {
       originalName: record.audioOriginalName,
       mimeType: record.audioMimeType,

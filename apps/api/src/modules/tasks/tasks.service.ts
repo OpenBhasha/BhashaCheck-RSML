@@ -39,6 +39,7 @@ import {
   raiseNextSpeakerId,
   releaseAnnotator,
   releaseReviewer,
+  restoreTaskMetadata,
   setPeaksKey,
   storageKeyInUse,
   type TaskFiles,
@@ -85,6 +86,12 @@ export type TasksService = {
   prepare: (projectId: string, actor: PublicUser, input: TaskSource) => Promise<PreparedTask>;
   insert: (executor: Executor, prepared: PreparedTask) => Promise<LockedTask>;
   setMetadata: (executor: Executor, taskId: string, metadata: TaskMetadata) => Promise<void>;
+  restoreMetadata: (executor: Executor, taskId: string, metadata: TaskMetadata) => Promise<void>;
+  updateMetadata: (
+    scope: TaskScope,
+    editor: PublicUser,
+    metadata: TaskMetadata,
+  ) => Promise<TaskRecord>;
   create: (projectId: string, actor: PublicUser, input: TaskSource) => Promise<TaskRecord>;
   audioLinks: (task: TaskRecord) => Promise<AudioLinks>;
   generateMissingPeaks: () => Promise<PeaksBackfill>;
@@ -274,6 +281,13 @@ export function createTasksService({
 
     setMetadata: async (executor, taskId, metadata) => {
       await updateTask(executor, taskId, { metadata });
+    },
+
+    restoreMetadata: restoreTaskMetadata,
+
+    updateMetadata: async (scope, editor, metadata) => {
+      await service.edit(scope, editor, (tx, task) => service.setMetadata(tx, task.id, metadata));
+      return service.get(scope.task.id);
     },
 
     create: async (projectId, actor, input) => {

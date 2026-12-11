@@ -7,6 +7,7 @@ export type CueMeta = {
   verified: boolean;
   flagged: boolean;
   note: string;
+  attributes: Record<string, string>;
 };
 
 export type ParsedCue = {
@@ -19,7 +20,7 @@ export type ParsedCue = {
 export type ParsedTranscript = { cues: ParsedCue[]; config: ParsedConfig | null };
 
 const META_LINE_RE =
-  /^primary=([^|]*)(?:\|speakers=([^|]*))?\|verified=([01])\|flagged=([01])(?:\|(?!note=)\w+=[^|]*)*\|note=(.*)$/s;
+  /^primary=([^|]*)(?:\|speakers=([^|]*))?\|verified=([01])\|flagged=([01])((?:\|(?!note=)\w+=[^|]*)*)\|note=(.*)$/s;
 const LEGACY_CONFIG_CUE_RE = /^\[bhashacheck-config v\d+\]/;
 const WORD_LEVEL_RE = /^[ \t]+\d+:\d+:\d+[,.]\d+\s*-->/;
 
@@ -37,10 +38,22 @@ function legacySpeakersOf(raw: string | undefined): CueMeta["legacySpeakers"] {
   });
 }
 
+function attributesOf(raw: string): Record<string, string> {
+  return Object.fromEntries(
+    raw
+      .split("|")
+      .filter(Boolean)
+      .map((pair) => {
+        const eq = pair.indexOf("=");
+        return [pair.slice(0, eq), pair.slice(eq + 1)];
+      }),
+  );
+}
+
 function parseMetaLine(line: string): CueMeta | null {
   const match = META_LINE_RE.exec(line);
   if (!match) return null;
-  const [, primary = "", speakers, verified, flagged, note = ""] = match;
+  const [, primary = "", speakers, verified, flagged, extra = "", note = ""] = match;
   const speakerId = Number.parseInt(primary, 10);
   return {
     speakerId: Number.isInteger(speakerId) ? speakerId : null,
@@ -48,6 +61,7 @@ function parseMetaLine(line: string): CueMeta | null {
     verified: verified === "1",
     flagged: flagged === "1",
     note: unescapeNote(note),
+    attributes: attributesOf(extra),
   };
 }
 

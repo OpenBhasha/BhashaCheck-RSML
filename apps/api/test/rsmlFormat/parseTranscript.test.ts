@@ -99,6 +99,7 @@ describe("parseTranscript", () => {
       verified: true,
       flagged: false,
       note: "a | b",
+      attributes: {},
     });
   });
 

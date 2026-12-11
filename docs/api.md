@@ -193,7 +193,7 @@ A task moves through two stages, `transcription` then `verification`, with statu
 | POST   | `/tasks/{taskId}/send-back`                              | Reviewer, Admin | `{message?}`; back to transcription                 |
 | POST   | `/tasks/{taskId}/reopen`                                 | Admin           | `completed` → verification                          |
 
-Each task carries `metadata`, the string pairs from the `[metadata]` section of its transcript file. It is set when a task is created with a transcript, and replaced when an admin imports a file that has the section.
+Each task carries `metadata`, the string pairs from the `[metadata]` section of its transcript file. It is set when a task is created with a transcript, and replaced when an admin imports a file that has the section. It can be edited with `PUT /tasks/{taskId}/metadata`. Each task also carries `scores`: the mean, min and max of every numeric value on its segments' metadata lines.
 
 ### Speakers and segments
 
@@ -201,6 +201,7 @@ All of these need Worker. A completed task returns 409. The worker's first edit 
 
 | Method | Path                                                   | Body → response                                                   |
 | ------ | ------------------------------------------------------ | ----------------------------------------------------------------- |
+| PUT    | `/tasks/{taskId}/metadata`                             | `{metadata}` → `{task}`; replaces all the pairs                   |
 | POST   | `/tasks/{taskId}/speakers`                             | `{gender, language}` → 201 `{speaker}`                            |
 | PATCH  | `/tasks/{taskId}/speakers/{speakerId}`                 | `{gender?, language?}`                                            |
 | DELETE | `/tasks/{taskId}/speakers/{speakerId}`                 | `{unassignedSegments}`; speaker 1 cannot be deleted               |

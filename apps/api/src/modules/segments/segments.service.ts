@@ -13,6 +13,7 @@ import {
   countSegments,
   deleteSegment,
   deleteTaskSegments,
+  fillAttributes,
   type FullSegment,
   findNextSegment,
   findSegment,
@@ -21,8 +22,10 @@ import {
   insertSegment,
   insertSegmentRows,
   listSegments,
+  listTaskIdsWithoutAttributes,
   type SegmentRow,
   snapshotOf,
+  spanning,
   updateSegment,
   updateSegments,
 } from "./segments.repository";
@@ -71,6 +74,12 @@ export type SegmentsService = {
     to: number | null,
   ) => Promise<number>;
   count: (tx: Tx, taskId: string) => Promise<number>;
+  taskIdsWithoutAttributes: () => Promise<string[]>;
+  restoreAttributes: (
+    tx: Tx,
+    task: { id: string; audioDurationMs: number },
+    drafts: readonly SegmentDraft[],
+  ) => Promise<void>;
   removeAll: (tx: Tx, taskId: string, editorId: string) => Promise<number>;
   insertAll: (
     tx: Tx,
@@ -184,6 +193,7 @@ export function createSegmentsService({
         await deleteSegment(tx, locked.id, next.id);
         const segment = await updateSegment(tx, locked.id, current.id, {
           ...mergeSnapshots(snapshotOf(current), snapshotOf(next)),
+          attributes: {},
           updatedBy: editor.id,
         });
         return { segment, removedId: next.id };
@@ -196,6 +206,7 @@ export function createSegmentsService({
         const updated = await updateSegment(tx, locked.id, current.id, {
           endMs: atMs,
           verified: false,
+          attributes: {},
           updatedBy: editor.id,
         });
         const created = await insertSegment(tx, {
@@ -224,6 +235,18 @@ export function createSegmentsService({
     },
 
     count: countSegments,
+
+    taskIdsWithoutAttributes: () => listTaskIdsWithoutAttributes(db),
+
+    restoreAttributes: async (tx, task, drafts) => {
+      for (const draft of drafts) {
+        const fitted = fitToAudio(draft, task.audioDurationMs);
+        if (!fitted) continue;
+        const { startMs, endMs, attributes } = fitted;
+        await fillAttributes(tx, task.id, attributes ?? {}, ...spanning(startMs, endMs));
+      }
+      await fillAttributes(tx, task.id, {});
+    },
 
     removeAll: async (tx, taskId, editorId) => {
       const removed = await deleteTaskSegments(tx, taskId);

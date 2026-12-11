@@ -1,9 +1,9 @@
-import type { TaskStage, TaskStatus } from "@bhashacheck/contracts";
+import type { Task, TaskStage, TaskStatus } from "@bhashacheck/contracts";
 import { and, asc, eq, getTableColumns, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Executor, Tx } from "../../db/client";
 import { single } from "../../db/rows";
-import { projects, tasks, users } from "../../db/schema";
+import { projects, segments, tasks, users } from "../../db/schema";
 
 export type NewTask = typeof tasks.$inferInsert;
 export type TaskPatch = Partial<
@@ -21,6 +21,7 @@ export type TaskRecord = typeof tasks.$inferSelect & {
   assigneeName: string | null;
   reviewerName: string | null;
   projectName: string;
+  scores: Task["scores"];
 };
 export type TaskFilter = {
   stage?: TaskStage | undefined;
@@ -32,6 +33,25 @@ export type TaskFilter = {
 const assignee = alias(users, "assignee");
 const reviewer = alias(users, "reviewer");
 
+const SHORT_NUMBER = "^-?[0-9]{1,15}([.][0-9]{1,15})?$";
+
+const segmentScores = sql<Task["scores"]>`(
+  select coalesce(
+    json_object_agg(stat.key, json_build_object('mean', stat.mean, 'min', stat.min, 'max', stat.max)),
+    '{}'
+  )
+  from (
+    select
+      attribute.key,
+      round(avg(attribute.value::numeric), 3)::float8 as mean,
+      min(attribute.value::numeric)::float8 as min,
+      max(attribute.value::numeric)::float8 as max
+    from ${segments} cross join lateral json_each_text(${segments.attributes}) as attribute
+    where ${segments.taskId} = ${tasks}.id and attribute.value ~ ${SHORT_NUMBER}
+    group by attribute.key
+  ) as stat
+)`;
+
 function selectRecords(executor: Executor) {
   return executor
     .select({
@@ -39,6 +59,7 @@ function selectRecords(executor: Executor) {
       assigneeName: assignee.name,
       reviewerName: reviewer.name,
       projectName: projects.name,
+      scores: segmentScores,
     })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))
@@ -126,6 +147,17 @@ export async function updateTask(
     .where(and(...conditions))
     .returning({ id: tasks.id });
   return updated.length === 1;
+}
+
+export async function restoreTaskMetadata(
+  executor: Executor,
+  id: string,
+  metadata: Record<string, string>,
+): Promise<void> {
+  await executor
+    .update(tasks)
+    .set({ metadata, updatedAt: sql`${tasks.updatedAt}` })
+    .where(eq(tasks.id, id));
 }
 
 export type TaskFiles = { id: string; audioStorageKey: string; audioPeaksKey: string | null };

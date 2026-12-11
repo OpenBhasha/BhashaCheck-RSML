@@ -33,6 +33,11 @@ const server = app.listen(config.port, () => {
   logger.info({ port: config.port }, "api listening");
 });
 
+void services.transcriptImport
+  .restoreFromImports()
+  .then((outcome) => logger.info(outcome, "restored values from imported files"))
+  .catch((err: unknown) => logger.error({ err }, "restoring from imported files failed"));
+
 async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, "shutting down");
   await new Promise<void>((resolve) => server.close(() => resolve()));

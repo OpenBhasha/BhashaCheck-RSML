@@ -5,7 +5,8 @@ import { single } from "../../db/rows";
 import { segments, speakers } from "../../db/schema";
 
 export type SegmentRow = typeof segments.$inferSelect;
-export type SegmentWrite = Partial<SegmentSnapshot> & { updatedBy: string };
+export type SegmentWrite = Partial<SegmentSnapshot> &
+  Partial<Pick<SegmentRow, "attributes">> & { updatedBy: string };
 export type NewSegment = Pick<SegmentRow, "taskId" | "startMs" | "endMs" | "updatedBy"> & {
   speakerId: number | null | "default";
 };
@@ -102,7 +103,8 @@ export async function insertSegment(tx: Tx, values: NewSegment): Promise<Segment
   );
 }
 
-export type FullSegment = NewSegment & Pick<SegmentRow, "rsml" | "verified" | "flagged" | "note">;
+export type FullSegment = NewSegment &
+  Pick<SegmentRow, "rsml" | "verified" | "flagged" | "note" | "attributes">;
 
 const INSERT_BATCH = 500;
 
@@ -117,6 +119,30 @@ export async function insertSegmentRows(tx: Tx, rows: readonly FullSegment[]): P
     ids.push(...inserted.map((row) => row.id));
   }
   return ids;
+}
+
+export async function listTaskIdsWithoutAttributes(executor: Executor): Promise<string[]> {
+  const rows = await executor
+    .selectDistinct({ taskId: segments.taskId })
+    .from(segments)
+    .where(isNull(segments.attributes));
+  return rows.map((row) => row.taskId);
+}
+
+export async function fillAttributes(
+  tx: Tx,
+  taskId: string,
+  attributes: Record<string, string>,
+  ...conditions: SQL[]
+): Promise<void> {
+  await tx
+    .update(segments)
+    .set({ attributes, updatedAt: sql`${segments.updatedAt}` })
+    .where(inTask(taskId, isNull(segments.attributes), ...conditions));
+}
+
+export function spanning(startMs: number, endMs: number): SQL[] {
+  return [eq(segments.startMs, startMs), eq(segments.endMs, endMs)];
 }
 
 export async function deleteTaskSegments(tx: Tx, taskId: string): Promise<SegmentRow[]> {

@@ -6,6 +6,7 @@ import {
   type TasksResponse,
   type TaskUploadResponse,
   taskUploadRequestSchema,
+  updateTaskMetadataRequestSchema,
   updateTaskRequestSchema,
 } from "@bhashacheck/contracts";
 import type { RequestHandler, Response } from "express";
@@ -63,13 +64,18 @@ export function createProjectTasksController(
   };
 }
 
-export type TaskController = Record<"rename" | "remove", RequestHandler>;
+export type TaskController = Record<"rename" | "updateMetadata" | "remove", RequestHandler>;
 
 export function createTaskController(tasks: TasksService): TaskController {
   return {
     rename: async (req, res) => {
       const { name } = updateTaskRequestSchema.parse(req.body);
       sendTask(res, await tasks.rename(taskScope(req).task, name));
+    },
+
+    updateMetadata: async (req, res) => {
+      const { metadata } = updateTaskMetadataRequestSchema.parse(req.body);
+      sendTask(res, await tasks.updateMetadata(taskScope(req), authUser(req), metadata));
     },
 
     remove: async (req, res) => {

@@ -18,6 +18,7 @@ import {
   useState,
 } from "react";
 import { errorMessage } from "@/components/forms";
+import { TaskInfoModal } from "@/components/taskInfoModal";
 import { useToast } from "@/components/toasts";
 import { useApi } from "@/lib/api/context";
 import { tasksApi } from "@/lib/api/endpoints";
@@ -58,6 +59,7 @@ type Modal =
   | { kind: "settings" }
   | { kind: "history" }
   | { kind: "insights" }
+  | { kind: "info" }
   | { kind: "flag"; segmentId: string }
   | {
       kind: "speaker";
@@ -322,6 +324,22 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
     modal !== null,
   );
 
+  async function saveMetadata(metadata: Record<string, string>): Promise<boolean> {
+    try {
+      const saved = await tasksApi.updateMetadata(api, task.id, { metadata });
+      queryClient.setQueryData<TaskDetailResponse>(queryKeys.task(task.id), (current) =>
+        current ? { ...current, task: saved.task } : current,
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projectTasks(project.id) });
+      toast("Metadata saved.", "success");
+      setModal(null);
+      return true;
+    } catch (error) {
+      toast(errorMessage(error), "error");
+      return false;
+    }
+  }
+
   const closeModal = useCallback(() => setModal(null), []);
   const flagTarget =
     modal?.kind === "flag" ? segments.find((segment) => segment.id === modal.segmentId) : null;
@@ -336,6 +354,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         userId={userId}
         onTransition={actions.transition}
         onOpenHistory={() => setModal({ kind: "history" })}
+        onOpenInfo={() => setModal({ kind: "info" })}
       />
       <EditorToolbar
         segments={segments}
@@ -398,6 +417,13 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         </div>
       </div>
       {modal?.kind === "shortcuts" ? <ShortcutsModal onClose={closeModal} /> : null}
+      {modal?.kind === "info" ? (
+        <TaskInfoModal
+          task={task}
+          onSave={readOnly ? undefined : saveMetadata}
+          onClose={closeModal}
+        />
+      ) : null}
       {modal?.kind === "history" ? <HistoryDrawer taskId={task.id} onClose={closeModal} /> : null}
       {modal?.kind === "settings" ? (
         <SettingsDrawer

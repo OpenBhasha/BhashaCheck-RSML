@@ -28,6 +28,7 @@ import type { TaskRecord } from "../tasks/tasks.repository";
 import { toVersionDto } from "./transcripts.dto";
 import {
   deleteVersion,
+  findLatestImportKey,
   findLatestVersion,
   findVersion,
   insertVersion,
@@ -89,6 +90,7 @@ export type TranscriptsService = {
   storeImport: (projectId: string, taskId: string, text: string) => Promise<string>;
   recordImport: (tx: Tx, record: ImportRecord) => Promise<void>;
   discardImport: (storageKey: string) => Promise<void>;
+  latestImportText: (taskId: string) => Promise<string | null>;
 };
 
 const RSML_CONTENT_TYPE = "text/plain; charset=utf-8";
@@ -293,6 +295,11 @@ export function createTranscriptsService({
     },
 
     discardImport: (storageKey) => storage.remove([storageKey]),
+
+    latestImportText: async (taskId) => {
+      const key = await findLatestImportKey(db, taskId);
+      return key ? readText(key) : null;
+    },
 
     removeForTask: (projectId, taskId) => storage.removePrefix(taskPrefix(projectId, taskId)),
 

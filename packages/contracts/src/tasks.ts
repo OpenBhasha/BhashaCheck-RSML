@@ -17,6 +17,29 @@ export const AUDIO_CONTENT_TYPE = /^(audio\/[\w.+-]+|video\/webm|application\/og
 
 export const taskNameSchema = z.string().trim().min(1).max(200);
 
+export const MAX_METADATA_KEYS = 100;
+export const MAX_METADATA_KEY_CHARS = 64;
+export const MAX_METADATA_VALUE_CHARS = 1000;
+
+export const metadataKeySchema = z
+  .string()
+  .max(MAX_METADATA_KEY_CHARS)
+  .regex(/^[^\s=#;[]([^=\r\n]*[^\s=])?$/, "A key can't be empty, contain = or start with # ; [");
+
+const metadataValueSchema = z
+  .string()
+  .max(MAX_METADATA_VALUE_CHARS)
+  .regex(/^[^\r\n]*$/, "A value must be one line");
+
+export const updateTaskMetadataRequestSchema = z.object({
+  metadata: z
+    .record(metadataKeySchema, metadataValueSchema)
+    .refine((metadata) => Object.keys(metadata).length <= MAX_METADATA_KEYS, "Too many entries"),
+});
+export type UpdateTaskMetadataRequest = z.infer<typeof updateTaskMetadataRequestSchema>;
+
+const scoreSchema = z.object({ mean: z.number(), min: z.number(), max: z.number() });
+
 const taskPersonSchema = z.object({ id: z.uuid(), name: z.string() });
 
 export const taskSchema = z.object({
@@ -28,6 +51,7 @@ export const taskSchema = z.object({
   assignee: taskPersonSchema.nullable(),
   reviewer: taskPersonSchema.nullable(),
   metadata: z.record(z.string(), z.string()),
+  scores: z.record(z.string(), scoreSchema),
   audio: z.object({
     originalName: z.string(),
     mimeType: z.string(),

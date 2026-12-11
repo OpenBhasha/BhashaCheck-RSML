@@ -12,6 +12,7 @@ import {
 } from "@bhashacheck/rsml-format";
 import type { Db, Tx } from "../../db/client";
 import { ConflictError, RuleViolationError } from "../../lib/errors";
+import type { Logger } from "../../lib/logger";
 import type { EditorSettings, ProjectsService } from "../projects/projects.service";
 import type { SegmentsService } from "../segments/segments.service";
 import type { SpeakersService } from "../speakers/speakers.service";
@@ -30,6 +31,7 @@ import {
   assertMayImport,
   importedRoster,
   plural,
+  restoredMetadata,
   segmentDrafts,
   statedCodeMixLanguage,
   statedMetadata,
@@ -54,6 +56,7 @@ export type TranscriptImportService = {
     actor: PublicUser,
     input: CreateTaskRequest & { transcript: TranscriptFile },
   ) => Promise<CreatedTask>;
+  restoreFromImports: () => Promise<{ restored: number; failed: number }>;
 };
 
 const KEPT_FOR_NON_ADMINS =
@@ -78,6 +81,7 @@ export function createTranscriptImportService({
   segments,
   tagSets,
   transcripts,
+  logger,
 }: {
   db: Db;
   tasks: TasksService;
@@ -86,6 +90,7 @@ export function createTranscriptImportService({
   segments: SegmentsService;
   tagSets: TagSetsService;
   transcripts: TranscriptsService;
+  logger: Logger;
 }): TranscriptImportService {
   async function importConfig(
     tx: Tx,
@@ -212,7 +217,35 @@ export function createTranscriptImportService({
     return { taskId, stage, author, credits, ...file, stats };
   }
 
+  async function restoreTask(taskId: string): Promise<void> {
+    const task = await tasks.get(taskId);
+    const text = await transcripts.latestImportText(taskId);
+    const { cues, config } = text === null ? { cues: [], config: null } : parseTranscript(text);
+    const speakerIds = new Set(cues.flatMap((cue) => cue.meta?.speakerId ?? []));
+    const { drafts } = segmentDrafts(cues, speakerIds);
+    const metadata = restoredMetadata(task.metadata, statedMetadata(config));
+    await db.transaction(async (tx) => {
+      const locked = await tasks.lock(tx, taskId);
+      await segments.restoreAttributes(tx, locked, drafts);
+      if (metadata) await tasks.restoreMetadata(tx, taskId, metadata);
+    });
+  }
+
   return {
+    restoreFromImports: async () => {
+      const outcome = { restored: 0, failed: 0 };
+      for (const taskId of await segments.taskIdsWithoutAttributes()) {
+        try {
+          await restoreTask(taskId);
+          outcome.restored += 1;
+        } catch (err) {
+          logger.warn({ err, taskId }, "could not restore values from the imported file");
+          outcome.failed += 1;
+        }
+      }
+      return outcome;
+    },
+
     importTranscript: async (scope, editor, { text, fileName, replaceExisting }) => {
       const parsed = parseOrReject(text);
       const settings = await projects.editorSettings(scope.task.projectId);

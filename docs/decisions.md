@@ -212,6 +212,13 @@ Format for new entries:
 
 ## Decided
 
+### D-071 — Segment values from the RSML file, task summaries and editable metadata
+
+- Date: 2026-12-11 · Status: decided (owner: keep the file's values, summarise them per task with min and max, drop them from verified segments, keep the footer and make it editable); the storage shape and edge rules below are Claude's, awaiting review
+- Context: InRichBench files put pipeline values on every cue's metadata line (`vad_conf`, `asr_conf`, …), and D-067 dropped them.
+- Decision: `segments.attributes` (json) keeps those pairs. A file writes them back on unverified segments only. Task responses carry `scores`, the mean, min and max of every numeric value over all segments, computed on read. `tasks.metadata` is now `json` so the footer keeps its order, and `PUT /tasks/:taskId/metadata` replaces it, under the same rules as other editor writes. Splitting or merging a segment drops its values. At start-up the API reads values and footer back from the latest imported file for segments that predate this.
+- Consequences: replaces D-067's "drops unknown keys" and its limits (now 100 keys, values to 1000 characters, empty values kept). Verifying keeps the values in the database, so unverifying brings them back in the file.
+
 ### D-070 — Math in the RSML preview, with MathJax served by the web app
 
 - Date: 2026-12-11 · Status: decided (owner)

@@ -119,6 +119,7 @@ export function createServices({
       segments,
       tagSets,
       transcripts,
+      logger,
     }),
     waveforms,
     workflow: createWorkflowService({

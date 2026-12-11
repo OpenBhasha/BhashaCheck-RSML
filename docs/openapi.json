@@ -4021,6 +4021,28 @@
                               "type": "string"
                             }
                           },
+                          "scores": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "mean": {
+                                  "type": "number"
+                                },
+                                "min": {
+                                  "type": "number"
+                                },
+                                "max": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": ["mean", "min", "max"],
+                              "additionalProperties": false
+                            }
+                          },
                           "audio": {
                             "type": "object",
                             "properties": {
@@ -4076,6 +4098,7 @@
                           "assignee",
                           "reviewer",
                           "metadata",
+                          "scores",
                           "audio",
                           "createdAt",
                           "updatedAt",
@@ -4278,6 +4301,28 @@
                             "type": "string"
                           }
                         },
+                        "scores": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["mean", "min", "max"],
+                            "additionalProperties": false
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -4333,6 +4378,7 @@
                         "assignee",
                         "reviewer",
                         "metadata",
+                        "scores",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -4682,6 +4728,28 @@
                             "type": "string"
                           }
                         },
+                        "scores": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["mean", "min", "max"],
+                            "additionalProperties": false
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -4737,6 +4805,7 @@
                         "assignee",
                         "reviewer",
                         "metadata",
+                        "scores",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -5072,6 +5141,28 @@
                             "type": "string"
                           }
                         },
+                        "scores": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["mean", "min", "max"],
+                            "additionalProperties": false
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -5127,6 +5218,7 @@
                         "assignee",
                         "reviewer",
                         "metadata",
+                        "scores",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -5339,6 +5431,279 @@
         }
       }
     },
+    "/tasks/{taskId}/metadata": {
+      "put": {
+        "tags": ["Tasks"],
+        "summary": "Replace the task's metadata pairs",
+        "description": "**Who:** Current stage's worker, project admin or super admin.",
+        "operationId": "putTasksTaskIdMetadata",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "metadata": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "pattern": "^[^\\s=#;[]([^=\\r\\n]*[^\\s=])?$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 1000,
+                      "pattern": "^[^\\r\\n]*$"
+                    }
+                  }
+                },
+                "required": ["metadata"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "task": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "projectId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "stage": {
+                          "type": "string",
+                          "enum": ["transcription", "verification"]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": ["unassigned", "assigned", "in_progress", "completed"]
+                        },
+                        "assignee": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["id", "name"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "reviewer": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["id", "name"],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "scores": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["mean", "min", "max"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "audio": {
+                          "type": "object",
+                          "properties": {
+                            "originalName": {
+                              "type": "string"
+                            },
+                            "mimeType": {
+                              "type": "string"
+                            },
+                            "sizeBytes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "durationMs": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": ["originalName", "mimeType", "sizeBytes", "durationMs"],
+                          "additionalProperties": false
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "completedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "projectId",
+                        "name",
+                        "stage",
+                        "status",
+                        "assignee",
+                        "reviewer",
+                        "metadata",
+                        "scores",
+                        "audio",
+                        "createdAt",
+                        "updatedAt",
+                        "completedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["task"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION: malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: account status, or you can see this but may not change it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: missing, or not visible to you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: the current state does not allow this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tasks/{taskId}/assign": {
       "post": {
         "tags": ["Workflow"],
@@ -5466,6 +5831,28 @@
                             "type": "string"
                           }
                         },
+                        "scores": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["mean", "min", "max"],
+                            "additionalProperties": false
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -5521,6 +5908,7 @@
                         "assignee",
                         "reviewer",
                         "metadata",
+                        "scores",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -5725,6 +6113,28 @@
                             "type": "string"
                           }
                         },
+                        "scores": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["mean", "min", "max"],
+                            "additionalProperties": false
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -5780,6 +6190,7 @@
                         "assignee",
                         "reviewer",
                         "metadata",
+                        "scores",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -5959,6 +6370,28 @@
                             "type": "string"
                           }
                         },
+                        "scores": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["mean", "min", "max"],
+                            "additionalProperties": false
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -6014,6 +6447,7 @@
                         "assignee",
                         "reviewer",
                         "metadata",
+                        "scores",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -6203,6 +6637,28 @@
                             "type": "string"
                           }
                         },
+                        "scores": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["mean", "min", "max"],
+                            "additionalProperties": false
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -6258,6 +6714,7 @@
                         "assignee",
                         "reviewer",
                         "metadata",
+                        "scores",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -6457,6 +6914,28 @@
                             "type": "string"
                           }
                         },
+                        "scores": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["mean", "min", "max"],
+                            "additionalProperties": false
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -6512,6 +6991,7 @@
                         "assignee",
                         "reviewer",
                         "metadata",
+                        "scores",
                         "audio",
                         "createdAt",
                         "updatedAt",
@@ -6691,6 +7171,28 @@
                             "type": "string"
                           }
                         },
+                        "scores": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "min": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            },
+                            "required": ["mean", "min", "max"],
+                            "additionalProperties": false
+                          }
+                        },
                         "audio": {
                           "type": "object",
                           "properties": {
@@ -6746,6 +7248,7 @@
                         "assignee",
                         "reviewer",
                         "metadata",
+                        "scores",
                         "audio",
                         "createdAt",
                         "updatedAt",

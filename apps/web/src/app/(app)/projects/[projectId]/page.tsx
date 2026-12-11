@@ -7,6 +7,7 @@ import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { errorMessage } from "@/components/forms";
 import { LoadingScreen } from "@/components/navigation";
+import { TaskInfoModal } from "@/components/taskInfoModal";
 import { TaskStageBadges } from "@/components/taskStatus";
 import { useToast } from "@/components/toasts";
 import type { ApiClient } from "@/lib/api/client";
@@ -18,9 +19,11 @@ import {
   applyTaskView,
   isFiltered,
   readTaskView,
+  TASK_SORTS,
   taskViewQuery,
   type TaskView,
 } from "@/lib/taskList";
+import { taskTitle } from "@/lib/taskText";
 import { TaskToolbar } from "./taskToolbar";
 import { UploadPanel } from "./uploadPanel";
 
@@ -77,7 +80,41 @@ function PersonSelect({
   );
 }
 
-function ManagedTaskTable({ project, tasks }: { project: Project; tasks: Task[] }) {
+type TableProps = { tasks: Task[]; sort: string; onInfo: (task: Task) => void };
+
+function TaskName({ task, sort, fallback }: { task: Task; sort: string; fallback?: string }) {
+  const subtitle = task.metadata.title ? task.name : fallback;
+  const score = TASK_SORTS[sort]?.value?.(task);
+  return (
+    <>
+      <Link href={`/tasks/${task.id}`} className="fw-semibold text-decoration-none">
+        {taskTitle(task)}
+      </Link>
+      {subtitle ? <div className="small muted">{subtitle}</div> : null}
+      {score === undefined ? null : (
+        <div className="small muted">
+          {TASK_SORTS[sort]?.label}: {score}
+        </div>
+      )}
+    </>
+  );
+}
+
+function InfoButton({ task, onInfo }: { task: Task; onInfo: (task: Task) => void }) {
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      title="Details"
+      aria-label={`Details of ${taskTitle(task)}`}
+      onClick={() => onInfo(task)}
+    >
+      <i className="bi bi-info-circle" />
+    </button>
+  );
+}
+
+function ManagedTaskTable({ project, tasks, sort, onInfo }: TableProps & { project: Project }) {
   const api = useApi();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -118,12 +155,7 @@ function ManagedTaskTable({ project, tasks }: { project: Project; tasks: Task[] 
             return (
               <tr key={task.id}>
                 <td>
-                  <Link href={`/tasks/${task.id}`} className="fw-semibold text-decoration-none">
-                    {task.name}
-                  </Link>
-                  <div className="small muted">
-                    {task.metadata.title ?? task.audio.originalName}
-                  </div>
+                  <TaskName task={task} sort={sort} fallback={task.audio.originalName} />
                 </td>
                 <td className="small">{formatDuration(task.audio.durationMs)}</td>
                 <td>
@@ -155,6 +187,7 @@ function ManagedTaskTable({ project, tasks }: { project: Project; tasks: Task[] 
                 </td>
                 <td>
                   <div className="row-actions">
+                    <InfoButton task={task} onInfo={onInfo} />
                     {task.status === "completed" ? (
                       <button
                         type="button"
@@ -194,7 +227,7 @@ function ManagedTaskTable({ project, tasks }: { project: Project; tasks: Task[] 
   );
 }
 
-function AssignedTaskTable({ tasks }: { tasks: Task[] }) {
+function AssignedTaskTable({ tasks, sort, onInfo }: TableProps) {
   return (
     <div className="panel-table">
       <table className="table">
@@ -210,10 +243,7 @@ function AssignedTaskTable({ tasks }: { tasks: Task[] }) {
           {tasks.map((task) => (
             <tr key={task.id}>
               <td>
-                <div className="fw-semibold">{task.name}</div>
-                {task.metadata.title ? (
-                  <div className="small muted">{task.metadata.title}</div>
-                ) : null}
+                <TaskName task={task} sort={sort} />
               </td>
               <td className="small">{formatDuration(task.audio.durationMs)}</td>
               <td>
@@ -221,6 +251,7 @@ function AssignedTaskTable({ tasks }: { tasks: Task[] }) {
               </td>
               <td>
                 <div className="row-actions">
+                  <InfoButton task={task} onInfo={onInfo} />
                   <Link href={`/tasks/${task.id}`} className="btn btn-sm btn-primary">
                     Open
                   </Link>
@@ -238,6 +269,9 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [view, setView] = useState(() => readTaskView(params));
+  const [infoId, setInfoId] = useState<string | null>(null);
+  const info = tasks.find((task) => task.id === infoId);
+  const onInfo = (task: Task) => setInfoId(task.id);
   const manage = project.access === "manage";
   const shown = applyTaskView(tasks, view);
   const show = (next: TaskView) => {
@@ -275,10 +309,11 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
       {shown.length === 0 ? (
         <div className="panel empty-state">No tasks match these filters.</div>
       ) : manage ? (
-        <ManagedTaskTable project={project} tasks={shown} />
+        <ManagedTaskTable project={project} tasks={shown} sort={view.sort} onInfo={onInfo} />
       ) : (
-        <AssignedTaskTable tasks={shown} />
+        <AssignedTaskTable tasks={shown} sort={view.sort} onInfo={onInfo} />
       )}
+      {info ? <TaskInfoModal task={info} onClose={() => setInfoId(null)} /> : null}
     </>
   );
 }

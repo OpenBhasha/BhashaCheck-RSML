@@ -1,4 +1,5 @@
 import type { Task } from "@bhashacheck/contracts";
+import { SCORE_LABELS } from "./taskText";
 
 export const NOBODY = "none";
 
@@ -32,6 +33,30 @@ function byNumber(label: string, key: string) {
   };
 }
 
+const STATS = ["mean", "min", "max"] as const;
+
+type TaskSort = {
+  label: string;
+  has: (task: Task) => boolean;
+  compare: (a: Task, b: Task) => number;
+  value?: (task: Task) => number | undefined;
+};
+
+const scoreSorts: Record<string, TaskSort> = Object.fromEntries(
+  Object.entries(SCORE_LABELS).flatMap(([key, label]) =>
+    STATS.map((stat) => {
+      const value = (task: Task) => task.scores[key]?.[stat];
+      const sort: TaskSort = {
+        label: `${label} (${stat})`,
+        has: (task) => value(task) !== undefined,
+        compare: (a, b) => (value(a) ?? 0) - (value(b) ?? 0),
+        value,
+      };
+      return [`${key}.${stat}`, sort];
+    }),
+  ),
+);
+
 const always = () => true;
 
 const STATUS_ORDER: Record<Task["status"], number> = {
@@ -41,7 +66,7 @@ const STATUS_ORDER: Record<Task["status"], number> = {
   completed: 3,
 };
 
-export const TASK_SORTS = {
+export const TASK_SORTS: Record<string, TaskSort> = {
   created: {
     label: "Date added",
     has: always,
@@ -72,10 +97,8 @@ export const TASK_SORTS = {
   speakers: byNumber("Speakers", "listed_speaker_count"),
   segments: byNumber("Segments", "segments"),
   speechRatio: byNumber("Speech ratio", "speech_ratio"),
-  asrConfidence: byNumber("ASR confidence", "mean_asr_conf"),
-  modelAgreement: byNumber("Model agreement", "mean_model_agreement"),
-  vadConfidence: byNumber("VAD confidence", "mean_vad_conf"),
-} as const;
+  ...scoreSorts,
+};
 
 export type TaskView = {
   search: string;
@@ -85,13 +108,9 @@ export type TaskView = {
   annotator: string;
   reviewer: string;
   metadata: Record<string, string>;
-  sort: keyof typeof TASK_SORTS;
+  sort: string;
   descending: boolean;
 };
-
-function isSort(value: string): value is TaskView["sort"] {
-  return Object.hasOwn(TASK_SORTS, value);
-}
 
 export function readTaskView(params: URLSearchParams): TaskView {
   const sort = params.get("sort") ?? "";
@@ -105,7 +124,7 @@ export function readTaskView(params: URLSearchParams): TaskView {
     metadata: Object.fromEntries(
       METADATA_FILTERS.map(({ key }) => [key, params.get(`meta.${key}`) ?? ""]),
     ),
-    sort: isSort(sort) ? sort : "created",
+    sort: Object.hasOwn(TASK_SORTS, sort) ? sort : "created",
     descending: params.get("order") === "desc",
   };
 }
@@ -159,7 +178,9 @@ export function metadataValues(tasks: readonly Task[], key: string): string[] {
 }
 
 export function applyTaskView(tasks: readonly Task[], view: TaskView): Task[] {
-  const { compare, has } = TASK_SORTS[view.sort];
+  const sort = TASK_SORTS[view.sort];
+  if (!sort) return tasks.filter((task) => matches(task, view));
+  const { compare, has } = sort;
   const direction = view.descending ? -1 : 1;
   return tasks
     .filter((task) => matches(task, view))

@@ -1,5 +1,8 @@
 import {
   languageCodeSchema,
+  MAX_METADATA_KEYS,
+  MAX_METADATA_VALUE_CHARS,
+  metadataKeySchema,
   type ProjectAccess,
   SPEAKER_GENDERS,
   type Speaker,
@@ -67,12 +70,26 @@ export function segmentDrafts(
   const drafts = cues.map((cue): SegmentDraft => {
     const base = { startMs: cue.startMs, endMs: cue.endMs, rsml: cue.text };
     if (!cue.meta) {
-      return { ...base, speakerId: "default", verified: false, flagged: false, note: "" };
+      return {
+        ...base,
+        speakerId: "default",
+        verified: false,
+        flagged: false,
+        note: "",
+        attributes: {},
+      };
     }
-    const { speakerId, verified, flagged, note } = cue.meta;
+    const { speakerId, verified, flagged, note, attributes } = cue.meta;
     const known = speakerId === null || speakerIds.has(speakerId);
     if (!known) unknownSpeakers += 1;
-    return { ...base, speakerId: known ? speakerId : null, verified, flagged, note };
+    return {
+      ...base,
+      speakerId: known ? speakerId : null,
+      verified,
+      flagged,
+      note,
+      attributes,
+    };
   });
   return { drafts, unknownSpeakers };
 }
@@ -85,17 +102,25 @@ export function statedCodeMixLanguage(config: ParsedConfig): StatedLanguage | nu
   return language === undefined ? null : { stated: true, language };
 }
 
-const MAX_METADATA_KEYS = 50;
-const MAX_METADATA_KEY_CHARS = 64;
-const MAX_METADATA_VALUE_CHARS = 500;
-
 export function statedMetadata(config: ParsedConfig | null): Record<string, string> | null {
   if (!config?.metadata) return null;
   const entries = Object.entries(config.metadata)
-    .filter(([key, value]) => key && key.length <= MAX_METADATA_KEY_CHARS && value)
+    .filter(([key]) => metadataKeySchema.safeParse(key).success)
     .slice(0, MAX_METADATA_KEYS)
     .map(([key, value]) => [key, value.slice(0, MAX_METADATA_VALUE_CHARS)] as const);
   return Object.fromEntries(entries);
+}
+
+export function restoredMetadata(
+  current: Record<string, string>,
+  stated: Record<string, string> | null,
+): Record<string, string> | null {
+  if (!stated) return null;
+  const entries = Object.entries(current);
+  const sameEntries =
+    entries.length === Object.keys(stated).length &&
+    entries.every(([key, value]) => stated[key] === value);
+  return entries.length === 0 || sameEntries ? stated : null;
 }
 
 export function plural(count: number, one: string, many: string): string {

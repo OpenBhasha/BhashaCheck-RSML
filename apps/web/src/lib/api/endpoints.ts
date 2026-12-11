@@ -37,6 +37,7 @@ import {
   type TaskUploadRequest,
   type TranscriptImportRequest,
   type TransitionRequest,
+  type UpdateTaskMetadataRequest,
   transcriptImportResponseSchema,
   taskUploadResponseSchema,
   type UpdateProjectRequest,
@@ -133,6 +134,8 @@ export const tasksApi = {
     api.request("GET", `/tasks/${taskId}/audio`, { schema: audioAccessResponseSchema }),
   rename: (api: ApiClient, taskId: string, name: string) =>
     api.request("PATCH", `/tasks/${taskId}`, { body: { name }, schema: taskResponseSchema }),
+  updateMetadata: (api: ApiClient, taskId: string, input: UpdateTaskMetadataRequest) =>
+    api.request("PUT", `/tasks/${taskId}/metadata`, { body: input, schema: taskResponseSchema }),
   remove: (api: ApiClient, taskId: string) => api.send("DELETE", `/tasks/${taskId}`),
   assign: (api: ApiClient, taskId: string, userId: string | null) =>
     api.request("POST", `/tasks/${taskId}/assign`, {

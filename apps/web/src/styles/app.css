@@ -1967,3 +1967,57 @@ kbd {
 .panel-table td .form-select {
   min-width: 150px;
 }
+
+.info-modal {
+  width: 640px;
+}
+
+.info-heading {
+  font-size: 14px;
+  margin: 16px 0 8px;
+}
+
+.info-list {
+  margin: 0;
+  font-size: 13px;
+}
+
+.info-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  padding: 3px 0;
+}
+
+.info-list dt {
+  font-weight: 500;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.info-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.info-scores {
+  font-size: 13px;
+}
+
+.info-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.info-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.task-head-name {
+  font-size: 12px;
+  color: var(--muted);
+}

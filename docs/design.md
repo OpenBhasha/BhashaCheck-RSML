@@ -120,7 +120,7 @@ tasks              id, project_id → projects cascade, name,
                    assignee_id → users null (the annotator), reviewer_id → users null,
                    audio_storage_key, audio_original_name, audio_mime_type, audio_size_bytes bigint, audio_duration_ms,
                    audio_peaks_key null (D-060),
-                   next_speaker_id int 1, metadata jsonb '{}' (D-067), created_by → users, created_at, updated_at, completed_at null
+                   next_speaker_id int 1, metadata json '{}' (D-067, D-071), created_by → users, created_at, updated_at, completed_at null
                    check: the current stage's worker is set exactly when status <> 'unassigned'
                    check: status = 'completed' only in verification
                    idx(project_id, status), idx(assignee_id, status), idx(reviewer_id, status)
@@ -128,7 +128,7 @@ tasks              id, project_id → projects cascade, name,
 speakers           (task_id → tasks cascade, id int) pk, gender('male'|'female'|'other'|'unspecified'), language null
 
 segments           id, task_id → tasks cascade, start_ms, end_ms, rsml text '', speaker_id int null,
-                   verified bool, flagged bool, note text '', updated_by → users, updated_at
+                   verified bool, flagged bool, note text '', attributes json null '{}' (D-071), updated_by → users, updated_at
                    fk(task_id, speaker_id) → speakers(task_id, id) no action (D-041)
                    check(start_ms >= 0 and end_ms - start_ms >= 20)    idx(task_id, start_ms, id)
 
@@ -243,9 +243,9 @@ Every project in a response carries `access` (`manage` | `annotate` | `review`) 
 | POST   | `/tasks/:taskId/send-back`                              | reviewer/admin/SA | `{message?}`; verification → transcription, assigned to the same annotator; commits a version (D-062)                                                                                                                                                                                                                   |
 | POST   | `/tasks/:taskId/reopen`                                 | admin/SA          | `completed` → verification `assigned`, same reviewer                                                                                                                                                                                                                                                                    |
 
-A task response carries `{id, projectId, name, stage, status, assignee: {id, name} | null, reviewer: {id, name} | null, audio: {originalName, mimeType, sizeBytes, durationMs}, metadata: {key: value}, createdAt, updatedAt, completedAt}`.
+A task response carries `{id, projectId, name, stage, status, assignee: {id, name} | null, reviewer: {id, name} | null, audio: {originalName, mimeType, sizeBytes, durationMs}, metadata: {key: value}, scores: {key: {mean, min, max}}, createdAt, updatedAt, completedAt}`.
 
-`metadata` is the `[metadata]` section of the task's transcript file (D-067): kept when the task is created with a transcript, and replaced when an admin imports a file that has one. At most 50 keys, with values cut to 500 characters. The project page filters and sorts by it in the browser.
+`metadata` is the `[metadata]` section of the task's transcript file (D-067): kept when the task is created with a transcript, and replaced when an admin imports a file that has one. At most 100 keys, with values cut to 1000 characters; the order is kept, and `PUT /tasks/:taskId/metadata` edits it. `scores` summarises the numeric values on the segments' metadata lines (D-071). The project page filters and sorts by both in the browser.
 
 Illegal transitions return 409. Reassigning an in-progress stage resets it to `assigned`; a completed task must be reopened before its people change. Editor writes: the current stage's worker's first write on an `assigned` task moves it to `in_progress` (D-053, proposed); a `completed` task refuses writes with 409 until it's reopened (decided); anyone else who can see the task gets 403.
 
@@ -267,6 +267,7 @@ Speakers, segments and revisions ✅ implemented (D-053). Import, export, insigh
 | GET            | `/tasks/:taskId/revisions?cursor=`                   | task-wide activity, paginated                                                                                                                              |
 | GET            | `/tasks/:taskId/versions`                            | `{versions}`, newest first (D-062)                                                                                                                         |
 | GET            | `/tasks/:taskId/versions/:number`                    | `{version, download: {url, expiresAt}}`, a signed link named `<task>-v0003.rsml`                                                                           |
+| PUT            | `/tasks/:taskId/metadata`                            | `{metadata}` replaces the `[metadata]` pairs → `{task}`; editor write rules (D-071)                                                                        |
 | POST           | `/tasks/:taskId/transcript-import`                   | `{text, fileName?, replaceExisting}` → `{segmentsImported, configApplied, configError?, warnings}`; saves the file as an `imported` version (D-059, D-064) |
 | GET            | `/tasks/:taskId/export`                              | the current transcript as an `.rsml` attachment (D-068)                                                                                                    |
 | POST           | `/tasks/:taskId/segmentation-jobs`                   | `{replaceExisting}` → 202 `Job`                                                                                                                            |

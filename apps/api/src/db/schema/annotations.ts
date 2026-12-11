@@ -7,6 +7,7 @@ import {
   foreignKey,
   index,
   integer,
+  json,
   jsonb,
   pgEnum,
   pgTable,
@@ -52,6 +53,7 @@ export const segments = pgTable(
     verified: boolean().notNull().default(false),
     flagged: boolean().notNull().default(false),
     note: text().notNull().default(""),
+    attributes: json().$type<Record<string, string>>().default({}),
     updatedBy: uuid()
       .notNull()
       .references(() => users.id),

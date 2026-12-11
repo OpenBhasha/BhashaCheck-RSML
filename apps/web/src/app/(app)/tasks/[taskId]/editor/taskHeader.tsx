@@ -2,6 +2,7 @@ import type { TaskDetailResponse } from "@bhashacheck/contracts";
 import Link from "next/link";
 import { useState } from "react";
 import { TaskStageBadges } from "@/components/taskStatus";
+import { taskTitle } from "@/lib/taskText";
 import { CommitModal, type CommitPrompt } from "./commitModal";
 import type { Transition } from "./useEditorActions";
 
@@ -64,11 +65,13 @@ export function TaskHeader({
   userId,
   onTransition,
   onOpenHistory,
+  onOpenInfo,
 }: {
   detail: TaskDetailResponse;
   userId: string;
   onTransition: (transition: Transition, message?: string) => Promise<boolean>;
   onOpenHistory: () => void;
+  onOpenInfo: () => void;
 }) {
   const { task, project } = detail;
   const [busy, setBusy] = useState(false);
@@ -92,7 +95,8 @@ export function TaskHeader({
         <Link href={`/projects/${project.id}`} className="small text-decoration-none">
           <i className="bi bi-arrow-left" aria-hidden="true" /> {project.name}
         </Link>
-        <h2>{task.name}</h2>
+        <h2>{taskTitle(task)}</h2>
+        {task.metadata.title ? <div className="task-head-name">{task.name}</div> : null}
       </div>
       <TaskStageBadges task={task} />
       <div className="task-head-people">
@@ -100,6 +104,14 @@ export function TaskHeader({
         <div>Reviewer: {task.reviewer?.name ?? "not assigned"}</div>
       </div>
       <div className="task-head-actions">
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-secondary"
+          title="Everything about this task, including its metadata"
+          onClick={onOpenInfo}
+        >
+          <i className="bi bi-info-circle" aria-hidden="true" /> Info
+        </button>
         <button
           type="button"
           className="btn btn-sm btn-outline-secondary"

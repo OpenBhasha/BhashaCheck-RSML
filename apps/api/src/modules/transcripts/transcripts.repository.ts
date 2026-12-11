@@ -20,6 +20,19 @@ export async function findLatestVersion(
   return latest;
 }
 
+export async function findLatestImportKey(
+  executor: Executor,
+  taskId: string,
+): Promise<string | undefined> {
+  const [latest] = await executor
+    .select({ storageKey: transcriptVersions.storageKey })
+    .from(transcriptVersions)
+    .where(and(eq(transcriptVersions.taskId, taskId), eq(transcriptVersions.event, "imported")))
+    .orderBy(desc(transcriptVersions.number))
+    .limit(1);
+  return latest?.storageKey;
+}
+
 export async function insertVersion(executor: Executor, values: NewVersion): Promise<VersionRow> {
   return single(await executor.insert(transcriptVersions).values(values).returning());
 }

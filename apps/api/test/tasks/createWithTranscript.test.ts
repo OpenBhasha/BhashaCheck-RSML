@@ -159,7 +159,7 @@ describe("creating a task with its transcript", () => {
     const res = await create({ transcript: { fileName: "lecture_01.rsml", text } });
     expect(res.status).toBe(201);
     const { task, transcript } = createTaskResponseSchema.parse(res.body);
-    expect(task.metadata).toEqual({ channel: "NPTEL", speech_style: "spontaneous" });
+    expect(task.metadata).toEqual({ channel: "NPTEL", speech_style: "spontaneous", blank: "" });
     expect(transcript?.warnings).toEqual([]);
 
     await request(ctx.app)
