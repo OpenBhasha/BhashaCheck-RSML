@@ -1,10 +1,12 @@
 import { type Task, TASK_STAGES, TASK_STATUSES } from "@bhashacheck/contracts";
 import { TASK_STAGE_LABELS, TASK_STATUS_LABELS } from "@/lib/labels";
 import {
-  LENGTH_FILTERS,
+  CONFIDENCE_FILTERS,
+  DURATION_FILTERS,
   METADATA_FILTERS,
   metadataValues,
   NOBODY,
+  SCORE_COLUMNS,
   TASK_SORTS,
   type TaskView,
 } from "@/lib/taskList";
@@ -88,12 +90,30 @@ export function TaskToolbar({
         onChange={(status) => onChange({ status })}
       />
       <Select
-        label="Length"
-        all="Any length"
-        value={view.length}
-        options={Object.entries(LENGTH_FILTERS).map(([key, range]) => [key, range.label])}
-        onChange={(length) => onChange({ length })}
+        label="Duration"
+        all="Any duration"
+        value={view.duration}
+        options={Object.entries(DURATION_FILTERS).map(([key, range]) => [key, range.label])}
+        onChange={(duration) => onChange({ duration })}
       />
+      {SCORE_COLUMNS.map(({ key, label }) => {
+        const selected = view.scores[key] ?? "";
+        if (!selected && !tasks.some((task) => task.scores[key])) return null;
+        const name = key === "model_agreement" ? "model agreement" : `${label} confidence`;
+        return (
+          <Select
+            key={key}
+            label={name}
+            all={`Any ${name}`}
+            value={selected}
+            options={Object.entries(CONFIDENCE_FILTERS).map(([bucket, range]) => [
+              bucket,
+              `${label} ${range.label}`,
+            ])}
+            onChange={(value) => onChange({ scores: { ...view.scores, [key]: value } })}
+          />
+        );
+      })}
       {manage ? (
         <>
           <Select

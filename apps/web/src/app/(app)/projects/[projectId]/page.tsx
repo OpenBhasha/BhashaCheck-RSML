@@ -19,6 +19,7 @@ import {
   applyTaskView,
   isFiltered,
   readTaskView,
+  SCORE_COLUMNS,
   TASK_SORTS,
   taskViewQuery,
   type TaskView,
@@ -80,11 +81,58 @@ function PersonSelect({
   );
 }
 
-type TableProps = { tasks: Task[]; sort: string; onInfo: (task: Task) => void };
+type TableProps = {
+  tasks: Task[];
+  view: TaskView;
+  onSort: (patch: Pick<TaskView, "sort" | "descending">) => void;
+  onInfo: (task: Task) => void;
+};
+
+function SortHeader({
+  label,
+  sort,
+  view,
+  onSort,
+}: Pick<TableProps, "view" | "onSort"> & { label: string; sort: string }) {
+  const active = view.sort === sort;
+  const order = view.descending ? "descending" : "ascending";
+  return (
+    <th aria-sort={active ? order : "none"}>
+      <button
+        type="button"
+        className="sort-header"
+        onClick={() => onSort({ sort, descending: active && !view.descending })}
+      >
+        {label}
+        {active ? (
+          <i className={view.descending ? "bi bi-arrow-down" : "bi bi-arrow-up"} aria-hidden />
+        ) : null}
+      </button>
+    </th>
+  );
+}
+
+function scoreColumns(tasks: readonly Task[]) {
+  return SCORE_COLUMNS.filter(({ key }) => tasks.some((task) => task.scores[key]));
+}
+
+function TaskHeadings({ tasks, view, onSort }: Pick<TableProps, "tasks" | "view" | "onSort">) {
+  return (
+    <>
+      <SortHeader label="Task" sort="title" view={view} onSort={onSort} />
+      <SortHeader label="Duration" sort="duration" view={view} onSort={onSort} />
+      {scoreColumns(tasks).map(({ key, label }) => (
+        <SortHeader key={key} label={label} sort={`${key}.mean`} view={view} onSort={onSort} />
+      ))}
+      <SortHeader label="Stage" sort="status" view={view} onSort={onSort} />
+    </>
+  );
+}
 
 function TaskName({ task, sort, fallback }: { task: Task; sort: string; fallback?: string }) {
   const subtitle = task.metadata.title ? task.name : fallback;
-  const score = TASK_SORTS[sort]?.value?.(task);
+  const inColumn = SCORE_COLUMNS.some(({ key }) => sort === `${key}.mean`);
+  const score = inColumn ? undefined : TASK_SORTS[sort]?.value?.(task);
   return (
     <>
       <Link href={`/tasks/${task.id}`} className="fw-semibold text-decoration-none">
@@ -114,7 +162,42 @@ function InfoButton({ task, onInfo }: { task: Task; onInfo: (task: Task) => void
   );
 }
 
-function ManagedTaskTable({ project, tasks, sort, onInfo }: TableProps & { project: Project }) {
+function TaskCells({
+  task,
+  tasks,
+  sort,
+  fallback,
+}: {
+  task: Task;
+  tasks: readonly Task[];
+  sort: string;
+  fallback?: string;
+}) {
+  return (
+    <>
+      <td className="task-name-cell">
+        <TaskName task={task} sort={sort} fallback={fallback} />
+      </td>
+      <td className="small">{formatDuration(task.audio.durationMs)}</td>
+      {scoreColumns(tasks).map(({ key }) => (
+        <td key={key} className="small">
+          {task.scores[key]?.mean.toFixed(3) ?? "—"}
+        </td>
+      ))}
+      <td>
+        <TaskStageBadges task={task} />
+      </td>
+    </>
+  );
+}
+
+function ManagedTaskTable({
+  project,
+  tasks,
+  view,
+  onSort,
+  onInfo,
+}: TableProps & { project: Project }) {
   const api = useApi();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -141,9 +224,7 @@ function ManagedTaskTable({ project, tasks, sort, onInfo }: TableProps & { proje
       <table className="table">
         <thead>
           <tr>
-            <th>Task</th>
-            <th>Length</th>
-            <th>Stage</th>
+            <TaskHeadings tasks={tasks} view={view} onSort={onSort} />
             <th>Annotator</th>
             <th>Reviewer</th>
             <th />
@@ -154,13 +235,12 @@ function ManagedTaskTable({ project, tasks, sort, onInfo }: TableProps & { proje
             const busy = mutation.isPending && mutation.variables.task.id === task.id;
             return (
               <tr key={task.id}>
-                <td>
-                  <TaskName task={task} sort={sort} fallback={task.audio.originalName} />
-                </td>
-                <td className="small">{formatDuration(task.audio.durationMs)}</td>
-                <td>
-                  <TaskStageBadges task={task} />
-                </td>
+                <TaskCells
+                  task={task}
+                  tasks={tasks}
+                  sort={view.sort}
+                  fallback={task.audio.originalName}
+                />
                 <td>
                   <PersonSelect
                     label={`Annotator for ${task.name}`}
@@ -227,28 +307,20 @@ function ManagedTaskTable({ project, tasks, sort, onInfo }: TableProps & { proje
   );
 }
 
-function AssignedTaskTable({ tasks, sort, onInfo }: TableProps) {
+function AssignedTaskTable({ tasks, view, onSort, onInfo }: TableProps) {
   return (
     <div className="panel-table">
       <table className="table">
         <thead>
           <tr>
-            <th>Task</th>
-            <th>Length</th>
-            <th>Stage</th>
+            <TaskHeadings tasks={tasks} view={view} onSort={onSort} />
             <th />
           </tr>
         </thead>
         <tbody>
           {tasks.map((task) => (
             <tr key={task.id}>
-              <td>
-                <TaskName task={task} sort={sort} />
-              </td>
-              <td className="small">{formatDuration(task.audio.durationMs)}</td>
-              <td>
-                <TaskStageBadges task={task} />
-              </td>
+              <TaskCells task={task} tasks={tasks} sort={view.sort} />
               <td>
                 <div className="row-actions">
                   <InfoButton task={task} onInfo={onInfo} />
@@ -280,6 +352,9 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
     window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
   };
 
+  const onSort = (patch: Pick<TaskView, "sort" | "descending">) => show({ ...view, ...patch });
+  const table = { tasks: shown, view, onSort, onInfo };
+
   return (
     <>
       <TaskToolbar
@@ -309,9 +384,9 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
       {shown.length === 0 ? (
         <div className="panel empty-state">No tasks match these filters.</div>
       ) : manage ? (
-        <ManagedTaskTable project={project} tasks={shown} sort={view.sort} onInfo={onInfo} />
+        <ManagedTaskTable project={project} {...table} />
       ) : (
-        <AssignedTaskTable tasks={shown} sort={view.sort} onInfo={onInfo} />
+        <AssignedTaskTable {...table} />
       )}
       {info ? <TaskInfoModal task={info} onClose={() => setInfoId(null)} /> : null}
     </>

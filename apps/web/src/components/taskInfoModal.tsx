@@ -13,7 +13,7 @@ function Facts({ task }: { task: Task }) {
   const facts = [
     ["Task", task.name],
     ["File", task.audio.originalName],
-    ["Length", formatDuration(task.audio.durationMs)],
+    ["Duration", formatDuration(task.audio.durationMs)],
     ["Size", formatBytes(task.audio.sizeBytes)],
     ["Stage", `${TASK_STAGE_LABELS[task.stage]}, ${TASK_STATUS_LABELS[task.status]}`],
     ["Annotator", task.assignee?.name ?? "not assigned"],

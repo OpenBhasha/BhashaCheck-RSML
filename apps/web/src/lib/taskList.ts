@@ -3,11 +3,31 @@ import { SCORE_LABELS } from "./taskText";
 
 export const NOBODY = "none";
 
-export const LENGTH_FILTERS = {
-  short: { label: "Under 15 min", minMs: 0, maxMs: 15 * 60_000 },
-  medium: { label: "15–60 min", minMs: 15 * 60_000, maxMs: 60 * 60_000 },
-  long: { label: "Over 60 min", minMs: 60 * 60_000, maxMs: Infinity },
+const minutes = (count: number) => count * 60_000;
+
+export const DURATION_FILTERS = {
+  under5: { label: "Under 5 min", min: 0, max: minutes(5) },
+  to15: { label: "5–15 min", min: minutes(5), max: minutes(15) },
+  to30: { label: "15–30 min", min: minutes(15), max: minutes(30) },
+  to45: { label: "30–45 min", min: minutes(30), max: minutes(45) },
+  to60: { label: "45–60 min", min: minutes(45), max: minutes(60) },
+  to90: { label: "60–90 min", min: minutes(60), max: minutes(90) },
+  over90: { label: "Over 90 min", min: minutes(90), max: Infinity },
 } as const;
+
+export const CONFIDENCE_FILTERS = {
+  under80: { label: "below 0.80", min: 0, max: 0.8 },
+  to85: { label: "0.80–0.85", min: 0.8, max: 0.85 },
+  to90: { label: "0.85–0.90", min: 0.85, max: 0.9 },
+  to95: { label: "0.90–0.95", min: 0.9, max: 0.95 },
+  over95: { label: "0.95 and above", min: 0.95, max: Infinity },
+} as const;
+
+export const SCORE_COLUMNS = [
+  { key: "asr_conf", label: "ASR" },
+  { key: "vad_conf", label: "VAD" },
+  { key: "model_agreement", label: "Agreement" },
+] as const;
 
 const byText = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
@@ -83,8 +103,8 @@ export const TASK_SORTS: Record<string, TaskSort> = {
     has: (task: Task) => Boolean(task.metadata.title),
     compare: (a: Task, b: Task) => byText(a.metadata.title ?? "", b.metadata.title ?? ""),
   },
-  length: {
-    label: "Length",
+  duration: {
+    label: "Duration",
     has: always,
     compare: (a: Task, b: Task) => a.audio.durationMs - b.audio.durationMs,
   },
@@ -104,10 +124,11 @@ export type TaskView = {
   search: string;
   stage: string;
   status: string;
-  length: string;
+  duration: string;
   annotator: string;
   reviewer: string;
   metadata: Record<string, string>;
+  scores: Record<string, string>;
   sort: string;
   descending: boolean;
 };
@@ -118,11 +139,14 @@ export function readTaskView(params: URLSearchParams): TaskView {
     search: params.get("search") ?? "",
     stage: params.get("stage") ?? "",
     status: params.get("status") ?? "",
-    length: params.get("length") ?? "",
+    duration: params.get("duration") ?? "",
     annotator: params.get("annotator") ?? "",
     reviewer: params.get("reviewer") ?? "",
     metadata: Object.fromEntries(
       METADATA_FILTERS.map(({ key }) => [key, params.get(`meta.${key}`) ?? ""]),
+    ),
+    scores: Object.fromEntries(
+      SCORE_COLUMNS.map(({ key }) => [key, params.get(`score.${key}`) ?? ""]),
     ),
     sort: Object.hasOwn(TASK_SORTS, sort) ? sort : "created",
     descending: params.get("order") === "desc",
@@ -130,10 +154,13 @@ export function readTaskView(params: URLSearchParams): TaskView {
 }
 
 export function taskViewQuery(view: TaskView): string {
-  const { sort, descending, metadata, ...filters } = view;
+  const { sort, descending, metadata, scores, ...filters } = view;
   const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
   for (const [key, value] of Object.entries(metadata)) {
     if (value) params.set(`meta.${key}`, value);
+  }
+  for (const [key, value] of Object.entries(scores)) {
+    if (value) params.set(`score.${key}`, value);
   }
   if (sort !== "created") params.set("sort", sort);
   if (descending) params.set("order", "desc");
@@ -141,10 +168,17 @@ export function taskViewQuery(view: TaskView): string {
 }
 
 export function isFiltered(view: TaskView): boolean {
-  const { search, stage, status, length, annotator, reviewer, metadata } = view;
-  return [search, stage, status, length, annotator, reviewer, ...Object.values(metadata)].some(
-    Boolean,
-  );
+  const { search, stage, status, duration, annotator, reviewer, metadata, scores } = view;
+  return [
+    search,
+    stage,
+    status,
+    duration,
+    annotator,
+    reviewer,
+    ...Object.values(metadata),
+    ...Object.values(scores),
+  ].some(Boolean);
 }
 
 function matchesPerson(person: Task["assignee"], wanted: string): boolean {
@@ -152,9 +186,13 @@ function matchesPerson(person: Task["assignee"], wanted: string): boolean {
   return wanted === NOBODY ? person === null : person?.id === wanted;
 }
 
-function matchesLength(ms: number, wanted: string): boolean {
-  const range = Object.entries(LENGTH_FILTERS).find(([key]) => key === wanted)?.[1];
-  return !range || (ms >= range.minMs && ms < range.maxMs);
+function inBucket(
+  value: number | undefined,
+  buckets: Record<string, { min: number; max: number }>,
+  wanted: string,
+): boolean {
+  const range = buckets[wanted];
+  return !range || (value !== undefined && value >= range.min && value < range.max);
 }
 
 function matches(task: Task, view: TaskView): boolean {
@@ -164,7 +202,10 @@ function matches(task: Task, view: TaskView): boolean {
     text.includes(search) &&
     (!view.stage || task.stage === view.stage) &&
     (!view.status || task.status === view.status) &&
-    matchesLength(task.audio.durationMs, view.length) &&
+    inBucket(task.audio.durationMs, DURATION_FILTERS, view.duration) &&
+    Object.entries(view.scores).every(([key, wanted]) =>
+      inBucket(task.scores[key]?.mean, CONFIDENCE_FILTERS, wanted),
+    ) &&
     matchesPerson(task.assignee, view.annotator) &&
     matchesPerson(task.reviewer, view.reviewer) &&
     Object.entries(view.metadata).every(([key, value]) => !value || task.metadata[key] === value)
