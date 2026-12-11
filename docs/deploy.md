@@ -112,14 +112,14 @@ On boot, the API runs pending migrations and then seeds the super admin (D-038).
 
 ## 3. Web application
 
-| Setting         | Value                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Source          | same repository and branch                                                                                               |
-| Build type      | Dockerfile                                                                                                               |
-| Dockerfile path | `apps/web/Dockerfile`                                                                                                    |
-| Build context   | `.` (repository root)                                                                                                    |
-| Watch paths     | `apps/web/**`, `packages/**`, `vendor/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` |
-| Domain          | `app.<domain>` → container port **3000**, HTTPS on                                                                       |
+| Setting         | Value                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Source          | same repository and branch                                                                                                                                   |
+| Build type      | Dockerfile                                                                                                                                                   |
+| Dockerfile path | `apps/web/Dockerfile`                                                                                                                                        |
+| Build context   | `.` (repository root)                                                                                                                                        |
+| Watch paths     | `apps/web/**`, `docs/api.md`, `docs/openapi.json`, `packages/**`, `vendor/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` |
+| Domain          | `app.<domain>` → container port **3000**, HTTPS on                                                                                                           |
 
 Environment variables:
 
@@ -133,7 +133,7 @@ Environment variables:
 2. Open `https://app.<domain>`, sign in with the super admin credentials, and change the password under _Profile_.
 3. Register a second account in a private window, then approve it under _Users_.
 4. Create a project, add that account as an annotator, upload a recording, and assign it. Sign in as the annotator, open the task and play the audio. If the upload fails at "Uploading", the bucket's CORS rule is missing or names the wrong origin.
-5. **Watch paths:** push a commit that only touches `docs/` and confirm neither app redeploys. Then push one that only touches `apps/web/` and confirm only the web app redeploys.
+5. **Watch paths:** push a commit that only touches `docs/design.md` and confirm neither app redeploys. Then push one that only touches `apps/web/` and confirm only the web app redeploys.
 
 ## 5. Later
 

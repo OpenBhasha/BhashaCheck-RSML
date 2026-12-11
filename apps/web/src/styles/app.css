@@ -1798,3 +1798,79 @@ kbd {
   padding: 0;
   font-size: 13px;
 }
+
+.docs {
+  display: block;
+  flex: none;
+}
+
+.docs-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.docs-header nav {
+  display: flex;
+  gap: 18px;
+}
+
+.docs h1 {
+  font-size: 26px;
+}
+
+.docs h2 {
+  font-size: 20px;
+  margin-top: 32px;
+}
+
+.docs h3 {
+  font-size: 16px;
+  margin-top: 22px;
+}
+
+.docs h4 {
+  font-size: 13px;
+  font-weight: 650;
+  margin-top: 14px;
+}
+
+.docs table {
+  font-size: 14px;
+}
+
+.docs pre {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.docs-endpoint {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+
+.docs-endpoint summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.docs-endpoint summary > * {
+  margin-right: 10px;
+}
+
+.docs-method {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-ink);
+}

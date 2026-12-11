@@ -212,6 +212,13 @@ Format for new entries:
 
 ## Decided
 
+### D-066 — Public API docs pages in the web app
+
+- Date: 2026-12-11 · Status: decided (owner)
+- Context: the API needed readable documentation that can be opened without an account.
+- Decision: the web app serves public pages at `/docs` and `/docs/reference` from `docs/api.md` and `docs/openapi.json`, for now; they may move to RichSpeech later. `docs/security-audit.md` stays in the repository only. Its findings are not being fixed now.
+- Consequences: the web image carries the two docs files, and the web app's watch paths include them (add them in Dokploy). The pages use a small markdown renderer for the subset `api.md` uses, so no dependency was added. `openapi.json` was generated once from the contracts schemas and is not regenerated automatically. Like the rest of the app, the pages ask search engines not to index them.
+
 ### D-065 — Ship rsml 3.5.0 inside the repo until it is on npm
 
 - Date: 2026-12-02 · Status: decided (owner)

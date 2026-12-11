@@ -7,5 +7,7 @@
 !**/.env.example
 .git
 .github
-docs
+docs/*
+!docs/api.md
+!docs/openapi.json
 **/*.tsbuildinfo

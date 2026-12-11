@@ -379,6 +379,7 @@ From phase 3 onward, work ships as **vertical slices** (D-047): each backend pha
 - Next.js 16 App Router; signed-in pages render on the client because the refresh cookie lives on the API host (D-045, D-049).
 - Talks to the API only through `src/lib/api` (REST + JSON; Bearer access token; refresh cookie for `/auth/*`). Audio will stream from signed storage URLs; VAD progress is polled.
 - UI is a faithful port of Lite with Bootstrap 5 (D-046); data via TanStack Query; forms via react-hook-form + contracts schemas (D-048).
+- Public API docs, no sign-in: `/docs`, `/docs/reference` and `/docs/openapi.json`, rendered from `docs/api.md` and `docs/openapi.json` (D-066).
 - Deployment: `docs/deploy.md` (Dokploy, `app.<domain>` + `api.<domain>`, watch paths).
 
 ---

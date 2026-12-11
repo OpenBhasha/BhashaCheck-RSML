@@ -60,6 +60,9 @@ export default function LoginPage() {
       <p className="alt-action">
         New here? <Link href="/register">Create an account</Link>
       </p>
+      <p className="alt-action">
+        <Link href="/docs">API docs</Link>
+      </p>
     </AuthCard>
   );
 }
