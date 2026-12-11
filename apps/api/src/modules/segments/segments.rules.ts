@@ -5,6 +5,7 @@ import {
   type SegmentSnapshot,
   type UpdateSegmentRequest,
 } from "@bhashacheck/contracts";
+import { spokenWords, wordErrors } from "@bhashacheck/rsml-format";
 import { RuleViolationError } from "../../lib/errors";
 
 export function clampTime(ms: number, durationMs: number): number {
@@ -94,4 +95,19 @@ export function assertSplitPoint(segment: SegmentSnapshot, atMs: number): void {
       `Split more than ${MIN_SEGMENT_MS} ms inside the segment, so both halves keep some audio`,
     );
   }
+}
+
+export function wordStats(rsml: string, draftRsml: string | null) {
+  const words = spokenWords(rsml);
+  const draft = draftRsml === null ? null : spokenWords(draftRsml);
+  return {
+    words: words.length,
+    draftRsml,
+    draftWords: draft?.length ?? null,
+    wordErrors: draft ? wordErrors(words, draft) : null,
+  };
+}
+
+export function mergeDrafts(first: string | null, second: string | null): string | null {
+  return first === null || second === null ? null : joinNonEmpty([first, second], " ");
 }

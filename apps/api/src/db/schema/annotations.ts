@@ -54,6 +54,10 @@ export const segments = pgTable(
     flagged: boolean().notNull().default(false),
     note: text().notNull().default(""),
     attributes: json().$type<Record<string, string>>().default({}),
+    words: integer(),
+    draftRsml: text(),
+    draftWords: integer(),
+    wordErrors: integer(),
     updatedBy: uuid()
       .notNull()
       .references(() => users.id),

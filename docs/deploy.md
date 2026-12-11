@@ -1,6 +1,6 @@
 # Deploying to Dokploy
 
-BhashaCheck runs as two Dokploy **applications** built from this one repository, plus a Dokploy-managed **PostgreSQL** database and an **S3 bucket** for audio. Each application has **watch paths**, so a push redeploys only the app whose files changed (D-043).
+BhashaCheck runs as two Dokploy **applications** built from this one repository, plus a Dokploy-managed **PostgreSQL** database and an **S3 bucket** for audio. The web application has **watch paths**, so it redeploys only when its files change (D-043); the API redeploys on every push (D-074).
 
 ```
 browser ──► https://app.<domain>  (web, Next.js, port 3000)
@@ -71,15 +71,15 @@ The API talks to storage only through the S3 API (D-035). Locally that's the Rus
 
 ## 2. API application
 
-| Setting         | Value                                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Source          | GitHub · `OpenBhasha/BhashaCheck-RSML` · branch `main`                                                                   |
-| Build type      | Dockerfile                                                                                                               |
-| Dockerfile path | `apps/api/Dockerfile`                                                                                                    |
-| Build context   | `.` (repository root)                                                                                                    |
-| Watch paths     | `apps/api/**`, `packages/**`, `vendor/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` |
-| Domain          | `api.<domain>` → container port **4000**, HTTPS on                                                                       |
-| Health check    | `GET /api/v1/health` (also built into the image)                                                                         |
+| Setting         | Value                                                  |
+| --------------- | ------------------------------------------------------ |
+| Source          | GitHub · `OpenBhasha/BhashaCheck-RSML` · branch `main` |
+| Build type      | Dockerfile                                             |
+| Dockerfile path | `apps/api/Dockerfile`                                  |
+| Build context   | `.` (repository root)                                  |
+| Watch paths     | none: every push redeploys the API (D-074)             |
+| Domain          | `api.<domain>` → container port **4000**, HTTPS on     |
+| Health check    | `GET /api/v1/health` (also built into the image)       |
 
 Environment variables:
 
@@ -133,7 +133,7 @@ Environment variables:
 2. Open `https://app.<domain>`, sign in with the super admin credentials, and change the password under _Profile_.
 3. Register a second account in a private window, then approve it under _Users_.
 4. Create a project, add that account as an annotator, upload a recording, and assign it. Sign in as the annotator, open the task and play the audio. If the upload fails at "Uploading", the bucket's CORS rule is missing or names the wrong origin.
-5. **Watch paths:** push a commit that only touches `docs/design.md` and confirm neither app redeploys. Then push one that only touches `apps/web/` and confirm only the web app redeploys.
+5. **Watch paths:** push a commit that only touches `docs/design.md` and confirm only the API redeploys. Then push one that only touches `apps/web/` and confirm both redeploy.
 
 ## 5. Later
 

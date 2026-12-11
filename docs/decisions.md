@@ -212,9 +212,21 @@ Format for new entries:
 
 ## Decided
 
+### D-074 — The API redeploys on every push
+
+- Date: 2026-12-11 · Status: decided
+- Decision: the API application has no watch paths, so any push to `main` rebuilds it. The web application keeps its watch paths.
+- Consequences: replaces D-043 for the API. A web-only or docs-only push now restarts it.
+
+### D-073 — Word counts, segment WER and Continue
+
+- Date: 2026-12-11 · Status: decided (owner: add them; compare per segment); the edge rules below are Claude's, awaiting review
+- Decision: `segments` keeps `words`, `draft_rsml`, `draft_words` and `word_errors`, updated on every text write. The draft is the imported text of each unverified cue. Words are the spoken words of the RSML (rsml-bench's rule). Task `progress` adds words, verified words, compared segments, the mean WER of verified segments with a draft, and words Δ once everything is verified. Merging joins two drafts; split and new segments have none. At start-up the API counts older segments and takes drafts from the latest import. Continue opens the last task opened in this browser, or the next unfinished one.
+- Consequences: unlike rsml-bench, WER does not follow words moved across segment boundaries.
+
 ### D-072 — Segment values are fields, and task progress
 
-- Date: 2026-12-11 · Status: decided (owner: pipeline values are separate fields, never inside `note`, in all files; show everything rsml-bench shows); the shape and measures below are Claude's, awaiting review. Word counts and segment WER are not built: their storage is open.
+- Date: 2026-12-11 · Status: decided (owner: pipeline values are separate fields, never inside `note`, in all files; show everything rsml-bench shows); the shape and measures below are Claude's, awaiting review.
 - Decision: a note made only of `key=value; key=value` is read as segment fields and the note left empty; migration 0007 does the same to stored segments. Task responses carry `progress`, computed on read: segment, transcribed, verified, flagged and speaker counts; speech and verified speech time (overlaps once); verified audio (the verified opening with its silences, then later verified segments); and active time (pauses of up to 5 minutes between segment edits).
 - Consequences: no new columns. Version files already in storage keep the old form; restoring one converts it.
 

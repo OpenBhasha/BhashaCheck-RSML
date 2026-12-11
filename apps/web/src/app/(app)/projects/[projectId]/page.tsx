@@ -13,6 +13,7 @@ import { useToast } from "@/components/toasts";
 import type { ApiClient } from "@/lib/api/client";
 import { useApi } from "@/lib/api/context";
 import { tasksApi } from "@/lib/api/endpoints";
+import { taskToContinue } from "@/lib/continueTask";
 import { formatDuration } from "@/lib/format";
 import { queryKeys, useProject, useProjectMembers, useProjectTasks } from "@/lib/queries";
 import {
@@ -24,7 +25,8 @@ import {
   taskViewQuery,
   type TaskView,
 } from "@/lib/taskList";
-import { percent, VERIFICATION_LABELS, verification } from "@/lib/taskProgress";
+import { useSession } from "@/lib/session";
+import { percent, VERIFICATION_LABELS, verification, werText } from "@/lib/taskProgress";
 import { taskTitle } from "@/lib/taskText";
 import { ProjectProgress } from "./projectProgress";
 import { TaskToolbar } from "./taskToolbar";
@@ -118,6 +120,10 @@ function scoreColumns(tasks: readonly Task[]) {
   return SCORE_COLUMNS.filter(({ key }) => tasks.some((task) => task.scores[key]));
 }
 
+function hasWer(tasks: readonly Task[]): boolean {
+  return tasks.some((task) => task.progress.segmentWer !== null);
+}
+
 function TaskHeadings({ tasks, view, onSort }: Pick<TableProps, "tasks" | "view" | "onSort">) {
   return (
     <>
@@ -125,6 +131,8 @@ function TaskHeadings({ tasks, view, onSort }: Pick<TableProps, "tasks" | "view"
       <SortHeader label="Duration" sort="duration" view={view} onSort={onSort} />
       <SortHeader label="Speakers" sort="speakers" view={view} onSort={onSort} />
       <SortHeader label="Verified" sort="verified" view={view} onSort={onSort} />
+      <SortHeader label="Words" sort="words" view={view} onSort={onSort} />
+      {hasWer(tasks) ? <SortHeader label="WER" sort="wer" view={view} onSort={onSort} /> : null}
       {scoreColumns(tasks).map(({ key, label }) => (
         <SortHeader key={key} label={label} sort={`${key}.mean`} view={view} onSort={onSort} />
       ))}
@@ -206,6 +214,8 @@ function TaskCells({
       <td className="small">{formatDuration(task.audio.durationMs)}</td>
       <td className="small">{task.progress.speakers}</td>
       <VerifiedCell task={task} />
+      <td className="small">{task.progress.words.toLocaleString()}</td>
+      {hasWer(tasks) ? <td className="small">{werText(task.progress.segmentWer)}</td> : null}
       {scoreColumns(tasks).map(({ key }) => (
         <td key={key} className="small">
           {task.scores[key]?.mean.toFixed(3) ?? "—"}
@@ -372,6 +382,11 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
   const info = tasks.find((task) => task.id === infoId);
   const onInfo = (task: Task) => setInfoId(task.id);
   const manage = project.access === "manage";
+  const { session } = useSession();
+  const next =
+    session.status === "signedIn"
+      ? taskToContinue(tasks, { projectId: project.id, userId: session.user.id, manage })
+      : undefined;
   const shown = applyTaskView(tasks, view);
   const show = (next: TaskView) => {
     setView(next);
@@ -384,7 +399,7 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
 
   return (
     <>
-      <ProjectProgress tasks={tasks} />
+      <ProjectProgress tasks={tasks} next={next} />
       <TaskToolbar
         tasks={tasks}
         view={view}

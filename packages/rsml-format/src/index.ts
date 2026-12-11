@@ -14,3 +14,4 @@ export {
 export { type CueMeta, type ParsedCue, type ParsedTranscript, parseTranscript } from "./parse";
 export { buildRsml, type RsmlSegment } from "./rsml";
 export { formatTimestamp, parseTimestamp } from "./timestamps";
+export { spokenWords, wordErrors } from "./words";

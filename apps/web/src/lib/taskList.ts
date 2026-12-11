@@ -162,6 +162,18 @@ export const TASK_SORTS: Record<string, TaskSort> = {
   ),
   flagged: byProgress("Flags", (task) => task.progress.flagged),
   activeTime: byProgress("Active time", (task) => task.progress.activeMs),
+  words: byProgress("Words", (task) => task.progress.words),
+  verifiedWords: byProgress("Verified words", (task) => task.progress.verifiedWords),
+  wer: {
+    label: "Segment WER",
+    has: (task: Task) => task.progress.segmentWer !== null,
+    compare: (a: Task, b: Task) => (a.progress.segmentWer ?? 0) - (b.progress.segmentWer ?? 0),
+  },
+  wordsDelta: {
+    label: "Words Δ",
+    has: (task: Task) => task.progress.wordsDelta !== null,
+    compare: (a: Task, b: Task) => (a.progress.wordsDelta ?? 0) - (b.progress.wordsDelta ?? 0),
+  },
   speechRatio: byNumber("Speech ratio", "speech_ratio"),
   ...scoreSorts,
 };
@@ -171,6 +183,8 @@ export type TaskView = {
   stage: string;
   status: string;
   duration: string;
+  minWords: string;
+  maxWords: string;
   annotator: string;
   reviewer: string;
   metadata: Record<string, string>;
@@ -187,6 +201,8 @@ export function readTaskView(params: URLSearchParams): TaskView {
     stage: params.get("stage") ?? "",
     status: params.get("status") ?? "",
     duration: params.get("duration") ?? "",
+    minWords: params.get("minWords") ?? "",
+    maxWords: params.get("maxWords") ?? "",
     annotator: params.get("annotator") ?? "",
     reviewer: params.get("reviewer") ?? "",
     metadata: Object.fromEntries(
@@ -221,17 +237,19 @@ export function taskViewQuery(view: TaskView): string {
 }
 
 export function isFiltered(view: TaskView): boolean {
-  const { search, stage, status, duration, annotator, reviewer, metadata, scores, progress } = view;
+  const { search, stage, status, duration, minWords, maxWords, annotator, reviewer } = view;
   return [
     search,
     stage,
     status,
     duration,
+    minWords,
+    maxWords,
     annotator,
     reviewer,
-    ...Object.values(metadata),
-    ...Object.values(scores),
-    ...Object.values(progress),
+    ...Object.values(view.metadata),
+    ...Object.values(view.scores),
+    ...Object.values(view.progress),
   ].some(Boolean);
 }
 
@@ -257,6 +275,8 @@ function matches(task: Task, view: TaskView): boolean {
     (!view.stage || task.stage === view.stage) &&
     (!view.status || task.status === view.status) &&
     inBucket(task.audio.durationMs, DURATION_FILTERS, view.duration) &&
+    (!view.minWords || task.progress.words >= Number(view.minWords)) &&
+    (!view.maxWords || task.progress.words <= Number(view.maxWords)) &&
     Object.entries(view.scores).every(([key, wanted]) =>
       inBucket(task.scores[key]?.mean, CONFIDENCE_FILTERS, wanted),
     ) &&

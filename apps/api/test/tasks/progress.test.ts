@@ -39,6 +39,11 @@ describe("task progress", () => {
       verifiedMs: 0,
       verifiedRawMs: 0,
       activeMs: 0,
+      words: 0,
+      verifiedWords: 0,
+      comparedSegments: 0,
+      segmentWer: null,
+      wordsDelta: null,
     });
   });
 

@@ -86,7 +86,10 @@ const activeMs = sql`(
 const segmentProgress = sql<Task["progress"]>`(
   with cue as (
     select ${segments.startMs}, ${segments.endMs}, ${segments.verified}, ${segments.flagged},
-      ${segments.speakerId}, btrim(${segments.rsml}) <> '' as transcribed
+      ${segments.speakerId}, btrim(${segments.rsml}) <> '' as transcribed,
+      ${segments.words}, ${segments.draftWords}, ${segments.wordErrors},
+      ${segments.verified} and ${segments.words} > 0 and ${segments.wordErrors} is not null
+        as compared
     from ${segments}
     where ${segments.taskId} = ${tasks}.id
   )
@@ -99,7 +102,13 @@ const segmentProgress = sql<Task["progress"]>`(
     'segmentMs', ${coveredMs(sql`select start_ms, end_ms from cue`)},
     'verifiedMs', ${coveredMs(sql`select start_ms, end_ms from cue where verified`)},
     'verifiedRawMs', ${coveredMs(sql`select start_ms, end_ms from cue where verified union all ${verifiedPrefix}`)},
-    'activeMs', ${activeMs}
+    'activeMs', ${activeMs},
+    'words', coalesce(sum(words), 0),
+    'verifiedWords', coalesce(sum(words) filter (where verified), 0),
+    'comparedSegments', count(*) filter (where compared),
+    'segmentWer',
+      round((avg(word_errors::numeric / nullif(words, 0)) filter (where compared)), 4)::float8,
+    'wordsDelta', case when bool_and(verified) then sum(words - draft_words) end
   )
   from cue
 )`;

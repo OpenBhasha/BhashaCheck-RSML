@@ -2089,3 +2089,14 @@ kbd {
 .verified-cell {
   min-width: 130px;
 }
+
+.project-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.task-toolbar > input.word-limit {
+  flex: 0 0 120px;
+}

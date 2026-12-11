@@ -29,6 +29,15 @@ export function productivity(verifiedMs: number, activeMs: number): string {
   return `${formatDuration((verifiedMs * HOUR_MS) / activeMs)} / hr`;
 }
 
+export function werText(wer: number | null): string {
+  return wer === null ? "—" : `${(100 * wer).toFixed(1)}%`;
+}
+
+export function signed(value: number | null): string {
+  if (value === null) return "—";
+  return value > 0 ? `+${value.toLocaleString()}` : value.toLocaleString();
+}
+
 export function progressFacts({ progress, audio }: Task): [label: string, value: string][] {
   const { segments, verifiedMs, activeMs } = progress;
   return [
@@ -36,6 +45,14 @@ export function progressFacts({ progress, audio }: Task): [label: string, value:
     ["Transcribed segments", `${progress.transcribed} / ${segments}`],
     ["Verified segments", `${progress.verified} / ${segments}`],
     ["Flagged", String(progress.flagged)],
+    ["Verified words", `${progress.verifiedWords} / ${progress.words}`],
+    ["Words Δ", signed(progress.wordsDelta)],
+    [
+      "Segment WER",
+      progress.segmentWer === null
+        ? "—"
+        : `${werText(progress.segmentWer)} over ${progress.comparedSegments} segments`,
+    ],
     [
       "Verified audio",
       `${formatDuration(progress.verifiedRawMs)} / ${formatDuration(audio.durationMs)}`,

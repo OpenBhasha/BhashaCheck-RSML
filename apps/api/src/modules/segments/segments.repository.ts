@@ -1,15 +1,17 @@
 import { DEFAULT_SPEAKER_ID, type SegmentSnapshot } from "@bhashacheck/contracts";
-import { and, asc, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { Executor, Tx } from "../../db/client";
 import { single } from "../../db/rows";
 import { segments, speakers } from "../../db/schema";
 
 export type SegmentRow = typeof segments.$inferSelect;
 export type SegmentWrite = Partial<SegmentSnapshot> &
-  Partial<Pick<SegmentRow, "attributes">> & { updatedBy: string };
+  Partial<Pick<SegmentRow, "attributes">> &
+  Partial<WordStats> & { updatedBy: string };
+export type WordStats = Pick<SegmentRow, "words" | "draftRsml" | "draftWords" | "wordErrors">;
 export type NewSegment = Pick<SegmentRow, "taskId" | "startMs" | "endMs" | "updatedBy"> & {
   speakerId: number | null | "default";
-};
+} & Partial<WordStats>;
 
 const inOrder = [asc(segments.startMs), asc(segments.id)];
 
@@ -121,11 +123,11 @@ export async function insertSegmentRows(tx: Tx, rows: readonly FullSegment[]): P
   return ids;
 }
 
-export async function listTaskIdsWithoutAttributes(executor: Executor): Promise<string[]> {
+export async function listTaskIdsToRestore(executor: Executor): Promise<string[]> {
   const rows = await executor
     .selectDistinct({ taskId: segments.taskId })
     .from(segments)
-    .where(isNull(segments.attributes));
+    .where(or(isNull(segments.attributes), isNull(segments.words)));
   return rows.map((row) => row.taskId);
 }
 
@@ -139,6 +141,20 @@ export async function fillAttributes(
     .update(segments)
     .set({ attributes, updatedAt: sql`${segments.updatedAt}` })
     .where(inTask(taskId, isNull(segments.attributes), ...conditions));
+}
+
+export async function listUncounted(executor: Executor, taskId: string): Promise<SegmentRow[]> {
+  return executor
+    .select()
+    .from(segments)
+    .where(inTask(taskId, isNull(segments.words)));
+}
+
+export async function fillWordStats(tx: Tx, id: string, stats: WordStats): Promise<void> {
+  await tx
+    .update(segments)
+    .set({ ...stats, updatedAt: sql`${segments.updatedAt}` })
+    .where(eq(segments.id, id));
 }
 
 export function spanning(startMs: number, endMs: number): SQL[] {

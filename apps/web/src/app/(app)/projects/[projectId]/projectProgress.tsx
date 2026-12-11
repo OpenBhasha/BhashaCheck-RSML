@@ -1,8 +1,16 @@
 import type { Task } from "@bhashacheck/contracts";
+import Link from "next/link";
 import { formatDuration } from "@/lib/format";
-import { percent, productivity, share, verification } from "@/lib/taskProgress";
+import { percent, productivity, share, verification, werText } from "@/lib/taskProgress";
+import { taskTitle } from "@/lib/taskText";
 
-export function ProjectProgress({ tasks }: { tasks: readonly Task[] }) {
+export function ProjectProgress({
+  tasks,
+  next,
+}: {
+  tasks: readonly Task[];
+  next: Task | undefined;
+}) {
   const sum = (value: (task: Task) => number) =>
     tasks.reduce((total, task) => total + value(task), 0);
   const counted = (state: ReturnType<typeof verification>) =>
@@ -12,6 +20,8 @@ export function ProjectProgress({ tasks }: { tasks: readonly Task[] }) {
   const timed = tasks.filter((task) => task.progress.activeMs && task.progress.verifiedMs);
   const timedTotal = (key: "activeMs" | "verifiedMs") =>
     timed.reduce((total, task) => total + task.progress[key], 0);
+  const compared = sum((task) => task.progress.comparedSegments);
+  const wer = sum((task) => (task.progress.segmentWer ?? 0) * task.progress.comparedSegments);
   const stats = [
     ["Tasks", String(tasks.length)],
     ["Verified", String(counted("done"))],
@@ -23,13 +33,29 @@ export function ProjectProgress({ tasks }: { tasks: readonly Task[] }) {
       `${formatDuration(sum((task) => task.progress.verifiedRawMs))} / ${formatDuration(sum((task) => task.audio.durationMs))}`,
     ],
     ["Verified speech", `${formatDuration(verifiedMs)} / ${formatDuration(segmentMs)}`],
+    [
+      "Verified words",
+      `${sum((task) => task.progress.verifiedWords).toLocaleString()} / ${sum((task) => task.progress.words).toLocaleString()}`,
+    ],
+    ["Segment WER", werText(compared ? wer / compared : null)],
     ["Productivity", productivity(timedTotal("verifiedMs"), timedTotal("activeMs"))],
   ];
   const label = `${percent(verifiedMs, segmentMs)} verified`;
 
   return (
     <section className="panel project-progress" aria-label="Progress">
-      <div className="small fw-semibold">{label}</div>
+      <div className="project-progress-head">
+        <span className="small fw-semibold">{label}</span>
+        {next ? (
+          <Link
+            href={`/tasks/${next.id}`}
+            className="btn btn-sm btn-primary"
+            title={taskTitle(next)}
+          >
+            <i className="bi bi-play-fill" aria-hidden="true" /> Continue
+          </Link>
+        ) : null}
+      </div>
       <div
         className="progress-track"
         role="progressbar"

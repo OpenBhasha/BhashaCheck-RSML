@@ -19,6 +19,7 @@ import {
 } from "react";
 import { errorMessage } from "@/components/forms";
 import { TaskInfoModal } from "@/components/taskInfoModal";
+import { rememberTask } from "@/lib/continueTask";
 import { useToast } from "@/components/toasts";
 import { useApi } from "@/lib/api/context";
 import { tasksApi } from "@/lib/api/endpoints";
@@ -102,6 +103,8 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
   const listRef = useRef<HTMLDivElement>(null);
   const snapshot = useRef<EditorSnapshot>({ segments, activeId, flaggedOnly });
   const latestDetail = useRef(detail);
+
+  useEffect(() => rememberTask(project.id, task.id), [project.id, task.id]);
 
   useLayoutEffect(() => {
     snapshot.current = { segments, activeId, flaggedOnly };

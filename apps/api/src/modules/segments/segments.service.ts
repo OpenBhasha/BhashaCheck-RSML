@@ -14,6 +14,7 @@ import {
   deleteSegment,
   deleteTaskSegments,
   fillAttributes,
+  fillWordStats,
   type FullSegment,
   findNextSegment,
   findSegment,
@@ -22,7 +23,8 @@ import {
   insertSegment,
   insertSegmentRows,
   listSegments,
-  listTaskIdsWithoutAttributes,
+  listTaskIdsToRestore,
+  listUncounted,
   type SegmentRow,
   snapshotOf,
   spanning,
@@ -36,8 +38,10 @@ import {
   assertTextLimits,
   clampTime,
   fitToAudio,
+  mergeDrafts,
   mergeSnapshots,
   sameSnapshot,
+  wordStats,
 } from "./segments.rules";
 
 export type SegmentsService = {
@@ -74,7 +78,8 @@ export type SegmentsService = {
     to: number | null,
   ) => Promise<number>;
   count: (tx: Tx, taskId: string) => Promise<number>;
-  taskIdsWithoutAttributes: () => Promise<string[]>;
+  taskIdsToRestore: () => Promise<string[]>;
+  countWords: (tx: Tx, taskId: string, drafts: readonly SegmentDraft[]) => Promise<void>;
   restoreAttributes: (
     tx: Tx,
     task: { id: string; audioDurationMs: number },
@@ -152,6 +157,7 @@ export function createSegmentsService({
             startMs,
             endMs,
             speakerId: input.speakerId === undefined ? "default" : input.speakerId,
+            words: 0,
             updatedBy: editor.id,
           });
           await revisions.record(tx, locked.id, editor.id, [
@@ -168,7 +174,11 @@ export function createSegmentsService({
           const next = applyPatch(snapshotOf(current), patch, locked.audioDurationMs);
           if (sameSnapshot(snapshotOf(current), next)) return current;
           await revisions.record(tx, locked.id, editor.id, [updateEntry(current)]);
-          return updateSegment(tx, locked.id, segmentId, { ...next, updatedBy: editor.id });
+          return updateSegment(tx, locked.id, segmentId, {
+            ...next,
+            ...wordStats(next.rsml, current.draftRsml),
+            updatedBy: editor.id,
+          });
         }),
       ),
 
@@ -191,8 +201,10 @@ export function createSegmentsService({
           { segmentId: next.id, action: "delete", previous: snapshotOf(next) },
         ]);
         await deleteSegment(tx, locked.id, next.id);
+        const merged = mergeSnapshots(snapshotOf(current), snapshotOf(next));
         const segment = await updateSegment(tx, locked.id, current.id, {
-          ...mergeSnapshots(snapshotOf(current), snapshotOf(next)),
+          ...merged,
+          ...wordStats(merged.rsml, mergeDrafts(current.draftRsml, next.draftRsml)),
           attributes: {},
           updatedBy: editor.id,
         });
@@ -207,6 +219,7 @@ export function createSegmentsService({
           endMs: atMs,
           verified: false,
           attributes: {},
+          ...wordStats(current.rsml, null),
           updatedBy: editor.id,
         });
         const created = await insertSegment(tx, {
@@ -214,6 +227,7 @@ export function createSegmentsService({
           startMs: atMs,
           endMs: current.endMs,
           speakerId: current.speakerId,
+          words: 0,
           updatedBy: editor.id,
         });
         await revisions.record(tx, locked.id, editor.id, [
@@ -236,7 +250,18 @@ export function createSegmentsService({
 
     count: countSegments,
 
-    taskIdsWithoutAttributes: () => listTaskIdsWithoutAttributes(db),
+    taskIdsToRestore: () => listTaskIdsToRestore(db),
+
+    countWords: async (tx, taskId, drafts) => {
+      const imported = new Map(
+        drafts.map((draft) => [`${draft.startMs}-${draft.endMs}`, draft] as const),
+      );
+      for (const row of await listUncounted(tx, taskId)) {
+        const draft = imported.get(`${row.startMs}-${row.endMs}`);
+        const original = draft && !draft.verified ? draft.rsml : null;
+        await fillWordStats(tx, row.id, wordStats(row.rsml, original));
+      }
+    },
 
     restoreAttributes: async (tx, task, drafts) => {
       for (const draft of drafts) {
@@ -263,7 +288,9 @@ export function createSegmentsService({
       drafts.forEach((draft, index) => assertTextLimits(draft, index + 1));
       const fitted = drafts.flatMap((draft) => {
         const segment = fitToAudio(draft, task.audioDurationMs);
-        return segment ? [{ ...segment, taskId: task.id, updatedBy: editorId }] : [];
+        if (!segment) return [];
+        const stats = wordStats(segment.rsml, segment.verified ? null : segment.rsml);
+        return [{ ...segment, ...stats, taskId: task.id, updatedBy: editorId }];
       });
       const ids = await withSpeakerCheck(insertSegmentRows(tx, fitted));
       await revisions.record(

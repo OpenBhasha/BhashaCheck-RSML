@@ -219,13 +219,20 @@ export function createTranscriptImportService({
 
   async function restoreTask(taskId: string): Promise<void> {
     const task = await tasks.get(taskId);
-    const text = await transcripts.latestImportText(taskId);
+    const text = await transcripts.latestImportText(taskId).catch(async (err: unknown) => {
+      await db.transaction(async (tx) => {
+        await tasks.lock(tx, taskId);
+        await segments.countWords(tx, taskId, []);
+      });
+      throw err;
+    });
     const { cues, config } = text === null ? { cues: [], config: null } : parseTranscript(text);
     const speakerIds = new Set(cues.flatMap((cue) => cue.meta?.speakerId ?? []));
     const { drafts } = segmentDrafts(cues, speakerIds);
     const metadata = restoredMetadata(task.metadata, statedMetadata(config));
     await db.transaction(async (tx) => {
       const locked = await tasks.lock(tx, taskId);
+      await segments.countWords(tx, taskId, drafts);
       await segments.restoreAttributes(tx, locked, drafts);
       if (metadata) await tasks.restoreMetadata(tx, taskId, metadata);
     });
@@ -234,7 +241,7 @@ export function createTranscriptImportService({
   return {
     restoreFromImports: async () => {
       const outcome = { restored: 0, failed: 0 };
-      for (const taskId of await segments.taskIdsWithoutAttributes()) {
+      for (const taskId of await segments.taskIdsToRestore()) {
         try {
           await restoreTask(taskId);
           outcome.restored += 1;

@@ -97,6 +97,21 @@ export function TaskToolbar({
         options={Object.entries(DURATION_FILTERS).map(([key, range]) => [key, range.label])}
         onChange={(duration) => onChange({ duration })}
       />
+      {(["minWords", "maxWords"] as const).map((key) => {
+        const label = key === "minWords" ? "Min. words" : "Max. words";
+        return (
+          <input
+            key={key}
+            type="number"
+            min={0}
+            className="form-control form-control-sm word-limit"
+            aria-label={label}
+            placeholder={label}
+            value={view[key]}
+            onChange={(event) => onChange({ [key]: event.target.value })}
+          />
+        );
+      })}
       {Object.entries(PROGRESS_FILTERS).map(([key, filter]) => (
         <Select
           key={key}
