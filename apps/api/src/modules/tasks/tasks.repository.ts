@@ -17,7 +17,7 @@ export type LockedTask = Pick<
   typeof tasks.$inferSelect,
   "id" | "projectId" | "stage" | "status" | "assigneeId" | "reviewerId" | "audioDurationMs"
 >;
-export type TaskRecord = typeof tasks.$inferSelect & {
+export type TaskRecord = Omit<typeof tasks.$inferSelect, "draftText"> & {
   assigneeName: string | null;
   reviewerName: string | null;
   projectName: string;
@@ -120,10 +120,14 @@ const segmentProgress = sql<Task["progress"]>`(
   from cue
 )`;
 
+const recordColumns = Object.fromEntries(
+  Object.entries(getTableColumns(tasks)).filter(([name]) => name !== "draftText"),
+) as Omit<ReturnType<typeof getTableColumns<typeof tasks>>, "draftText">;
+
 function selectRecords(executor: Executor) {
   return executor
     .select({
-      ...getTableColumns(tasks),
+      ...recordColumns,
       assigneeName: assignee.name,
       reviewerName: reviewer.name,
       projectName: projects.name,
@@ -216,6 +220,30 @@ export async function updateTask(
     .where(and(...conditions))
     .returning({ id: tasks.id });
   return updated.length === 1;
+}
+
+export async function findDraftText(executor: Executor, id: string): Promise<string | null> {
+  const [task] = await executor
+    .select({ draftText: tasks.draftText })
+    .from(tasks)
+    .where(eq(tasks.id, id));
+  return task?.draftText ?? null;
+}
+
+export async function setDraftText(
+  executor: Executor,
+  id: string,
+  draftText: string,
+): Promise<void> {
+  await executor
+    .update(tasks)
+    .set({ draftText, updatedAt: sql`${tasks.updatedAt}` })
+    .where(eq(tasks.id, id));
+}
+
+export async function listTaskIdsWithoutDraft(executor: Executor): Promise<string[]> {
+  const rows = await executor.select({ id: tasks.id }).from(tasks).where(isNull(tasks.draftText));
+  return rows.map((row) => row.id);
 }
 
 export async function restoreTaskMetadata(

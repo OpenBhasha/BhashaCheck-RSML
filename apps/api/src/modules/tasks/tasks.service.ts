@@ -39,7 +39,10 @@ import {
   raiseNextSpeakerId,
   releaseAnnotator,
   releaseReviewer,
+  findDraftText,
+  listTaskIdsWithoutDraft,
   restoreTaskMetadata,
+  setDraftText,
   setPeaksKey,
   storageKeyInUse,
   type TaskFiles,
@@ -87,6 +90,9 @@ export type TasksService = {
   insert: (executor: Executor, prepared: PreparedTask) => Promise<LockedTask>;
   setMetadata: (executor: Executor, taskId: string, metadata: TaskMetadata) => Promise<void>;
   restoreMetadata: (executor: Executor, taskId: string, metadata: TaskMetadata) => Promise<void>;
+  draftText: (executor: Executor, taskId: string) => Promise<string | null>;
+  setDraftText: (executor: Executor, taskId: string, draftText: string) => Promise<void>;
+  idsWithoutDraft: () => Promise<string[]>;
   updateMetadata: (
     scope: TaskScope,
     editor: PublicUser,
@@ -284,6 +290,9 @@ export function createTasksService({
     },
 
     restoreMetadata: restoreTaskMetadata,
+    draftText: findDraftText,
+    setDraftText,
+    idsWithoutDraft: () => listTaskIdsWithoutDraft(db),
 
     updateMetadata: async (scope, editor, metadata) => {
       await service.edit(scope, editor, (tx, task) => service.setMetadata(tx, task.id, metadata));

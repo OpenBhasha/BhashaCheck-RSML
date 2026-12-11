@@ -39,6 +39,7 @@ export const tasks = pgTable(
     audioPeaksKey: text(),
     nextSpeakerId: integer().notNull().default(1),
     metadata: json().$type<Record<string, string>>().notNull().default({}),
+    draftText: text(),
     createdBy: uuid()
       .notNull()
       .references(() => users.id),

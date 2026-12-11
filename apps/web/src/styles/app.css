@@ -2033,19 +2033,23 @@ kbd {
   letter-spacing: inherit;
   text-transform: inherit;
   color: inherit;
-  white-space: nowrap;
+  text-align: left;
 }
 
 .task-name-cell {
-  min-width: 220px;
+  min-width: 190px;
 }
 
 .page:has(.task-name-cell) {
-  max-width: 1360px;
+  max-width: 1840px;
 }
 
 .panel-table:has(.task-name-cell) :is(td, th) {
-  padding-inline: 10px;
+  padding-inline: 7px;
+}
+
+.panel-table:has(.task-name-cell) td .form-select {
+  min-width: 124px;
 }
 
 .project-progress {
@@ -2087,7 +2091,7 @@ kbd {
 }
 
 .verified-cell {
-  min-width: 130px;
+  min-width: 112px;
 }
 
 .project-progress-head {

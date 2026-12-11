@@ -8,7 +8,12 @@ import {
   type Speaker,
   type SpeakerGender,
 } from "@bhashacheck/contracts";
-import type { ParsedConfig, ParsedCue, RsmlSpeaker } from "@bhashacheck/rsml-format";
+import {
+  type ParsedConfig,
+  type ParsedCue,
+  type RsmlSpeaker,
+  spokenWords,
+} from "@bhashacheck/rsml-format";
 import { ForbiddenError } from "../../lib/errors";
 import type { SegmentDraft } from "../segments/segments.service";
 import type { LockedTask } from "../tasks/tasks.repository";
@@ -121,6 +126,14 @@ export function restoredMetadata(
     entries.length === Object.keys(stated).length &&
     entries.every(([key, value]) => stated[key] === value);
   return entries.length === 0 || sameEntries ? stated : null;
+}
+
+export function draftTextOf(cues: readonly ParsedCue[]): string | null {
+  if (cues.some((cue) => cue.meta?.verified)) return null;
+  return [...cues]
+    .sort((a, b) => a.startMs - b.startMs)
+    .flatMap((cue) => spokenWords(cue.text))
+    .join(" ");
 }
 
 export function plural(count: number, one: string, many: string): string {

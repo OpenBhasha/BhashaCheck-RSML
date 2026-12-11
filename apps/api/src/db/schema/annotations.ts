@@ -55,7 +55,6 @@ export const segments = pgTable(
     note: text().notNull().default(""),
     attributes: json().$type<Record<string, string>>().default({}),
     words: integer(),
-    draftRsml: text(),
     draftWords: integer(),
     wordErrors: integer(),
     updatedBy: uuid()

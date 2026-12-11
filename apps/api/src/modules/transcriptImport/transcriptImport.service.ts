@@ -29,6 +29,7 @@ import {
 import type { PublicUser } from "../users/users.repository";
 import {
   assertMayImport,
+  draftTextOf,
   importedRoster,
   plural,
   restoredMetadata,
@@ -158,6 +159,8 @@ export function createTranscriptImportService({
 
     const speakerIds = new Set((roster ?? existing).map((speaker) => speaker.id));
     const { drafts, unknownSpeakers } = segmentDrafts(cues, speakerIds);
+    const draftText = draftTextOf(cues);
+    if (draftText !== null) await tasks.setDraftText(tx, task.id, draftText);
     if (unknownSpeakers > 0) {
       warnings.push(
         `${plural(unknownSpeakers, "segment names a speaker", "segments name a speaker")} the file doesn't list; left unassigned`,
@@ -222,7 +225,7 @@ export function createTranscriptImportService({
     const text = await transcripts.latestImportText(taskId).catch(async (err: unknown) => {
       await db.transaction(async (tx) => {
         await tasks.lock(tx, taskId);
-        await segments.countWords(tx, taskId, []);
+        await segments.compareWithDraft(tx, taskId);
       });
       throw err;
     });
@@ -232,7 +235,10 @@ export function createTranscriptImportService({
     const metadata = restoredMetadata(task.metadata, statedMetadata(config));
     await db.transaction(async (tx) => {
       const locked = await tasks.lock(tx, taskId);
-      await segments.countWords(tx, taskId, drafts);
+      if ((await tasks.draftText(tx, taskId)) === null) {
+        await tasks.setDraftText(tx, taskId, draftTextOf(cues) ?? "");
+      }
+      await segments.compareWithDraft(tx, taskId);
       await segments.restoreAttributes(tx, locked, drafts);
       if (metadata) await tasks.restoreMetadata(tx, taskId, metadata);
     });
@@ -241,7 +247,8 @@ export function createTranscriptImportService({
   return {
     restoreFromImports: async () => {
       const outcome = { restored: 0, failed: 0 };
-      for (const taskId of await segments.taskIdsToRestore()) {
+      const pending = [...(await segments.taskIdsToRestore()), ...(await tasks.idsWithoutDraft())];
+      for (const taskId of new Set(pending)) {
         try {
           await restoreTask(taskId);
           outcome.restored += 1;

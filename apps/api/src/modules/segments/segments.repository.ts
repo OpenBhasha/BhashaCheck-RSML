@@ -6,12 +6,11 @@ import { segments, speakers } from "../../db/schema";
 
 export type SegmentRow = typeof segments.$inferSelect;
 export type SegmentWrite = Partial<SegmentSnapshot> &
-  Partial<Pick<SegmentRow, "attributes">> &
-  Partial<WordStats> & { updatedBy: string };
-export type WordStats = Pick<SegmentRow, "words" | "draftRsml" | "draftWords" | "wordErrors">;
+  Partial<Pick<SegmentRow, "attributes">> & { updatedBy: string };
+export type WordStats = Pick<SegmentRow, "words" | "draftWords" | "wordErrors">;
 export type NewSegment = Pick<SegmentRow, "taskId" | "startMs" | "endMs" | "updatedBy"> & {
   speakerId: number | null | "default";
-} & Partial<WordStats>;
+};
 
 const inOrder = [asc(segments.startMs), asc(segments.id)];
 
@@ -141,13 +140,6 @@ export async function fillAttributes(
     .update(segments)
     .set({ attributes, updatedAt: sql`${segments.updatedAt}` })
     .where(inTask(taskId, isNull(segments.attributes), ...conditions));
-}
-
-export async function listUncounted(executor: Executor, taskId: string): Promise<SegmentRow[]> {
-  return executor
-    .select()
-    .from(segments)
-    .where(inTask(taskId, isNull(segments.words)));
 }
 
 export async function fillWordStats(tx: Tx, id: string, stats: WordStats): Promise<void> {

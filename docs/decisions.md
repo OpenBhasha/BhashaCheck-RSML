@@ -212,6 +212,12 @@ Format for new entries:
 
 ## Decided
 
+### D-075 — WER aligns the whole transcript
+
+- Date: 2026-12-11 · Status: decided (owner: switch to whole-transcript alignment, after per-segment drafts left 23 of 30 verified segments uncompared)
+- Decision: `tasks.draft_text` keeps the spoken words of the latest imported file that had no verified cue; `segments.draft_rsml` is dropped (migration 0009). After every change to segment text or order, the current words are aligned against the whole draft and each segment gets its share of draft words and errors. Replaces the per-segment drafts of D-073; the averages are unchanged.
+- Consequences: every verified segment and minute counts, however the audio is re-cut. Long transcripts are aligned between runs of words that occur once on both sides, which can overcount by under 1% of the errors. The task table also uses the full window width.
+
 ### D-074 — The API redeploys on every push
 
 - Date: 2026-12-11 · Status: decided

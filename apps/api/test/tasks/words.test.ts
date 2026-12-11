@@ -1,7 +1,7 @@
-import { spokenWords, wordErrors } from "@bhashacheck/rsml-format";
+import { compareWithDraft, spokenWords } from "@bhashacheck/rsml-format";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { segments } from "../../src/db/schema";
+import { segments, tasks } from "../../src/db/schema";
 import { assignedTask, editorClient } from "../helpers/editor";
 import { type TestApp, useTestApp } from "../helpers/testApp";
 
@@ -35,9 +35,27 @@ describe("spoken words", () => {
     ]);
   });
 
-  it("counts substitutions, insertions and deletions", () => {
-    expect(wordErrors(["a", "b", "c"], ["a", "x", "c", "d"])).toBe(2);
-    expect(wordErrors([], ["a"])).toBe(1);
+  it("shares errors against the whole draft among the segments", () => {
+    expect(compareWithDraft([["a", "b"], ["c"]], ["a", "x", "c", "d"])).toEqual([
+      { words: 2, draftWords: 2, errors: 1 },
+      { words: 1, draftWords: 2, errors: 1 },
+    ]);
+    expect(compareWithDraft([[]], ["a"])).toEqual([{ words: 0, draftWords: 1, errors: 1 }]);
+  });
+
+  it("stays accurate on a long transcript with scattered edits", () => {
+    let seed = 1;
+    const draft = Array.from({ length: 20_000 }, () => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return `w${seed % 500}`;
+    });
+    const spoken = draft.filter((_, index) => index % 97 !== 0);
+    spoken.splice(500, 0, "extra", "words");
+    spoken[9000] = "changed";
+
+    const [whole] = compareWithDraft([spoken], draft);
+
+    expect(whole).toEqual({ words: spoken.length, draftWords: 20_000, errors: 210 });
   });
 });
 
@@ -89,29 +107,27 @@ describe("word counts and segment WER", () => {
     });
   });
 
-  it("keeps the comparison across a merge and leaves split segments out", async () => {
+  it("compares every segment however the audio is cut up again", async () => {
     const { client } = await importedTask(testApp(), TWO_CUES);
-    const [first] = (await client.detail()).segments;
+    const [first, second] = (await client.detail()).segments;
 
-    await client.post(`/segments/${first!.id}/merge-next`).expect(200);
-    await client.editSegment(first!.id, { verified: true });
-
-    expect((await client.detail()).task.progress).toMatchObject({
-      words: 7,
-      comparedSegments: 1,
-      segmentWer: 0,
-    });
-
-    await client.post(`/segments/${first!.id}/split`, { atMs: 2000 }).expect(200);
+    await client.post(`/segments/${first!.id}/split`, { atMs: 1500 }).expect(200);
+    const [head, rest] = (await client.detail()).segments;
+    await client.editSegment(head!.id, { rsml: "the cat" });
+    await client.editSegment(rest!.id, { rsml: "sat down" });
+    await client.editSegment(second!.id, { startMs: 2100, rsml: "on a mat" });
+    await client.post("/segments/verify-all", { verified: true }).expect(200);
 
     expect((await client.detail()).task.progress).toMatchObject({
+      verified: 3,
       words: 7,
-      comparedSegments: 0,
-      segmentWer: null,
+      comparedSegments: 3,
+      segmentWer: 0.1111,
+      wordsDelta: 0,
     });
   });
 
-  it("takes no draft from segments that arrive already verified", async () => {
+  it("takes no draft from a file that already has verified segments", async () => {
     const { client } = await importedTask(testApp(), cue(1, 1, "all done"));
 
     expect((await client.detail()).task.progress).toMatchObject({
@@ -127,8 +143,9 @@ describe("word counts and segment WER", () => {
     const { db, services } = testApp();
     await db
       .update(segments)
-      .set({ words: null, draftRsml: null, draftWords: null, wordErrors: null })
+      .set({ words: null, draftWords: null, wordErrors: null })
       .where(eq(segments.taskId, task.id));
+    await db.update(tasks).set({ draftText: null }).where(eq(tasks.id, task.id));
 
     await services.transcriptImport.restoreFromImports();
 
