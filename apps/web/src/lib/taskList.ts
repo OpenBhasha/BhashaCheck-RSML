@@ -94,6 +94,14 @@ function byProgress(label: string, value: (task: Task) => number): TaskSort {
   return { label, has: () => true, compare: (a, b) => value(a) - value(b) };
 }
 
+function byWer(label: string, key: "segmentWer" | "minuteWer"): TaskSort {
+  return {
+    label,
+    has: (task) => task.progress[key] !== null,
+    compare: (a, b) => (a.progress[key] ?? 0) - (b.progress[key] ?? 0),
+  };
+}
+
 const STATS = ["mean", "min", "max"] as const;
 
 type TaskSort = {
@@ -164,11 +172,8 @@ export const TASK_SORTS: Record<string, TaskSort> = {
   activeTime: byProgress("Active time", (task) => task.progress.activeMs),
   words: byProgress("Words", (task) => task.progress.words),
   verifiedWords: byProgress("Verified words", (task) => task.progress.verifiedWords),
-  wer: {
-    label: "Segment WER",
-    has: (task: Task) => task.progress.segmentWer !== null,
-    compare: (a: Task, b: Task) => (a.progress.segmentWer ?? 0) - (b.progress.segmentWer ?? 0),
-  },
+  wer: byWer("Avg. Segment WER", "segmentWer"),
+  minuteWer: byWer("Avg. Minute WER", "minuteWer"),
   wordsDelta: {
     label: "Words Δ",
     has: (task: Task) => task.progress.wordsDelta !== null,

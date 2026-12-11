@@ -56,6 +56,8 @@ const taskProgressSchema = z.object({
   verifiedWords: countSchema,
   comparedSegments: countSchema,
   segmentWer: z.number().min(0).nullable(),
+  comparedMinutes: countSchema,
+  minuteWer: z.number().min(0).nullable(),
   wordsDelta: z.int().nullable(),
 });
 

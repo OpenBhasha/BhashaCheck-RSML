@@ -20,8 +20,14 @@ export function ProjectProgress({
   const timed = tasks.filter((task) => task.progress.activeMs && task.progress.verifiedMs);
   const timedTotal = (key: "activeMs" | "verifiedMs") =>
     timed.reduce((total, task) => total + task.progress[key], 0);
-  const compared = sum((task) => task.progress.comparedSegments);
-  const wer = sum((task) => (task.progress.segmentWer ?? 0) * task.progress.comparedSegments);
+  const average = (
+    key: "segmentWer" | "minuteWer",
+    weight: "comparedSegments" | "comparedMinutes",
+  ) => {
+    const compared = sum((task) => task.progress[weight]);
+    const total = sum((task) => (task.progress[key] ?? 0) * task.progress[weight]);
+    return compared ? total / compared : null;
+  };
   const stats = [
     ["Tasks", String(tasks.length)],
     ["Verified", String(counted("done"))],
@@ -37,7 +43,8 @@ export function ProjectProgress({
       "Verified words",
       `${sum((task) => task.progress.verifiedWords).toLocaleString()} / ${sum((task) => task.progress.words).toLocaleString()}`,
     ],
-    ["Segment WER", werText(compared ? wer / compared : null)],
+    ["Avg. Segment WER", werText(average("segmentWer", "comparedSegments"))],
+    ["Avg. Minute WER", werText(average("minuteWer", "comparedMinutes"))],
     ["Productivity", productivity(timedTotal("verifiedMs"), timedTotal("activeMs"))],
   ];
   const label = `${percent(verifiedMs, segmentMs)} verified`;

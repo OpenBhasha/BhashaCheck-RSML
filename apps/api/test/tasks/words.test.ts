@@ -65,6 +65,30 @@ describe("word counts and segment WER", () => {
     });
   });
 
+  it("averages minute by minute, pooling the segments that start in the same one", async () => {
+    const at = (index: number, time: string, text: string) =>
+      cue(index, 0, text).replace(/^00:.*$/m, `00:${time},000 --> 00:${time},900`);
+    const text = [
+      at(1, "00:01", "one two three four"),
+      at(2, "00:10", "five"),
+      at(3, "01:05", "six seven"),
+    ].join("\n");
+    const team = await assignedTask(testApp(), { audioDurationMs: 120_000 });
+    const client = editorClient(testApp(), team.admin.auth, team.task.id);
+    await client.post("/transcript-import", { text }).expect(200);
+    const [first, second, third] = (await client.detail()).segments;
+
+    await client.editSegment(first!.id, { verified: true });
+    await client.editSegment(second!.id, { rsml: "nine", verified: true });
+    await client.editSegment(third!.id, { rsml: "six eight", verified: true });
+
+    expect((await client.detail()).task.progress).toMatchObject({
+      segmentWer: 0.5,
+      comparedMinutes: 2,
+      minuteWer: 0.35,
+    });
+  });
+
   it("keeps the comparison across a merge and leaves split segments out", async () => {
     const { client } = await importedTask(testApp(), TWO_CUES);
     const [first] = (await client.detail()).segments;

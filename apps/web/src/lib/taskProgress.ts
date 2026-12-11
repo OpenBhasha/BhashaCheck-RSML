@@ -33,6 +33,10 @@ export function werText(wer: number | null): string {
   return wer === null ? "—" : `${(100 * wer).toFixed(1)}%`;
 }
 
+function werOver(wer: number | null, count: number, unit: string): string {
+  return wer === null ? "—" : `${werText(wer)} over ${count} ${unit}`;
+}
+
 export function signed(value: number | null): string {
   if (value === null) return "—";
   return value > 0 ? `+${value.toLocaleString()}` : value.toLocaleString();
@@ -47,12 +51,8 @@ export function progressFacts({ progress, audio }: Task): [label: string, value:
     ["Flagged", String(progress.flagged)],
     ["Verified words", `${progress.verifiedWords} / ${progress.words}`],
     ["Words Δ", signed(progress.wordsDelta)],
-    [
-      "Segment WER",
-      progress.segmentWer === null
-        ? "—"
-        : `${werText(progress.segmentWer)} over ${progress.comparedSegments} segments`,
-    ],
+    ["Avg. Segment WER", werOver(progress.segmentWer, progress.comparedSegments, "segments")],
+    ["Avg. Minute WER", werOver(progress.minuteWer, progress.comparedMinutes, "minutes")],
     [
       "Verified audio",
       `${formatDuration(progress.verifiedRawMs)} / ${formatDuration(audio.durationMs)}`,

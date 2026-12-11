@@ -4117,6 +4117,22 @@
                                   }
                                 ]
                               },
+                              "comparedMinutes": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "minuteWer": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "wordsDelta": {
                                 "anyOf": [
                                   {
@@ -4144,6 +4160,8 @@
                               "verifiedWords",
                               "comparedSegments",
                               "segmentWer",
+                              "comparedMinutes",
+                              "minuteWer",
                               "wordsDelta"
                             ],
                             "additionalProperties": false
@@ -4503,6 +4521,22 @@
                                 }
                               ]
                             },
+                            "comparedMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minuteWer": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "wordsDelta": {
                               "anyOf": [
                                 {
@@ -4530,6 +4564,8 @@
                             "verifiedWords",
                             "comparedSegments",
                             "segmentWer",
+                            "comparedMinutes",
+                            "minuteWer",
                             "wordsDelta"
                           ],
                           "additionalProperties": false
@@ -5036,6 +5072,22 @@
                                 }
                               ]
                             },
+                            "comparedMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minuteWer": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "wordsDelta": {
                               "anyOf": [
                                 {
@@ -5063,6 +5115,8 @@
                             "verifiedWords",
                             "comparedSegments",
                             "segmentWer",
+                            "comparedMinutes",
+                            "minuteWer",
                             "wordsDelta"
                           ],
                           "additionalProperties": false
@@ -5555,6 +5609,22 @@
                                 }
                               ]
                             },
+                            "comparedMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minuteWer": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "wordsDelta": {
                               "anyOf": [
                                 {
@@ -5582,6 +5652,8 @@
                             "verifiedWords",
                             "comparedSegments",
                             "segmentWer",
+                            "comparedMinutes",
+                            "minuteWer",
                             "wordsDelta"
                           ],
                           "additionalProperties": false
@@ -6079,6 +6151,22 @@
                                 }
                               ]
                             },
+                            "comparedMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minuteWer": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "wordsDelta": {
                               "anyOf": [
                                 {
@@ -6106,6 +6194,8 @@
                             "verifiedWords",
                             "comparedSegments",
                             "segmentWer",
+                            "comparedMinutes",
+                            "minuteWer",
                             "wordsDelta"
                           ],
                           "additionalProperties": false
@@ -6457,6 +6547,22 @@
                                 }
                               ]
                             },
+                            "comparedMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minuteWer": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "wordsDelta": {
                               "anyOf": [
                                 {
@@ -6484,6 +6590,8 @@
                             "verifiedWords",
                             "comparedSegments",
                             "segmentWer",
+                            "comparedMinutes",
+                            "minuteWer",
                             "wordsDelta"
                           ],
                           "additionalProperties": false
@@ -6845,6 +6953,22 @@
                                 }
                               ]
                             },
+                            "comparedMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minuteWer": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "wordsDelta": {
                               "anyOf": [
                                 {
@@ -6872,6 +6996,8 @@
                             "verifiedWords",
                             "comparedSegments",
                             "segmentWer",
+                            "comparedMinutes",
+                            "minuteWer",
                             "wordsDelta"
                           ],
                           "additionalProperties": false
@@ -7208,6 +7334,22 @@
                                 }
                               ]
                             },
+                            "comparedMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minuteWer": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "wordsDelta": {
                               "anyOf": [
                                 {
@@ -7235,6 +7377,8 @@
                             "verifiedWords",
                             "comparedSegments",
                             "segmentWer",
+                            "comparedMinutes",
+                            "minuteWer",
                             "wordsDelta"
                           ],
                           "additionalProperties": false
@@ -7581,6 +7725,22 @@
                                 }
                               ]
                             },
+                            "comparedMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minuteWer": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "wordsDelta": {
                               "anyOf": [
                                 {
@@ -7608,6 +7768,8 @@
                             "verifiedWords",
                             "comparedSegments",
                             "segmentWer",
+                            "comparedMinutes",
+                            "minuteWer",
                             "wordsDelta"
                           ],
                           "additionalProperties": false
@@ -7964,6 +8126,22 @@
                                 }
                               ]
                             },
+                            "comparedMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minuteWer": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "wordsDelta": {
                               "anyOf": [
                                 {
@@ -7991,6 +8169,8 @@
                             "verifiedWords",
                             "comparedSegments",
                             "segmentWer",
+                            "comparedMinutes",
+                            "minuteWer",
                             "wordsDelta"
                           ],
                           "additionalProperties": false
@@ -8327,6 +8507,22 @@
                                 }
                               ]
                             },
+                            "comparedMinutes": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "minuteWer": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "wordsDelta": {
                               "anyOf": [
                                 {
@@ -8354,6 +8550,8 @@
                             "verifiedWords",
                             "comparedSegments",
                             "segmentWer",
+                            "comparedMinutes",
+                            "minuteWer",
                             "wordsDelta"
                           ],
                           "additionalProperties": false

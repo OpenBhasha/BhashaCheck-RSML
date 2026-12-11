@@ -132,7 +132,12 @@ function TaskHeadings({ tasks, view, onSort }: Pick<TableProps, "tasks" | "view"
       <SortHeader label="Speakers" sort="speakers" view={view} onSort={onSort} />
       <SortHeader label="Verified" sort="verified" view={view} onSort={onSort} />
       <SortHeader label="Words" sort="words" view={view} onSort={onSort} />
-      {hasWer(tasks) ? <SortHeader label="WER" sort="wer" view={view} onSort={onSort} /> : null}
+      {hasWer(tasks) ? (
+        <>
+          <SortHeader label="Avg. Segment WER" sort="wer" view={view} onSort={onSort} />
+          <SortHeader label="Avg. Minute WER" sort="minuteWer" view={view} onSort={onSort} />
+        </>
+      ) : null}
       {scoreColumns(tasks).map(({ key, label }) => (
         <SortHeader key={key} label={label} sort={`${key}.mean`} view={view} onSort={onSort} />
       ))}
@@ -215,7 +220,12 @@ function TaskCells({
       <td className="small">{task.progress.speakers}</td>
       <VerifiedCell task={task} />
       <td className="small">{task.progress.words.toLocaleString()}</td>
-      {hasWer(tasks) ? <td className="small">{werText(task.progress.segmentWer)}</td> : null}
+      {hasWer(tasks) ? (
+        <>
+          <td className="small">{werText(task.progress.segmentWer)}</td>
+          <td className="small">{werText(task.progress.minuteWer)}</td>
+        </>
+      ) : null}
       {scoreColumns(tasks).map(({ key }) => (
         <td key={key} className="small">
           {task.scores[key]?.mean.toFixed(3) ?? "—"}

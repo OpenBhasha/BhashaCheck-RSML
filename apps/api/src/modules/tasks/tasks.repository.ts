@@ -108,6 +108,13 @@ const segmentProgress = sql<Task["progress"]>`(
     'comparedSegments', count(*) filter (where compared),
     'segmentWer',
       round((avg(word_errors::numeric / nullif(words, 0)) filter (where compared)), 4)::float8,
+    'comparedMinutes', count(distinct start_ms / 60000) filter (where compared),
+    'minuteWer', (
+      select round(avg(wer), 4)::float8 from (
+        select sum(word_errors)::numeric / sum(words) as wer from cue
+        where compared group by start_ms / 60000
+      ) as minute
+    ),
     'wordsDelta', case when bool_and(verified) then sum(words - draft_words) end
   )
   from cue

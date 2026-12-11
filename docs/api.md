@@ -193,7 +193,7 @@ A task moves through two stages, `transcription` then `verification`, with statu
 | POST   | `/tasks/{taskId}/send-back`                              | Reviewer, Admin | `{message?}`; back to transcription                 |
 | POST   | `/tasks/{taskId}/reopen`                                 | Admin           | `completed` → verification                          |
 
-Each task carries `metadata`, the string pairs from the `[metadata]` section of its transcript file. It is set when a task is created with a transcript, and replaced when an admin imports a file that has the section. It can be edited with `PUT /tasks/{taskId}/metadata`. Each task also carries `scores`: the mean, min and max of every numeric value on its segments' metadata lines. `progress` counts its segments (transcribed, verified, flagged) and speakers, and gives speech, verified and active time in milliseconds, plus word counts, segment WER against the imported text and words Δ.
+Each task carries `metadata`, the string pairs from the `[metadata]` section of its transcript file. It is set when a task is created with a transcript, and replaced when an admin imports a file that has the section. It can be edited with `PUT /tasks/{taskId}/metadata`. Each task also carries `scores`: the mean, min and max of every numeric value on its segments' metadata lines. `progress` counts its segments (transcribed, verified, flagged) and speakers, and gives speech, verified and active time in milliseconds, plus word counts, average segment and minute WER against the imported text and words Δ.
 
 ### Speakers and segments
 

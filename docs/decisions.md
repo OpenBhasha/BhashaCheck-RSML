@@ -223,6 +223,7 @@ Format for new entries:
 - Date: 2026-12-11 · Status: decided (owner: add them; compare per segment); the edge rules below are Claude's, awaiting review
 - Decision: `segments` keeps `words`, `draft_rsml`, `draft_words` and `word_errors`, updated on every text write. The draft is the imported text of each unverified cue. Words are the spoken words of the RSML (rsml-bench's rule). Task `progress` adds words, verified words, compared segments, the mean WER of verified segments with a draft, and words Δ once everything is verified. Merging joins two drafts; split and new segments have none. At start-up the API counts older segments and takes drafts from the latest import. Continue opens the last task opened in this browser, or the next unfinished one.
 - Consequences: unlike rsml-bench, WER does not follow words moved across segment boundaries.
+- Added 2026-12-11 (owner): "Avg. Segment WER" is that mean; "Avg. Minute WER" pools the compared segments by the minute of audio they start in, takes errors over words for each minute, and averages the minutes (`minuteWer`, `comparedMinutes`).
 
 ### D-072 — Segment values are fields, and task progress
 
