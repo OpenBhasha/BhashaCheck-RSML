@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { taskResponseSchema } from "@bhashacheck/contracts";
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
@@ -117,6 +119,56 @@ describe("segment values from the pipeline", () => {
       restored: 0,
       failed: 0,
     });
+  });
+});
+
+const IN_NOTE = "vad_conf=0.800; vad_source=vad; speaker_shares=1:0.87,2:0.13";
+
+describe("values that arrive inside the note", () => {
+  it("are imported as fields and exported before an empty note", async () => {
+    const team = await assignedTask(testApp());
+    const client = editorClient(testApp(), team.admin.auth, team.task.id);
+    const text = cue(1, 0, 0, "0.1", "0.2").replace(/\|vad_conf.*note=/, `|note=${IN_NOTE}`);
+
+    await client.post("/transcript-import", { text }).expect(200);
+
+    const { segments: stored, task } = await client.detail();
+    expect(stored[0]?.note).toBe("");
+    expect(task.scores).toEqual({ vad_conf: { mean: 0.8, min: 0.8, max: 0.8 } });
+    expect((await client.get("/export").expect(200)).text).toContain(
+      "flagged=0|vad_conf=0.800|vad_source=vad|speaker_shares=1:0.87,2:0.13|note=\n",
+    );
+  });
+
+  it("are moved out of stored segments, leaving written notes alone", async () => {
+    const { client, task } = await importedTask(testApp());
+    const { db } = testApp();
+    const [first, second] = (await client.detail()).segments;
+    await db
+      .update(segments)
+      .set({ note: IN_NOTE, attributes: {} })
+      .where(eq(segments.id, first!.id));
+    await db
+      .update(segments)
+      .set({ note: "check speaker=2; unsure" })
+      .where(eq(segments.id, second!.id));
+    const migration = path.resolve(
+      import.meta.dirname,
+      "../../drizzle/0007_note_fields_to_attributes.sql",
+    );
+
+    await db.execute(sql.raw(await readFile(migration, "utf8")));
+
+    const rows = await db
+      .select({ note: segments.note, attributes: segments.attributes })
+      .from(segments)
+      .where(eq(segments.taskId, task.id))
+      .orderBy(segments.startMs);
+    expect(rows[0]).toEqual({
+      note: "",
+      attributes: { vad_conf: "0.800", vad_source: "vad", speaker_shares: "1:0.87,2:0.13" },
+    });
+    expect(rows[1]?.note).toBe("check speaker=2; unsure");
   });
 });
 

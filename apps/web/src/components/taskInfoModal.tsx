@@ -3,6 +3,7 @@ import { useState } from "react";
 import { EditorModal } from "@/app/(app)/tasks/[taskId]/editor/editorModal";
 import { formatBytes, formatDate, formatDuration } from "@/lib/format";
 import { TASK_STAGE_LABELS, TASK_STATUS_LABELS } from "@/lib/labels";
+import { progressFacts } from "@/lib/taskProgress";
 import { SCORE_LABELS, taskTitle } from "@/lib/taskText";
 
 type Row = { id: number; key: string; value: string };
@@ -21,6 +22,10 @@ function Facts({ task }: { task: Task }) {
     ["Added", formatDate(task.createdAt)],
     ["Updated", formatDate(task.updatedAt)],
   ];
+  return <FactList facts={facts} />;
+}
+
+function FactList({ facts }: { facts: readonly (readonly string[])[] }) {
   return (
     <dl className="info-list">
       {facts.map(([label, value]) => (
@@ -193,6 +198,8 @@ export function TaskInfoModal({
   return (
     <EditorModal title={taskTitle(task)} className="info-modal" onClose={onClose}>
       <Facts task={task} />
+      <h3 className="info-heading">Progress</h3>
+      <FactList facts={progressFacts(task)} />
       <Scores scores={task.scores} />
       <h3 className="info-heading">Metadata</h3>
       {onSave ? (

@@ -21,6 +21,7 @@ export type ParsedTranscript = { cues: ParsedCue[]; config: ParsedConfig | null 
 
 const META_LINE_RE =
   /^primary=([^|]*)(?:\|speakers=([^|]*))?\|verified=([01])\|flagged=([01])((?:\|(?!note=)\w+=[^|]*)*)\|note=(.*)$/s;
+const FIELDS_IN_NOTE_RE = /^[a-z_]+=[^;|\s]*(?:; [a-z_]+=[^;|\s]*)+$/;
 const LEGACY_CONFIG_CUE_RE = /^\[bhashacheck-config v\d+\]/;
 const WORD_LEVEL_RE = /^[ \t]+\d+:\d+:\d+[,.]\d+\s*-->/;
 
@@ -55,13 +56,14 @@ function parseMetaLine(line: string): CueMeta | null {
   if (!match) return null;
   const [, primary = "", speakers, verified, flagged, extra = "", note = ""] = match;
   const speakerId = Number.parseInt(primary, 10);
+  const misplaced = FIELDS_IN_NOTE_RE.test(note) ? note.split("; ") : [];
   return {
     speakerId: Number.isInteger(speakerId) ? speakerId : null,
     legacySpeakers: legacySpeakersOf(speakers),
     verified: verified === "1",
     flagged: flagged === "1",
-    note: unescapeNote(note),
-    attributes: attributesOf(extra),
+    note: misplaced.length > 0 ? "" : unescapeNote(note),
+    attributes: attributesOf([extra, ...misplaced].join("|")),
   };
 }
 

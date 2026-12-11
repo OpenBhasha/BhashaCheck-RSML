@@ -40,6 +40,20 @@ export type UpdateTaskMetadataRequest = z.infer<typeof updateTaskMetadataRequest
 
 const scoreSchema = z.object({ mean: z.number(), min: z.number(), max: z.number() });
 
+const countSchema = z.int().min(0);
+
+const taskProgressSchema = z.object({
+  segments: countSchema,
+  transcribed: countSchema,
+  verified: countSchema,
+  flagged: countSchema,
+  speakers: countSchema,
+  segmentMs: countSchema,
+  verifiedMs: countSchema,
+  verifiedRawMs: countSchema,
+  activeMs: countSchema,
+});
+
 const taskPersonSchema = z.object({ id: z.uuid(), name: z.string() });
 
 export const taskSchema = z.object({
@@ -52,6 +66,7 @@ export const taskSchema = z.object({
   reviewer: taskPersonSchema.nullable(),
   metadata: z.record(z.string(), z.string()),
   scores: z.record(z.string(), scoreSchema),
+  progress: taskProgressSchema,
   audio: z.object({
     originalName: z.string(),
     mimeType: z.string(),

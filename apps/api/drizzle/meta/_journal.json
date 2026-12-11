@@ -50,6 +50,13 @@
       "when": 1796978634192,
       "tag": "0006_segment_attributes",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796981359661,
+      "tag": "0007_note_fields_to_attributes",
+      "breakpoints": true
     }
   ]
 }

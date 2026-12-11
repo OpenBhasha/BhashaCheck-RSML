@@ -212,6 +212,12 @@ Format for new entries:
 
 ## Decided
 
+### D-072 — Segment values are fields, and task progress
+
+- Date: 2026-12-11 · Status: decided (owner: pipeline values are separate fields, never inside `note`, in all files; show everything rsml-bench shows); the shape and measures below are Claude's, awaiting review. Word counts and segment WER are not built: their storage is open.
+- Decision: a note made only of `key=value; key=value` is read as segment fields and the note left empty; migration 0007 does the same to stored segments. Task responses carry `progress`, computed on read: segment, transcribed, verified, flagged and speaker counts; speech and verified speech time (overlaps once); verified audio (the verified opening with its silences, then later verified segments); and active time (pauses of up to 5 minutes between segment edits).
+- Consequences: no new columns. Version files already in storage keep the old form; restoring one converts it.
+
 ### D-071 — Segment values from the RSML file, task summaries and editable metadata
 
 - Date: 2026-12-11 · Status: decided (owner: keep the file's values, summarise them per task with min and max, drop them from verified segments, keep the footer and make it editable); the storage shape and edge rules below are Claude's, awaiting review

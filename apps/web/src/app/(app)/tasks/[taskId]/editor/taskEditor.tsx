@@ -354,7 +354,12 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         userId={userId}
         onTransition={actions.transition}
         onOpenHistory={() => setModal({ kind: "history" })}
-        onOpenInfo={() => setModal({ kind: "info" })}
+        onOpenInfo={() => {
+          setModal({ kind: "info" });
+          void autosave
+            .flush()
+            .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.task(task.id) }));
+        }}
       />
       <EditorToolbar
         segments={segments}

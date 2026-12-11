@@ -24,7 +24,9 @@ import {
   taskViewQuery,
   type TaskView,
 } from "@/lib/taskList";
+import { percent, VERIFICATION_LABELS, verification } from "@/lib/taskProgress";
 import { taskTitle } from "@/lib/taskText";
+import { ProjectProgress } from "./projectProgress";
 import { TaskToolbar } from "./taskToolbar";
 import { UploadPanel } from "./uploadPanel";
 
@@ -121,6 +123,8 @@ function TaskHeadings({ tasks, view, onSort }: Pick<TableProps, "tasks" | "view"
     <>
       <SortHeader label="Task" sort="title" view={view} onSort={onSort} />
       <SortHeader label="Duration" sort="duration" view={view} onSort={onSort} />
+      <SortHeader label="Speakers" sort="speakers" view={view} onSort={onSort} />
+      <SortHeader label="Verified" sort="verified" view={view} onSort={onSort} />
       {scoreColumns(tasks).map(({ key, label }) => (
         <SortHeader key={key} label={label} sort={`${key}.mean`} view={view} onSort={onSort} />
       ))}
@@ -162,6 +166,27 @@ function InfoButton({ task, onInfo }: { task: Task; onInfo: (task: Task) => void
   );
 }
 
+function VerifiedCell({ task }: { task: Task }) {
+  const { verified, segments, flagged, verifiedMs, segmentMs } = task.progress;
+  const state = VERIFICATION_LABELS[verification(task)];
+  return (
+    <td className="verified-cell" title={state}>
+      <div className="progress-track" aria-hidden="true">
+        <span style={{ width: percent(verifiedMs, segmentMs) }} />
+      </div>
+      <div className="small muted">
+        {percent(verifiedMs, segmentMs)} · {verified}/{segments}
+        {flagged ? (
+          <span title={`${flagged} flagged`}>
+            {" "}
+            · <i className="bi bi-flag" aria-label="flagged" /> {flagged}
+          </span>
+        ) : null}
+      </div>
+    </td>
+  );
+}
+
 function TaskCells({
   task,
   tasks,
@@ -179,6 +204,8 @@ function TaskCells({
         <TaskName task={task} sort={sort} fallback={fallback} />
       </td>
       <td className="small">{formatDuration(task.audio.durationMs)}</td>
+      <td className="small">{task.progress.speakers}</td>
+      <VerifiedCell task={task} />
       {scoreColumns(tasks).map(({ key }) => (
         <td key={key} className="small">
           {task.scores[key]?.mean.toFixed(3) ?? "—"}
@@ -357,6 +384,7 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
 
   return (
     <>
+      <ProjectProgress tasks={tasks} />
       <TaskToolbar
         tasks={tasks}
         view={view}

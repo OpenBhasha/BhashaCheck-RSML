@@ -2047,3 +2047,45 @@ kbd {
 .panel-table:has(.task-name-cell) :is(td, th) {
   padding-inline: 10px;
 }
+
+.project-progress {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+}
+
+.project-progress dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.project-progress dt {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.project-progress dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.progress-track {
+  height: 6px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.progress-track > span {
+  display: block;
+  height: 100%;
+  background: var(--bs-success, #198754);
+}
+
+.verified-cell {
+  min-width: 130px;
+}

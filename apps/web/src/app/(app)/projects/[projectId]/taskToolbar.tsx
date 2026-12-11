@@ -6,6 +6,7 @@ import {
   METADATA_FILTERS,
   metadataValues,
   NOBODY,
+  PROGRESS_FILTERS,
   SCORE_COLUMNS,
   TASK_SORTS,
   type TaskView,
@@ -96,6 +97,16 @@ export function TaskToolbar({
         options={Object.entries(DURATION_FILTERS).map(([key, range]) => [key, range.label])}
         onChange={(duration) => onChange({ duration })}
       />
+      {Object.entries(PROGRESS_FILTERS).map(([key, filter]) => (
+        <Select
+          key={key}
+          label={filter.label}
+          all={filter.all}
+          value={view.progress[key] ?? ""}
+          options={Object.entries(filter.options)}
+          onChange={(value) => onChange({ progress: { ...view.progress, [key]: value } })}
+        />
+      ))}
       {SCORE_COLUMNS.map(({ key, label }) => {
         const selected = view.scores[key] ?? "";
         if (!selected && !tasks.some((task) => task.scores[key])) return null;
@@ -142,10 +153,7 @@ export function TaskToolbar({
             label={label}
             all={all}
             value={selected}
-            options={values.map((value) => [
-              value,
-              key === "listed_speaker_count" ? `Speakers: ${value}` : value,
-            ])}
+            options={values.map((value) => [value, value])}
             onChange={(value) => onChange({ metadata: { ...view.metadata, [key]: value } })}
           />
         );

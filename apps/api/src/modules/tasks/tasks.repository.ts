@@ -3,7 +3,7 @@ import { and, asc, eq, getTableColumns, inArray, isNull, type SQL, sql } from "d
 import { alias } from "drizzle-orm/pg-core";
 import type { Executor, Tx } from "../../db/client";
 import { single } from "../../db/rows";
-import { projects, segments, tasks, users } from "../../db/schema";
+import { projects, segmentRevisions, segments, tasks, users } from "../../db/schema";
 
 export type NewTask = typeof tasks.$inferInsert;
 export type TaskPatch = Partial<
@@ -22,6 +22,7 @@ export type TaskRecord = typeof tasks.$inferSelect & {
   reviewerName: string | null;
   projectName: string;
   scores: Task["scores"];
+  progress: Task["progress"];
 };
 export type TaskFilter = {
   stage?: TaskStage | undefined;
@@ -34,6 +35,8 @@ const assignee = alias(users, "assignee");
 const reviewer = alias(users, "reviewer");
 
 const SHORT_NUMBER = "^-?[0-9]{1,15}([.][0-9]{1,15})?$";
+
+const LONGEST_ACTIVE_GAP_SECONDS = 300;
 
 const segmentScores = sql<Task["scores"]>`(
   select coalesce(
@@ -52,6 +55,55 @@ const segmentScores = sql<Task["scores"]>`(
   ) as stat
 )`;
 
+function coveredMs(spans: SQL): SQL {
+  return sql`(
+    select coalesce(sum(greatest(0, end_ms - greatest(start_ms, reach))), 0)::int
+    from (
+      select start_ms, end_ms, coalesce(max(end_ms) over (
+        order by start_ms, end_ms rows between unbounded preceding and 1 preceding
+      ), 0) as reach
+      from (${spans}) as span
+    ) as swept
+  )`;
+}
+
+const verifiedPrefix = sql`
+  select 0 as start_ms, coalesce(max(end_ms), 0) as end_ms from cue
+  where start_ms < coalesce((select min(start_ms) from cue where not verified), 2147483647)
+`;
+
+const activeMs = sql`(
+  select coalesce(round(sum(gap) * 1000), 0)::int
+  from (
+    select extract(epoch from ${segmentRevisions.editedAt}
+      - lag(${segmentRevisions.editedAt}) over (order by ${segmentRevisions.editedAt})) as gap
+    from ${segmentRevisions}
+    where ${segmentRevisions.taskId} = ${tasks}.id
+  ) as pause
+  where gap <= ${LONGEST_ACTIVE_GAP_SECONDS}
+)`;
+
+const segmentProgress = sql<Task["progress"]>`(
+  with cue as (
+    select ${segments.startMs}, ${segments.endMs}, ${segments.verified}, ${segments.flagged},
+      ${segments.speakerId}, btrim(${segments.rsml}) <> '' as transcribed
+    from ${segments}
+    where ${segments.taskId} = ${tasks}.id
+  )
+  select json_build_object(
+    'segments', count(*),
+    'transcribed', count(*) filter (where transcribed),
+    'verified', count(*) filter (where verified),
+    'flagged', count(*) filter (where flagged),
+    'speakers', count(distinct speaker_id),
+    'segmentMs', ${coveredMs(sql`select start_ms, end_ms from cue`)},
+    'verifiedMs', ${coveredMs(sql`select start_ms, end_ms from cue where verified`)},
+    'verifiedRawMs', ${coveredMs(sql`select start_ms, end_ms from cue where verified union all ${verifiedPrefix}`)},
+    'activeMs', ${activeMs}
+  )
+  from cue
+)`;
+
 function selectRecords(executor: Executor) {
   return executor
     .select({
@@ -60,6 +112,7 @@ function selectRecords(executor: Executor) {
       reviewerName: reviewer.name,
       projectName: projects.name,
       scores: segmentScores,
+      progress: segmentProgress,
     })
     .from(tasks)
     .innerJoin(projects, eq(projects.id, tasks.projectId))

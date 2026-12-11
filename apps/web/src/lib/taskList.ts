@@ -1,4 +1,5 @@
 import type { Task } from "@bhashacheck/contracts";
+import { share, verification, VERIFICATION_LABELS } from "./taskProgress";
 import { SCORE_LABELS } from "./taskText";
 
 export const NOBODY = "none";
@@ -38,8 +39,44 @@ export const METADATA_FILTERS = [
   { key: "speech_style", label: "Speech style", all: "All speech styles" },
   { key: "code_mixing", label: "Code mixing", all: "Any code mixing" },
   { key: "audio_quality", label: "Audio quality", all: "Any audio quality" },
-  { key: "listed_speaker_count", label: "Speakers", all: "Any speaker count" },
 ] as const;
+
+type ProgressFilter = {
+  label: string;
+  all: string;
+  options: Record<string, string>;
+  of: (task: Task) => string;
+};
+
+export const PROGRESS_FILTERS: Record<string, ProgressFilter> = {
+  verification: {
+    label: "Verification",
+    all: "Any verification",
+    options: VERIFICATION_LABELS,
+    of: verification,
+  },
+  transcript: {
+    label: "Transcript",
+    all: "Any transcript",
+    options: { full: "Fully transcribed", partial: "Partly transcribed", none: "Empty" },
+    of: ({ progress }) => {
+      if (progress.transcribed === 0) return "none";
+      return progress.transcribed === progress.segments ? "full" : "partial";
+    },
+  },
+  speakers: {
+    label: "Speakers",
+    all: "Any speaker count",
+    options: { one: "One speaker", many: "Several speakers" },
+    of: ({ progress }) => (progress.speakers > 1 ? "many" : progress.speakers ? "one" : ""),
+  },
+  flags: {
+    label: "Flags",
+    all: "Flagged or not",
+    options: { flagged: "With flags", clear: "No flags" },
+    of: ({ progress }) => (progress.flagged ? "flagged" : "clear"),
+  },
+};
 
 function numberIn(task: Task, key: string): number {
   return Number.parseFloat(task.metadata[key] ?? "");
@@ -51,6 +88,10 @@ function byNumber(label: string, key: string) {
     has: (task: Task) => Number.isFinite(numberIn(task, key)),
     compare: (a: Task, b: Task) => numberIn(a, key) - numberIn(b, key),
   };
+}
+
+function byProgress(label: string, value: (task: Task) => number): TaskSort {
+  return { label, has: () => true, compare: (a, b) => value(a) - value(b) };
 }
 
 const STATS = ["mean", "min", "max"] as const;
@@ -114,8 +155,13 @@ export const TASK_SORTS: Record<string, TaskSort> = {
     compare: (a: Task, b: Task) =>
       byText(a.stage, b.stage) || STATUS_ORDER[a.status] - STATUS_ORDER[b.status],
   },
-  speakers: byNumber("Speakers", "listed_speaker_count"),
-  segments: byNumber("Segments", "segments"),
+  speakers: byProgress("Speakers", (task) => task.progress.speakers),
+  segments: byProgress("Segments", (task) => task.progress.segments),
+  verified: byProgress("Verified", (task) =>
+    share(task.progress.verifiedMs, task.progress.segmentMs),
+  ),
+  flagged: byProgress("Flags", (task) => task.progress.flagged),
+  activeTime: byProgress("Active time", (task) => task.progress.activeMs),
   speechRatio: byNumber("Speech ratio", "speech_ratio"),
   ...scoreSorts,
 };
@@ -129,6 +175,7 @@ export type TaskView = {
   reviewer: string;
   metadata: Record<string, string>;
   scores: Record<string, string>;
+  progress: Record<string, string>;
   sort: string;
   descending: boolean;
 };
@@ -148,13 +195,16 @@ export function readTaskView(params: URLSearchParams): TaskView {
     scores: Object.fromEntries(
       SCORE_COLUMNS.map(({ key }) => [key, params.get(`score.${key}`) ?? ""]),
     ),
+    progress: Object.fromEntries(
+      Object.keys(PROGRESS_FILTERS).map((key) => [key, params.get(`progress.${key}`) ?? ""]),
+    ),
     sort: Object.hasOwn(TASK_SORTS, sort) ? sort : "created",
     descending: params.get("order") === "desc",
   };
 }
 
 export function taskViewQuery(view: TaskView): string {
-  const { sort, descending, metadata, scores, ...filters } = view;
+  const { sort, descending, metadata, scores, progress, ...filters } = view;
   const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
   for (const [key, value] of Object.entries(metadata)) {
     if (value) params.set(`meta.${key}`, value);
@@ -162,13 +212,16 @@ export function taskViewQuery(view: TaskView): string {
   for (const [key, value] of Object.entries(scores)) {
     if (value) params.set(`score.${key}`, value);
   }
+  for (const [key, value] of Object.entries(progress)) {
+    if (value) params.set(`progress.${key}`, value);
+  }
   if (sort !== "created") params.set("sort", sort);
   if (descending) params.set("order", "desc");
   return params.toString();
 }
 
 export function isFiltered(view: TaskView): boolean {
-  const { search, stage, status, duration, annotator, reviewer, metadata, scores } = view;
+  const { search, stage, status, duration, annotator, reviewer, metadata, scores, progress } = view;
   return [
     search,
     stage,
@@ -178,6 +231,7 @@ export function isFiltered(view: TaskView): boolean {
     reviewer,
     ...Object.values(metadata),
     ...Object.values(scores),
+    ...Object.values(progress),
   ].some(Boolean);
 }
 
@@ -205,6 +259,9 @@ function matches(task: Task, view: TaskView): boolean {
     inBucket(task.audio.durationMs, DURATION_FILTERS, view.duration) &&
     Object.entries(view.scores).every(([key, wanted]) =>
       inBucket(task.scores[key]?.mean, CONFIDENCE_FILTERS, wanted),
+    ) &&
+    Object.entries(view.progress).every(
+      ([key, wanted]) => !wanted || PROGRESS_FILTERS[key]?.of(task) === wanted,
     ) &&
     matchesPerson(task.assignee, view.annotator) &&
     matchesPerson(task.reviewer, view.reviewer) &&
