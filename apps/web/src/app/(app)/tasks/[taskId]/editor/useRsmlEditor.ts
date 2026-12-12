@@ -79,7 +79,7 @@ export function useRsmlEditor({
         output,
         disableCodeMirror: readOnly,
       });
-      applyDisplay(output, setup.settings);
+      applyDisplay(output, readSetup().settings);
       rendered.observe(output, { childList: true });
     });
 
