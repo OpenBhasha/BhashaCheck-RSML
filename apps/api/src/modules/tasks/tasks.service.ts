@@ -3,6 +3,7 @@ import path from "node:path";
 import type {
   CreateTaskRequest,
   ListTasksQuery,
+  MemberRole,
   ProjectAccess,
   TaskUploadRequest,
 } from "@bhashacheck/contracts";
@@ -21,7 +22,6 @@ import {
 import type { Logger } from "../../lib/logger";
 import type { ObjectStorage, SignedUrl } from "../../lib/storage";
 import { type AccessService, canWorkOn, isStageWorker } from "../access/access.service";
-import type { MemberRecord } from "../projects/projects.repository";
 import type { TranscriptsService } from "../transcripts/transcripts.service";
 import type { PublicUser } from "../users/users.repository";
 import type { WaveformsService } from "../waveforms/waveforms.service";
@@ -75,6 +75,8 @@ export type UploadTarget = {
   expiresAt: Date;
 };
 
+type PendingEdit = Pick<LockedTask, "pendingEditorId" | "pendingEditorRole" | "pendingEditAt">;
+
 export type TasksService = {
   findAccessible: (taskId: string, user: PublicUser) => Promise<TaskScope | null>;
   get: (taskId: string) => Promise<TaskRecord>;
@@ -106,6 +108,7 @@ export type TasksService = {
   canEdit: (scope: TaskScope, user: PublicUser) => boolean;
   edit: <T>(scope: TaskScope, editor: PublicUser, work: TaskEdit<T>) => Promise<T>;
   lock: (tx: Tx, taskId: string) => Promise<LockedTask>;
+  setPendingEdit: (executor: Executor, taskId: string, marker: PendingEdit) => Promise<void>;
   transition: (
     executor: Executor,
     taskId: string,
@@ -114,7 +117,12 @@ export type TasksService = {
   ) => Promise<boolean>;
   allocateSpeakerId: (tx: Tx, taskId: string) => Promise<number>;
   reserveSpeakerIds: (tx: Tx, taskId: string, highestUsed: number) => Promise<void>;
-  releaseMember: (projectId: string, member: MemberRecord, executor: Executor) => Promise<number>;
+  releaseMember: (
+    projectId: string,
+    userId: string,
+    roles: readonly MemberRole[],
+    executor: Executor,
+  ) => Promise<number>;
   storageKeysForProject: (projectId: string) => Promise<string[]>;
 };
 
@@ -139,9 +147,7 @@ function storedKeys(files: TaskFiles): string[] {
 }
 
 function visibleTo(access: ProjectAccess, user: PublicUser, filter: ListTasksQuery): TaskFilter {
-  if (access === "annotate") return { ...filter, assigneeId: user.id };
-  if (access === "review") return { ...filter, assigneeId: undefined, reviewerId: user.id };
-  return filter;
+  return access === "manage" ? filter : { ...filter, workerId: user.id };
 }
 
 export function createTasksService({
@@ -282,6 +288,9 @@ export function createTasksService({
         assigneeId: null,
         reviewerId: null,
         audioDurationMs: prepared.audioDurationMs,
+        pendingEditorId: null,
+        pendingEditorRole: null,
+        pendingEditAt: null,
       };
     },
 
@@ -352,16 +361,25 @@ export function createTasksService({
 
     lock,
 
+    setPendingEdit: async (executor, taskId, marker) => {
+      await updateTask(executor, taskId, marker);
+    },
+
     transition: (executor, taskId, patch, guard) => updateTask(executor, taskId, patch, guard),
 
     allocateSpeakerId: takeNextSpeakerId,
 
     reserveSpeakerIds: (tx, taskId, highestUsed) => raiseNextSpeakerId(tx, taskId, highestUsed + 1),
 
-    releaseMember: (projectId, member, executor) => {
-      if (member.role === "annotator") return releaseAnnotator(executor, projectId, member.user.id);
-      if (member.role === "reviewer") return releaseReviewer(executor, projectId, member.user.id);
-      return Promise.resolve(0);
+    releaseMember: async (projectId, userId, roles, executor) => {
+      let released = 0;
+      if (roles.includes("annotator")) {
+        released += await releaseAnnotator(executor, projectId, userId);
+      }
+      if (roles.includes("reviewer")) {
+        released += await releaseReviewer(executor, projectId, userId);
+      }
+      return released;
     },
 
     storageKeysForProject: async (projectId) => {

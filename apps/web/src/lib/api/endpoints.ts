@@ -27,6 +27,8 @@ import {
   projectsResponseSchema,
   type RegisterRequest,
   removeMemberResponseSchema,
+  type UpdateMemberRequest,
+  updateMemberResponseSchema,
   segmentResponseSchema,
   speakerResponseSchema,
   splitSegmentResponseSchema,
@@ -105,6 +107,11 @@ export const projectsApi = {
       body: input,
       schema: memberResponseSchema,
     }),
+  updateMember: (api: ApiClient, projectId: string, userId: string, input: UpdateMemberRequest) =>
+    api.request("PATCH", `/projects/${projectId}/members/${userId}`, {
+      body: input,
+      schema: updateMemberResponseSchema,
+    }),
   removeMember: (api: ApiClient, projectId: string, userId: string) =>
     api.request("DELETE", `/projects/${projectId}/members/${userId}`, {
       schema: removeMemberResponseSchema,
@@ -165,6 +172,12 @@ export const versionsApi = {
     api.request("GET", `/tasks/${taskId}/versions`, { schema: versionsResponseSchema }),
   get: (api: ApiClient, taskId: string, number: number) =>
     api.request("GET", `/tasks/${taskId}/versions/${number}`, { schema: versionResponseSchema }),
+  text: async (api: ApiClient, taskId: string, number: number): Promise<string> => {
+    const { download } = await versionsApi.get(api, taskId, number);
+    const response = await fetch(download.url);
+    if (!response.ok) throw new Error("The version file couldn't be loaded");
+    return response.text();
+  },
 };
 
 export const speakersApi = {

@@ -10,7 +10,7 @@ export type ProjectPatch = Partial<
   Pick<NewProject, "name" | "description" | "defaultCodeMixLanguage">
 >;
 export type ProjectWithCounts = ProjectRow & { taskCounts: TaskCounts };
-export type MemberProject = ProjectWithCounts & { memberRole: MemberRole };
+export type MemberProject = ProjectWithCounts & { memberRoles: MemberRole[] };
 
 export type MemberRecord = {
   user: {
@@ -20,7 +20,7 @@ export type MemberRecord = {
     role: (typeof users.$inferSelect)["role"];
     status: (typeof users.$inferSelect)["status"];
   };
-  role: MemberRole;
+  roles: MemberRole[];
   addedAt: Date;
 };
 
@@ -77,16 +77,16 @@ export async function listMemberProjects(
   const visibleTasks = and(
     eq(tasks.projectId, projects.id),
     or(
-      eq(projectMembers.role, "admin"),
-      and(eq(projectMembers.role, "annotator"), eq(tasks.assigneeId, userId)),
-      and(eq(projectMembers.role, "reviewer"), eq(tasks.reviewerId, userId)),
+      sql`'admin' = any(${projectMembers.roles})`,
+      eq(tasks.assigneeId, userId),
+      eq(tasks.reviewerId, userId),
     ),
   );
   const rows = await executor
     .select({
       project: getTableColumns(projects),
       counts: countColumns,
-      memberRole: projectMembers.role,
+      memberRoles: projectMembers.roles,
     })
     .from(projects)
     .innerJoin(
@@ -95,12 +95,12 @@ export async function listMemberProjects(
     )
     .leftJoin(tasks, visibleTasks)
     .where(onlyProject(projectId))
-    .groupBy(projects.id, projectMembers.role)
+    .groupBy(projects.id, projectMembers.roles)
     .orderBy(desc(projects.updatedAt));
   return rows.map((row) => ({
     ...row.project,
     taskCounts: row.counts,
-    memberRole: row.memberRole,
+    memberRoles: row.memberRoles,
   }));
 }
 
@@ -132,7 +132,7 @@ export async function deleteProject(executor: Executor, id: string): Promise<voi
 
 const memberColumns = {
   user: memberUserColumns,
-  role: projectMembers.role,
+  roles: projectMembers.roles,
   addedAt: projectMembers.addedAt,
 };
 
@@ -142,7 +142,7 @@ export async function listMembers(executor: Executor, projectId: string): Promis
     .from(projectMembers)
     .innerJoin(users, eq(users.id, projectMembers.userId))
     .where(eq(projectMembers.projectId, projectId))
-    .orderBy(asc(projectMembers.role), asc(users.name));
+    .orderBy(asc(projectMembers.roles), asc(users.name));
 }
 
 export async function findMember(
@@ -163,6 +163,18 @@ export async function insertMember(
   values: typeof projectMembers.$inferInsert,
 ): Promise<void> {
   await executor.insert(projectMembers).values(values);
+}
+
+export async function updateMemberRoles(
+  executor: Executor,
+  projectId: string,
+  userId: string,
+  roles: MemberRole[],
+): Promise<void> {
+  await executor
+    .update(projectMembers)
+    .set({ roles })
+    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
 }
 
 export async function deleteMember(

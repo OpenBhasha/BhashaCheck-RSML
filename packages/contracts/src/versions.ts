@@ -7,6 +7,7 @@ export const VERSION_EVENTS = [
   "sent_back",
   "restored",
   "imported",
+  "edited",
 ] as const;
 export const versionEventSchema = z.enum(VERSION_EVENTS);
 export type VersionEvent = z.infer<typeof versionEventSchema>;

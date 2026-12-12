@@ -1,6 +1,6 @@
 # BhashaCheck API
 
-REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 59 operations with request and response schemas).
+REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 62 operations with request and response schemas).
 
 - **Base URL:** `http://localhost:4000/api/v1` locally.
 - **Format:** JSON in and out, camelCase fields, UUID ids (speaker ids are small integers). Times inside audio are integer milliseconds; timestamps are ISO 8601.
@@ -84,6 +84,10 @@ An account has one **type** (`super_admin`, `admin`, `annotator`) and one **stat
 | Send back to annotator                       | yes         | yes           |                    | reviewing |
 | Import a transcript                          | yes         | yes           | transcription only |           |
 
+An annotator account can hold the `annotator` role, the `reviewer` role or both in a project, and may annotate and review the same task.
+
+Every person's edits are kept as versions. A run of edits becomes an `edited` version when someone else starts editing, after 5 idle minutes, before a transcript import, or when the version list is read. It is written lazily: the file appears at the first of those events.
+
 ## Errors
 
 ```json
@@ -154,22 +158,23 @@ Super admin accounts are managed through the server environment; actions on them
 
 ### Projects, members and tag sets
 
-| Method | Path                                                              | Who      | Notes                                               |
-| ------ | ----------------------------------------------------------------- | -------- | --------------------------------------------------- |
-| GET    | `/projects`                                                       | Approved | Yours (SA: all), with `access` and `taskCounts`     |
-| POST   | `/projects`                                                       | SA       | `{name, description?}` → 201                        |
-| GET    | `/projects/{projectId}`                                           | Member   |                                                     |
-| PATCH  | `/projects/{projectId}`                                           | Admin    | `name` and `description` are SA only                |
-| DELETE | `/projects/{projectId}`                                           | SA       | 204; removes tasks and files                        |
-| GET    | `/projects/{projectId}/members`                                   | Admin    | `{members}`                                         |
-| GET    | `/projects/{projectId}/member-candidates?role=`                   | Admin    | `role=admin` is SA only                             |
-| POST   | `/projects/{projectId}/members`                                   | Admin    | `{userId, role}` → 201; admins are added by SA only |
-| DELETE | `/projects/{projectId}/members/{userId}`                          | Admin    | `{unassignedTasks}`                                 |
-| GET    | `/projects/{projectId}/tag-sets`                                  | Member   | `{tagSets}`                                         |
-| POST   | `/projects/{projectId}/tag-sets/{category}/entries`               | Admin    | `{value, label?}`                                   |
-| DELETE | `/projects/{projectId}/tag-sets/{category}/entries/{value}`       | Admin    |                                                     |
-| GET    | `/projects/{projectId}/tag-sets/{category}/entries/{value}/usage` | Admin    | `{segments, tasks}`                                 |
-| POST   | `/projects/{projectId}/tag-sets/{category}/reset`                 | Admin    |                                                     |
+| Method | Path                                                              | Who      | Notes                                                |
+| ------ | ----------------------------------------------------------------- | -------- | ---------------------------------------------------- |
+| GET    | `/projects`                                                       | Approved | Yours (SA: all), with `access` and `taskCounts`      |
+| POST   | `/projects`                                                       | SA       | `{name, description?}` → 201                         |
+| GET    | `/projects/{projectId}`                                           | Member   |                                                      |
+| PATCH  | `/projects/{projectId}`                                           | Admin    | `name` and `description` are SA only                 |
+| DELETE | `/projects/{projectId}`                                           | SA       | 204; removes tasks and files                         |
+| GET    | `/projects/{projectId}/members`                                   | Admin    | `{members}`                                          |
+| GET    | `/projects/{projectId}/member-candidates?role=`                   | Admin    | `role=admin` is SA only                              |
+| POST   | `/projects/{projectId}/members`                                   | Admin    | `{userId, roles}` → 201; admins are added by SA only |
+| PATCH  | `/projects/{projectId}/members/{userId}`                          | Admin    | `{roles}` → `{member, unassignedTasks}`              |
+| DELETE | `/projects/{projectId}/members/{userId}`                          | Admin    | `{unassignedTasks}`                                  |
+| GET    | `/projects/{projectId}/tag-sets`                                  | Member   | `{tagSets}`                                          |
+| POST   | `/projects/{projectId}/tag-sets/{category}/entries`               | Admin    | `{value, label?}`                                    |
+| DELETE | `/projects/{projectId}/tag-sets/{category}/entries/{value}`       | Admin    |                                                      |
+| GET    | `/projects/{projectId}/tag-sets/{category}/entries/{value}/usage` | Admin    | `{segments, tasks}`                                  |
+| POST   | `/projects/{projectId}/tag-sets/{category}/reset`                 | Admin    |                                                      |
 
 Categories: `hesitations`, `isolatedParalinguistics`, `isolatedOther`, `disfluencySpans`, `paralinguisticSpans`, `prosodySpans`, `entities`, `languages`, `dialects`, `domains`, `accents`.
 
@@ -215,14 +220,14 @@ All of these need Worker. A completed task returns 409. The worker's first edit 
 
 ### History and import
 
-| Method | Path                                             | Who                                  | Notes                                   |
-| ------ | ------------------------------------------------ | ------------------------------------ | --------------------------------------- |
-| GET    | `/tasks/{taskId}/revisions?cursor=`              | Viewer                               | 50 per page, `nextCursor`               |
-| GET    | `/tasks/{taskId}/segments/{segmentId}/revisions` | Viewer                               |                                         |
-| GET    | `/tasks/{taskId}/versions`                       | Viewer                               | RSML versions                           |
-| GET    | `/tasks/{taskId}/versions/{number}`              | Viewer                               | `{version, download: {url, expiresAt}}` |
-| POST   | `/tasks/{taskId}/transcript-import`              | Admin, or annotator in transcription | `{text, fileName?, replaceExisting}`    |
-| GET    | `/tasks/{taskId}/export`                         | Viewer                               | Current transcript, `.rsml` attachment  |
+| Method | Path                                             | Who                                  | Notes                                    |
+| ------ | ------------------------------------------------ | ------------------------------------ | ---------------------------------------- |
+| GET    | `/tasks/{taskId}/revisions?cursor=`              | Viewer                               | 50 per page, `nextCursor`                |
+| GET    | `/tasks/{taskId}/segments/{segmentId}/revisions` | Viewer                               |                                          |
+| GET    | `/tasks/{taskId}/versions`                       | Viewer                               | RSML versions; saves pending edits first |
+| GET    | `/tasks/{taskId}/versions/{number}`              | Viewer                               | `{version, download: {url, expiresAt}}`  |
+| POST   | `/tasks/{taskId}/transcript-import`              | Admin, or annotator in transcription | `{text, fileName?, replaceExisting}`     |
+| GET    | `/tasks/{taskId}/export`                         | Viewer                               | Current transcript, `.rsml` attachment   |
 
 ## Not implemented
 

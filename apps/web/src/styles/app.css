@@ -2138,3 +2138,64 @@ kbd {
 .rsml-output .rsml-toolbar {
   display: none;
 }
+
+.version-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.shortcuts-modal.version-modal {
+  width: min(900px, 94vw);
+  max-width: 94vw;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  z-index: 82;
+}
+.version-modal .shortcuts-modal-body {
+  overflow: auto;
+}
+.version-cues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.version-cues li {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+.version-cues li.diff-added {
+  border-left: 4px solid var(--ok);
+}
+.version-cues li.diff-removed {
+  border-left: 4px solid var(--err);
+  opacity: 0.75;
+}
+.version-cues li.diff-changed {
+  border-left: 4px solid var(--warn);
+}
+.version-cue-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.version-cue-text {
+  white-space: pre-wrap;
+}
+.version-cue-text ins {
+  background: #dff3e8;
+  text-decoration: none;
+}
+.version-cue-text del {
+  background: #fbe2e2;
+}
+.version-raw {
+  white-space: pre-wrap;
+  font-size: 12px;
+  margin: 0;
+}

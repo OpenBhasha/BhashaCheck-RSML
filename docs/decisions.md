@@ -212,6 +212,18 @@ Format for new entries:
 
 ## Decided
 
+### D-079 — A version for each editing session
+
+- Date: 2026-12-12 · Status: decided (owner: "all of their edits have to be saved as versions", one version per session); details proposed
+- Decision: every editor write (segments, speakers, metadata) marks the task with the editor, their role and the time (`tasks.pending_editor_id`, `pending_editor_role`, `pending_edit_at`). Those edits become a transcript version with the new event `edited` when someone else starts editing, when the same person returns after 5 idle minutes, before a transcript import, when `GET /tasks/:taskId/versions` is read, or before someone else submits or sends back. A submit or send back by the same person covers them with its own version. There is no background job, so the file is written at the first of those events and dated at the last edit.
+- Consequences: History can show a version's segments, its raw file, its differences from the latest version (computed in the browser, `packages/rsml-format/src/diff.ts`; pipeline values are compared only between unverified segments) and download it; there is still no restore. A write that ends up changing nothing can leave a version identical to the one before. The export button does not close a session.
+
+### D-078 — A member can be both annotator and reviewer
+
+- Date: 2026-12-12 · Status: decided (owner: several roles per member; the same person may annotate and review one task)
+- Decision: `project_members.role` becomes `roles` (an array, never empty). Admin accounts hold `admin`; annotator accounts hold `annotator`, `reviewer` or both. `POST members` takes `roles`, and `PATCH /projects/:projectId/members/:userId {roles}` changes them, unassigning the unfinished tasks of a dropped role. A non-admin sees the tasks assigned to them in either capacity.
+- Consequences: D-056's one-role-per-member detail ends. Migrations 0010 (add and backfill) and 0011 (drop the old column).
+
 ### D-077 — Task-wide RSML errors and warnings, counted as RichSpeech does
 
 - Date: 2026-12-12 · Status: decided (owner: "see how it was implemented in richspeech/editor and implement the same way"); a deliberate exception to the no-private-APIs rule

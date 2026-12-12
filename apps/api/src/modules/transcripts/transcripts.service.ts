@@ -51,6 +51,7 @@ export type CommitDraft = {
   author: CommitAuthor;
   message: string;
   document: TranscriptDocument;
+  at?: Date;
 };
 
 export type PreparedCommit = { id: string; key: string; text: string };
@@ -210,7 +211,7 @@ export function createTranscriptsService({
       const latest = await findLatestVersion(tx, task.id);
       const number = (latest?.number ?? 0) + 1;
       const parentSha256 = latest?.sha256 ?? null;
-      const createdAt = new Date();
+      const createdAt = draft.at ?? new Date();
       const text = buildRsml(
         document.segments,
         versionedConfig(draft, number, parentSha256, createdAt),

@@ -9,6 +9,8 @@ import {
   type ProjectResponse,
   type ProjectsResponse,
   type RemoveMemberResponse,
+  updateMemberRequestSchema,
+  type UpdateMemberResponse,
   updateProjectRequestSchema,
 } from "@bhashacheck/contracts";
 import type { RequestHandler } from "express";
@@ -26,6 +28,7 @@ export type ProjectsController = Record<
   | "members"
   | "candidates"
   | "addMember"
+  | "updateMember"
   | "removeMember",
   RequestHandler
 >;
@@ -89,6 +92,21 @@ export function createProjectsController(projects: ProjectsService): ProjectsCon
       const member = await projects.addMember(projectScope(req).project.id, authUser(req), input);
       const body: MemberResponse = { member: toMemberDto(member) };
       res.status(201).json(body);
+    },
+
+    updateMember: async (req, res) => {
+      const { userId } = memberParamsSchema.parse(req.params);
+      const result = await projects.updateMember(
+        projectScope(req).project.id,
+        authUser(req),
+        userId,
+        updateMemberRequestSchema.parse(req.body),
+      );
+      const body: UpdateMemberResponse = {
+        member: toMemberDto(result.member),
+        unassignedTasks: result.unassignedTasks,
+      };
+      res.json(body);
     },
 
     removeMember: async (req, res) => {

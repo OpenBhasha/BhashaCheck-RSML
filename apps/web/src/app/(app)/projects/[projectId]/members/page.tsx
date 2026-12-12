@@ -17,29 +17,38 @@ import { useSession } from "@/lib/session";
 
 type CandidateOption = { value: string; label: string; user: MemberUser };
 
-const ACCOUNT_ROLE: Record<MemberRole, AssignableRole> = {
-  admin: "admin",
-  annotator: "annotator",
-  reviewer: "annotator",
-};
+const ROLE_CHOICES = {
+  annotator: { label: "Annotators", roles: ["annotator"], account: "annotator" },
+  reviewer: { label: "Reviewers", roles: ["reviewer"], account: "annotator" },
+  both: {
+    label: "Annotators and reviewers",
+    roles: ["annotator", "reviewer"],
+    account: "annotator",
+  },
+  admin: { label: "Admins", roles: ["admin"], account: "admin" },
+} satisfies Record<string, { label: string; roles: MemberRole[]; account: AssignableRole }>;
 
-function parseMemberRole(value: string): MemberRole {
-  return value === "admin" || value === "reviewer" ? value : "annotator";
+type RoleChoice = keyof typeof ROLE_CHOICES;
+
+const WORK_ROLES = ["annotator", "reviewer"] as const;
+
+function parseRoleChoice(value: string): RoleChoice {
+  return value === "admin" || value === "reviewer" || value === "both" ? value : "annotator";
 }
 
 function AddMember({ projectId, canAddAdmins }: { projectId: string; canAddAdmins: boolean }) {
   const api = useApi();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [role, setRole] = useState<MemberRole>("annotator");
+  const [choice, setChoice] = useState<RoleChoice>("annotator");
   const [selected, setSelected] = useState<CandidateOption | null>(null);
-  const accountRole = ACCOUNT_ROLE[role];
+  const { roles, account: accountRole } = ROLE_CHOICES[choice];
   const candidates = useQuery({
     queryKey: queryKeys.candidates(projectId, accountRole),
     queryFn: () => projectsApi.candidates(api, projectId, accountRole),
   });
   const add = useMutation({
-    mutationFn: (userId: string) => projectsApi.addMember(api, projectId, { userId, role }),
+    mutationFn: (userId: string) => projectsApi.addMember(api, projectId, { userId, roles }),
     onSuccess: async ({ member }) => {
       toast(`${member.user.name} joined the project.`, "success");
       setSelected(null);
@@ -61,15 +70,19 @@ function AddMember({ projectId, canAddAdmins }: { projectId: string; canAddAdmin
         <select
           className="form-select"
           aria-label="Role to add"
-          value={role}
+          value={choice}
           onChange={(event) => {
-            setRole(parseMemberRole(event.target.value));
+            setChoice(parseRoleChoice(event.target.value));
             setSelected(null);
           }}
         >
-          <option value="annotator">Annotators</option>
-          <option value="reviewer">Reviewers</option>
-          {canAddAdmins ? <option value="admin">Admins</option> : null}
+          {(Object.keys(ROLE_CHOICES) as RoleChoice[])
+            .filter((key) => canAddAdmins || key !== "admin")
+            .map((key) => (
+              <option key={key} value={key}>
+                {ROLE_CHOICES[key].label}
+              </option>
+            ))}
         </select>
         <div className="flex-grow-1">
           <Select<CandidateOption>
@@ -100,10 +113,14 @@ function AddMember({ projectId, canAddAdmins }: { projectId: string; canAddAdmin
 function MemberRow({
   member,
   removable,
+  busy,
+  onRoles,
   onRemove,
 }: {
   member: Member;
   removable: boolean;
+  busy: boolean;
+  onRoles: (member: Member, roles: MemberRole[]) => void;
   onRemove: (member: Member) => void;
 }) {
   return (
@@ -112,7 +129,36 @@ function MemberRow({
         <div className="fw-semibold">{member.user.name}</div>
         <div className="small muted">{member.user.email}</div>
       </td>
-      <td>{MEMBER_ROLE_LABELS[member.role]}</td>
+      <td>
+        {member.roles.includes("admin") ? (
+          MEMBER_ROLE_LABELS.admin
+        ) : (
+          <div className="d-flex gap-3">
+            {WORK_ROLES.map((role) => {
+              const held = member.roles.includes(role);
+              return (
+                <label key={role} className="form-check mb-0">
+                  <input
+                    type="checkbox"
+                    className="form-check-input"
+                    checked={held}
+                    disabled={busy || (held && member.roles.length === 1)}
+                    onChange={() =>
+                      onRoles(
+                        member,
+                        held
+                          ? member.roles.filter((other) => other !== role)
+                          : [...member.roles, role],
+                      )
+                    }
+                  />
+                  <span className="form-check-label">{MEMBER_ROLE_LABELS[role]}</span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </td>
       <td className="small muted">{new Date(member.addedAt).toLocaleDateString()}</td>
       <td>
         <div className="row-actions">
@@ -154,6 +200,19 @@ export default function ProjectMembersPage() {
     onError: (error) => toast(errorMessage(error), "error"),
   });
 
+  const changeRoles = useMutation({
+    mutationFn: ({ member, roles }: { member: Member; roles: MemberRole[] }) =>
+      projectsApi.updateMember(api, projectId, member.user.id, { roles }),
+    onSuccess: async ({ unassignedTasks }, { member }) => {
+      const detail = unassignedTasks
+        ? ` ${unassignedTasks} unfinished task${unassignedTasks === 1 ? " was" : "s were"} unassigned.`
+        : "";
+      toast(`Updated ${member.user.name}'s roles.${detail}`, "success");
+      await queryClient.invalidateQueries({ queryKey: ["projects", projectId] });
+    },
+    onError: (error) => toast(errorMessage(error), "error"),
+  });
+
   if (!project.data) return <LoadingScreen />;
   if (!manage) return <div className="panel empty-state">Only project admins can see members.</div>;
   if (members.isPending) return <LoadingScreen label="Loading members…" />;
@@ -184,7 +243,9 @@ export default function ProjectMembersPage() {
                 <MemberRow
                   key={member.user.id}
                   member={member}
-                  removable={isSuperAdmin || member.role !== "admin"}
+                  removable={isSuperAdmin || !member.roles.includes("admin")}
+                  busy={changeRoles.isPending}
+                  onRoles={(target, roles) => changeRoles.mutate({ member: target, roles })}
                   onRemove={(target) => {
                     const message = `Remove ${target.user.name} from this project? Their unfinished tasks will be unassigned.`;
                     if (window.confirm(message)) remove.mutate(target);

@@ -11,6 +11,7 @@ export {
   type TagSet,
   tagSetOf,
 } from "./config";
+export { type CueChange, diffCues, diffWords, type TextPart } from "./diff";
 export { type CueMeta, type ParsedCue, type ParsedTranscript, parseTranscript } from "./parse";
 export { buildRsml, type RsmlSegment } from "./rsml";
 export { AT_TAG_RE, BRACKET_TAG_RE, countEntryUses, findTagUses, matchBracket } from "./tags";

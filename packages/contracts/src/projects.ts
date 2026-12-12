@@ -8,6 +8,10 @@ export type ProjectAccess = z.infer<typeof projectAccessSchema>;
 export const MEMBER_ROLES = ["admin", "annotator", "reviewer"] as const;
 export const memberRoleSchema = z.enum(MEMBER_ROLES);
 export type MemberRole = z.infer<typeof memberRoleSchema>;
+export const memberRolesSchema = z
+  .array(memberRoleSchema)
+  .min(1)
+  .transform((roles) => MEMBER_ROLES.filter((role) => roles.includes(role)));
 
 export const projectNameSchema = z.string().trim().min(1).max(200);
 export const projectDescriptionSchema = z.string().trim().max(2000);
@@ -82,7 +86,7 @@ export type MemberUser = z.infer<typeof memberUserSchema>;
 
 export const memberSchema = z.object({
   user: memberUserSchema,
-  role: memberRoleSchema,
+  roles: z.array(memberRoleSchema),
   addedAt: z.iso.datetime(),
 });
 export type Member = z.infer<typeof memberSchema>;
@@ -93,8 +97,17 @@ export type MembersResponse = z.infer<typeof membersResponseSchema>;
 export const memberResponseSchema = z.object({ member: memberSchema });
 export type MemberResponse = z.infer<typeof memberResponseSchema>;
 
-export const addMemberRequestSchema = z.object({ userId: z.uuid(), role: memberRoleSchema });
+export const addMemberRequestSchema = z.object({ userId: z.uuid(), roles: memberRolesSchema });
 export type AddMemberRequest = z.infer<typeof addMemberRequestSchema>;
+
+export const updateMemberRequestSchema = z.object({ roles: memberRolesSchema });
+export type UpdateMemberRequest = z.infer<typeof updateMemberRequestSchema>;
+
+export const updateMemberResponseSchema = z.object({
+  member: memberSchema,
+  unassignedTasks: z.int().min(0),
+});
+export type UpdateMemberResponse = z.infer<typeof updateMemberResponseSchema>;
 
 export const memberParamsSchema = z.object({ projectId: z.uuid(), userId: z.uuid() });
 

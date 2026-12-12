@@ -9,6 +9,10 @@ import { createSessionService, type SessionService } from "./modules/auth/auth.s
 import { createTokenSigner, type TokenSigner } from "./modules/auth/auth.tokens";
 import { createEditorService, type EditorService } from "./modules/editor/editor.service";
 import {
+  createEditSessionsService,
+  type EditSessionsService,
+} from "./modules/editSessions/editSessions.service";
+import {
   createPreferencesService,
   type PreferencesService,
 } from "./modules/preferences/preferences.service";
@@ -50,6 +54,7 @@ export type Services = {
   segments: SegmentsService;
   speakers: SpeakersService;
   editor: EditorService;
+  editSessions: EditSessionsService;
   tagSets: TagSetsService;
   transcripts: TranscriptsService;
   transcriptImport: TranscriptImportService;
@@ -95,6 +100,16 @@ export function createServices({
   const revisions = createRevisionsService({ db });
   const segments = createSegmentsService({ db, tasks, revisions });
   const speakers = createSpeakersService({ db, tasks, segments });
+  const editSessions = createEditSessionsService({
+    db,
+    tasks,
+    projects,
+    speakers,
+    segments,
+    transcripts,
+    users,
+    logger,
+  });
   return {
     passwords,
     tokens,
@@ -108,6 +123,7 @@ export function createServices({
     revisions,
     segments,
     speakers,
+    editSessions,
     editor: createEditorService({ tasks, projects, speakers, segments, transcripts }),
     tagSets,
     transcripts,
@@ -129,6 +145,7 @@ export function createServices({
       speakers,
       segments,
       transcripts,
+      editSessions,
       logger,
     }),
   };

@@ -4,6 +4,7 @@ import type {
   CreateProjectRequest,
   MemberRole,
   ProjectAccess,
+  UpdateMemberRequest,
   UpdateProjectRequest,
 } from "@bhashacheck/contracts";
 import type { Db, Executor } from "../../db/client";
@@ -11,7 +12,7 @@ import { isUniqueViolation } from "../../db/errors";
 import { ConflictError, ForbiddenError, NotFoundError, RuleViolationError } from "../../lib/errors";
 import type { Logger } from "../../lib/logger";
 import type { ObjectStorage } from "../../lib/storage";
-import { type AccessService, accessForMemberRole } from "../access/access.service";
+import { type AccessService, accessForMemberRoles } from "../access/access.service";
 import type { TasksService } from "../tasks/tasks.service";
 import type { TranscriptsService } from "../transcripts/transcripts.service";
 import type { PublicUser } from "../users/users.repository";
@@ -31,6 +32,7 @@ import {
   type ProjectPatch,
   type ProjectRow,
   type ProjectWithCounts,
+  updateMemberRoles,
   updateProject,
 } from "./projects.repository";
 
@@ -69,6 +71,12 @@ export type ProjectsService = {
     actor: PublicUser,
     input: AddMemberRequest,
   ) => Promise<MemberRecord>;
+  updateMember: (
+    projectId: string,
+    actor: PublicUser,
+    userId: string,
+    input: UpdateMemberRequest,
+  ) => Promise<{ member: MemberRecord; unassignedTasks: number }>;
   removeMember: (
     projectId: string,
     actor: PublicUser,
@@ -81,16 +89,16 @@ const ROLES_FOR_ACCOUNT: Record<AssignableRole, readonly MemberRole[]> = {
   annotator: ["annotator", "reviewer"],
 };
 
-function assertMayManageMember(actor: PublicUser, role: MemberRole): void {
-  if (role === "admin" && actor.role !== "super_admin") {
+function assertMayManageMember(actor: PublicUser, roles: readonly MemberRole[]): void {
+  if (roles.includes("admin") && actor.role !== "super_admin") {
     throw new ForbiddenError("Only the super admin can add or remove project admins");
   }
 }
 
-function assertRoleFitsAccount(account: AssignableRole, role: MemberRole): void {
-  if (!ROLES_FOR_ACCOUNT[account].includes(role)) {
+function assertRolesFitAccount(account: AssignableRole, roles: readonly MemberRole[]): void {
+  if (!roles.every((role) => ROLES_FOR_ACCOUNT[account].includes(role))) {
     throw new RuleViolationError(
-      "Admin accounts join as admins; annotator accounts join as annotators or reviewers",
+      "Admin accounts join as admins; annotator accounts join as annotators, reviewers or both",
     );
   }
 }
@@ -116,9 +124,9 @@ export function createProjectsService({
       return all.map((project) => ({ ...project, access: "manage" }));
     }
     const mine = await listMemberProjects(db, user.id, projectId);
-    return mine.map(({ memberRole, ...project }) => ({
+    return mine.map(({ memberRoles, ...project }) => ({
       ...project,
-      access: accessForMemberRole(memberRole),
+      access: accessForMemberRoles(memberRoles),
     }));
   }
 
@@ -197,19 +205,19 @@ export function createProjectsService({
       return listMemberCandidates(db, projectId, role);
     },
 
-    addMember: async (projectId, actor, { userId, role }) => {
+    addMember: async (projectId, actor, { userId, roles }) => {
       const user = await findMemberUser(db, userId);
       if (!user) throw new NotFoundError("User not found");
       if (user.role === "super_admin") {
         throw new RuleViolationError("Super admins already have access to every project");
       }
-      assertMayManageMember(actor, role);
-      assertRoleFitsAccount(user.role, role);
+      assertMayManageMember(actor, roles);
+      assertRolesFitAccount(user.role, roles);
       if (user.status !== "approved") {
         throw new RuleViolationError("Only approved accounts can join a project");
       }
       try {
-        await insertMember(db, { projectId, userId, role, addedBy: actor.id });
+        await insertMember(db, { projectId, userId, roles, addedBy: actor.id });
       } catch (err) {
         if (isUniqueViolation(err, "project_members_project_id_user_id_pk")) {
           throw new ConflictError("This person is already a member of the project");
@@ -221,12 +229,29 @@ export function createProjectsService({
       return member;
     },
 
+    updateMember: async (projectId, actor, userId, { roles }) => {
+      const member = await findMember(db, projectId, userId);
+      if (!member) throw new NotFoundError("This person isn't a member of the project");
+      assertMayManageMember(actor, [...member.roles, ...roles]);
+      if (member.user.role === "super_admin") {
+        throw new RuleViolationError("Super admins already have access to every project");
+      }
+      assertRolesFitAccount(member.user.role, roles);
+      const dropped = member.roles.filter((role) => !roles.includes(role));
+      const unassignedTasks = await db.transaction(async (tx) => {
+        const released = await tasks.releaseMember(projectId, userId, dropped, tx);
+        await updateMemberRoles(tx, projectId, userId, roles);
+        return released;
+      });
+      return { member: { ...member, roles }, unassignedTasks };
+    },
+
     removeMember: async (projectId, actor, userId) => {
       const member = await findMember(db, projectId, userId);
       if (!member) throw new NotFoundError("This person isn't a member of the project");
-      assertMayManageMember(actor, member.role);
+      assertMayManageMember(actor, member.roles);
       return db.transaction(async (tx) => {
-        const unassignedTasks = await tasks.releaseMember(projectId, member, tx);
+        const unassignedTasks = await tasks.releaseMember(projectId, userId, member.roles, tx);
         await deleteMember(tx, projectId, userId);
         return { unassignedTasks };
       });

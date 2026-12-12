@@ -1,9 +1,11 @@
 import { MAX_TRANSCRIPT_FILE_BYTES } from "@bhashacheck/contracts";
 import express, { type RequestHandler, Router } from "express";
 import { requireApproved } from "../../http/middleware/auth";
+import { trackEdit } from "../../http/middleware/editSession";
 import { loadTask, requireManage } from "../../http/middleware/scope";
 import { createProjectTasksController, createTaskController } from "./tasks.controller";
 import type { TranscriptImportService } from "../transcriptImport/transcriptImport.service";
+import type { EditSessionsService } from "../editSessions/editSessions.service";
 import type { TasksService } from "./tasks.service";
 
 export const PROJECT_TASKS_PATH = "/tasks";
@@ -29,10 +31,12 @@ export function taskRoutes({
   tasks,
   authenticate,
   nested,
+  editSessions,
 }: {
   tasks: TasksService;
   authenticate: RequestHandler;
   nested: readonly Router[];
+  editSessions: EditSessionsService;
 }): Router {
   const router = Router();
   const controller = createTaskController(tasks);
@@ -42,7 +46,7 @@ export function taskRoutes({
   scoped.use(loadTask(tasks));
   scoped.patch("/", requireManage, controller.rename);
   scoped.delete("/", requireManage, controller.remove);
-  scoped.put("/metadata", controller.updateMetadata);
+  scoped.put("/metadata", trackEdit(editSessions), controller.updateMetadata);
   for (const child of nested) scoped.use(child);
   router.use("/:taskId", scoped);
   return router;

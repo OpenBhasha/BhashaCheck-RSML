@@ -1,5 +1,6 @@
 import type { MemberRole, TaskStage, TaskStatus, VersionEvent } from "@bhashacheck/contracts";
 import type { Db, Tx } from "../../db/client";
+import type { EditSessionsService } from "../editSessions/editSessions.service";
 import {
   ConflictError,
   ForbiddenError,
@@ -84,6 +85,7 @@ export function createWorkflowService({
   speakers,
   segments,
   transcripts,
+  editSessions,
   logger,
 }: {
   db: Db;
@@ -92,6 +94,7 @@ export function createWorkflowService({
   speakers: SpeakersService;
   segments: SegmentsService;
   transcripts: TranscriptsService;
+  editSessions: EditSessionsService;
   logger: Logger;
 }): WorkflowService {
   async function move(
@@ -119,7 +122,7 @@ export function createWorkflowService({
 
   async function assertMember(projectId: string, userId: string, role: MemberRole): Promise<void> {
     const member = await projects.member(projectId, userId);
-    if (member?.role !== role || member.user.status !== "approved") {
+    if (!member?.roles.includes(role) || member.user.status !== "approved") {
       throw new RuleViolationError(`Only approved ${role}s in this project can be assigned`);
     }
   }
@@ -137,7 +140,12 @@ export function createWorkflowService({
       throw new ConflictError(`This task is ${describe(task)}, so it can't be ${step.verb}`);
     }
     const next = step.next(task);
-    await tasks.transition(tx, task.id, next, { stage: task.stage, statuses: step.statuses });
+    await tasks.transition(
+      tx,
+      task.id,
+      { ...next, pendingEditorId: null, pendingEditorRole: null, pendingEditAt: null },
+      { stage: task.stage, statuses: step.statuses },
+    );
     const prepared = await transcripts.prepare(tx, {
       task: scope.task,
       stage: task.stage,
@@ -164,6 +172,7 @@ export function createWorkflowService({
     message: string,
   ): Promise<TaskRecord> {
     assertWorker(scope, user);
+    await editSessions.closeOthers(scope, user);
     const settings = await projects.editorSettings(scope.task.projectId);
     const commit = await db.transaction((tx) =>
       lockAndCommit(tx, scope, user, step, message, settings),

@@ -90,15 +90,22 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
     "/tasks",
     taskRoutes({
       tasks: services.tasks,
+      editSessions: services.editSessions,
       authenticate,
       nested: [
         editorRoutes({ editor: services.editor }),
         workflowRoutes({ workflow: services.workflow }),
-        speakerRoutes({ speakers: services.speakers }),
-        segmentRoutes({ segments: services.segments }),
+        speakerRoutes({ speakers: services.speakers, editSessions: services.editSessions }),
+        segmentRoutes({ segments: services.segments, editSessions: services.editSessions }),
         revisionRoutes({ revisions: services.revisions }),
-        transcriptImportRoutes({ transcriptImport: services.transcriptImport }),
-        transcriptRoutes({ transcripts: services.transcripts }),
+        transcriptImportRoutes({
+          transcriptImport: services.transcriptImport,
+          editSessions: services.editSessions,
+        }),
+        transcriptRoutes({
+          transcripts: services.transcripts,
+          editSessions: services.editSessions,
+        }),
       ],
     }),
   );

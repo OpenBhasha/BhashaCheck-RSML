@@ -3,6 +3,7 @@ import {
   memberResponseSchema,
   projectResponseSchema,
   projectsResponseSchema,
+  updateMemberResponseSchema,
 } from "@bhashacheck/contracts";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
@@ -175,7 +176,7 @@ describe("project members", () => {
       const res = await request(ctx.app)
         .post(`/api/v1/projects/${project.id}/members`)
         .set("Authorization", superAdmin.auth)
-        .send({ userId: user.id, role });
+        .send({ userId: user.id, roles: [role] });
       expect(res.status).toBe(201);
     }
   });
@@ -195,13 +196,13 @@ describe("project members", () => {
     await request(ctx.app)
       .post(`/api/v1/projects/${project.id}/members`)
       .set("Authorization", admin.auth)
-      .send({ userId: newcomer.user.id, role: "reviewer" })
+      .send({ userId: newcomer.user.id, roles: ["reviewer"] })
       .expect(201);
 
     const addAdmin = await request(ctx.app)
       .post(`/api/v1/projects/${project.id}/members`)
       .set("Authorization", admin.auth)
-      .send({ userId: otherAdmin.user.id, role: "admin" });
+      .send({ userId: otherAdmin.user.id, roles: ["admin"] });
     expect(addAdmin.status).toBe(403);
 
     const adminCandidates = await request(ctx.app)
@@ -219,7 +220,7 @@ describe("project members", () => {
       request(ctx.app)
         .post(`/api/v1/projects/${project.id}/members`)
         .set("Authorization", superAdmin.auth)
-        .send({ userId, role: "annotator" });
+        .send({ userId, roles: ["annotator"] });
 
     expect((await add(pending.user.id)).status).toBe(422);
     expect((await add(superAdmin.user.id)).status).toBe(422);
@@ -235,12 +236,12 @@ describe("project members", () => {
       request(ctx.app)
         .post(`/api/v1/projects/${project.id}/members`)
         .set("Authorization", superAdmin.auth)
-        .send({ userId, role });
+        .send({ userId, roles: [role] });
 
     expect((await add(annotatorAccount.user.id, "admin")).status).toBe(422);
     expect((await add(adminAccount.user.id, "reviewer")).status).toBe(422);
     const added = await add(annotatorAccount.user.id, "reviewer");
-    expect(memberResponseSchema.parse(added.body).member.role).toBe("reviewer");
+    expect(memberResponseSchema.parse(added.body).member.roles).toEqual(["reviewer"]);
   });
 
   it("unassigns an annotator's unfinished tasks when they leave, keeping completed ones", async () => {
@@ -330,5 +331,65 @@ describe("project members", () => {
       .delete(`/api/v1/projects/${project.id}/members/${secondAdmin.user.id}`)
       .set("Authorization", admin.auth);
     expect(res.status).toBe(403);
+  });
+});
+
+describe("members with both roles", () => {
+  it("lets one person annotate and review the same task", async () => {
+    const ctx = testApp();
+    const { project, admin, annotator } = await projectWithTeam(ctx);
+    const changed = await request(ctx.app)
+      .patch(`/api/v1/projects/${project.id}/members/${annotator.user.id}`)
+      .set("Authorization", admin.auth)
+      .send({ roles: ["reviewer", "annotator"] });
+    expect(changed.status).toBe(200);
+    expect(updateMemberResponseSchema.parse(changed.body)).toMatchObject({
+      member: { roles: ["annotator", "reviewer"] },
+      unassignedTasks: 0,
+    });
+
+    const task = await insertTask(ctx.db, { projectId: project.id, createdBy: admin.user.id });
+    const act = (path: string, auth: string, body: object = {}) =>
+      request(ctx.app)
+        .post(`/api/v1/tasks/${task.id}/${path}`)
+        .set("Authorization", auth)
+        .send(body);
+    await act("assign", admin.auth, { userId: annotator.user.id }).expect(200);
+    await act("assign-reviewer", admin.auth, { userId: annotator.user.id }).expect(200);
+    await act("start", annotator.auth).expect(200);
+    await act("submit", annotator.auth).expect(200);
+    await act("start", annotator.auth).expect(200);
+    await act("submit", annotator.auth).expect(200);
+  });
+
+  it("releases the unfinished work of a dropped role", async () => {
+    const ctx = testApp();
+    const { project, admin, annotator } = await projectWithTeam(ctx);
+    const task = await insertTask(ctx.db, { projectId: project.id, createdBy: admin.user.id });
+    await request(ctx.app)
+      .post(`/api/v1/tasks/${task.id}/assign`)
+      .set("Authorization", admin.auth)
+      .send({ userId: annotator.user.id })
+      .expect(200);
+
+    const changed = await request(ctx.app)
+      .patch(`/api/v1/projects/${project.id}/members/${annotator.user.id}`)
+      .set("Authorization", admin.auth)
+      .send({ roles: ["reviewer"] });
+    expect(updateMemberResponseSchema.parse(changed.body).unassignedTasks).toBe(1);
+  });
+
+  it("refuses admin roles for annotator accounts and changes by non-admins", async () => {
+    const ctx = testApp();
+    const { project, admin, annotator, reviewer } = await projectWithTeam(ctx);
+    const patch = (auth: string, userId: string, roles: string[]) =>
+      request(ctx.app)
+        .patch(`/api/v1/projects/${project.id}/members/${userId}`)
+        .set("Authorization", auth)
+        .send({ roles });
+
+    expect((await patch(admin.auth, annotator.user.id, ["admin"])).status).toBe(403);
+    expect((await patch(admin.auth, annotator.user.id, [])).status).toBe(400);
+    expect((await patch(reviewer.auth, annotator.user.id, ["reviewer"])).status).toBe(403);
   });
 });

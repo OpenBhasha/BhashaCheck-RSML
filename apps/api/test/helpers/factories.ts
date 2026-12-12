@@ -31,7 +31,8 @@ export async function insertMember(
   db: Db,
   member: { projectId: string; userId: string; role: MemberRole; addedBy: string },
 ) {
-  await db.insert(projectMembers).values(member);
+  const { role, ...rest } = member;
+  await db.insert(projectMembers).values({ ...rest, roles: [role] });
 }
 
 export async function insertTask(

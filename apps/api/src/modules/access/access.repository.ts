@@ -3,14 +3,14 @@ import { and, eq } from "drizzle-orm";
 import type { Executor } from "../../db/client";
 import { projectMembers } from "../../db/schema";
 
-export async function findMemberRole(
+export async function findMemberRoles(
   executor: Executor,
   projectId: string,
   userId: string,
-): Promise<MemberRole | undefined> {
+): Promise<MemberRole[] | undefined> {
   const [member] = await executor
-    .select({ role: projectMembers.role })
+    .select({ roles: projectMembers.roles })
     .from(projectMembers)
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
-  return member?.role;
+  return member?.roles;
 }

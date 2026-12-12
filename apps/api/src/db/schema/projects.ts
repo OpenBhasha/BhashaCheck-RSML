@@ -44,7 +44,7 @@ export const projectMembers = pgTable(
     userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    role: memberRole().notNull(),
+    roles: memberRole().array().notNull(),
     addedBy: uuid()
       .notNull()
       .references(() => users.id),
@@ -53,5 +53,6 @@ export const projectMembers = pgTable(
   (t) => [
     primaryKey({ columns: [t.projectId, t.userId] }),
     index("project_members_user_idx").on(t.userId),
+    check("project_members_roles_not_empty", sql`cardinality(${t.roles}) >= 1`),
   ],
 );

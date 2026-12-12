@@ -9,13 +9,31 @@ export type NewTask = typeof tasks.$inferInsert;
 export type TaskPatch = Partial<
   Pick<
     NewTask,
-    "name" | "stage" | "status" | "assigneeId" | "reviewerId" | "completedAt" | "metadata"
+    | "name"
+    | "stage"
+    | "status"
+    | "assigneeId"
+    | "reviewerId"
+    | "completedAt"
+    | "metadata"
+    | "pendingEditorId"
+    | "pendingEditorRole"
+    | "pendingEditAt"
   >
 >;
 export type TaskGuard = { stage: TaskStage; statuses: readonly TaskStatus[] };
 export type LockedTask = Pick<
   typeof tasks.$inferSelect,
-  "id" | "projectId" | "stage" | "status" | "assigneeId" | "reviewerId" | "audioDurationMs"
+  | "id"
+  | "projectId"
+  | "stage"
+  | "status"
+  | "assigneeId"
+  | "reviewerId"
+  | "audioDurationMs"
+  | "pendingEditorId"
+  | "pendingEditorRole"
+  | "pendingEditAt"
 >;
 export type TaskRecord = Omit<typeof tasks.$inferSelect, "draftText"> & {
   assigneeName: string | null;
@@ -29,6 +47,7 @@ export type TaskFilter = {
   status?: TaskStatus | undefined;
   assigneeId?: string | undefined;
   reviewerId?: string | undefined;
+  workerId?: string | undefined;
 };
 
 const assignee = alias(users, "assignee");
@@ -166,6 +185,11 @@ export async function listTaskRecords(
   if (filter.status) conditions.push(eq(tasks.status, filter.status));
   if (filter.assigneeId) conditions.push(eq(tasks.assigneeId, filter.assigneeId));
   if (filter.reviewerId) conditions.push(eq(tasks.reviewerId, filter.reviewerId));
+  if (filter.workerId) {
+    conditions.push(
+      sql`(${tasks.assigneeId} = ${filter.workerId} or ${tasks.reviewerId} = ${filter.workerId})`,
+    );
+  }
   return selectRecords(executor)
     .where(and(...conditions))
     .orderBy(asc(tasks.createdAt), asc(tasks.id));
@@ -181,6 +205,9 @@ export async function lockTask(tx: Tx, id: string): Promise<LockedTask | undefin
       assigneeId: tasks.assigneeId,
       reviewerId: tasks.reviewerId,
       audioDurationMs: tasks.audioDurationMs,
+      pendingEditorId: tasks.pendingEditorId,
+      pendingEditorRole: tasks.pendingEditorRole,
+      pendingEditAt: tasks.pendingEditAt,
     })
     .from(tasks)
     .where(eq(tasks.id, id))

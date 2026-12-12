@@ -1,4 +1,4 @@
-import { TASK_STAGES, TASK_STATUSES } from "@bhashacheck/contracts";
+import { TASK_STAGES, TASK_STATUSES, type VersionAuthorRole } from "@bhashacheck/contracts";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -31,6 +31,9 @@ export const tasks = pgTable(
     status: taskStatus().notNull().default("unassigned"),
     assigneeId: uuid().references(() => users.id),
     reviewerId: uuid().references(() => users.id),
+    pendingEditorId: uuid().references(() => users.id),
+    pendingEditorRole: text().$type<VersionAuthorRole>(),
+    pendingEditAt: timestamp({ withTimezone: true }),
     audioStorageKey: text().notNull().unique("tasks_audio_storage_key_unique"),
     audioOriginalName: text().notNull(),
     audioMimeType: text().notNull(),

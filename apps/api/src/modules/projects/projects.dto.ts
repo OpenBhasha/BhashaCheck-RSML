@@ -16,5 +16,5 @@ export function toProjectDto(project: ProjectView): Project {
 }
 
 export function toMemberDto(member: MemberRecord): Member {
-  return { user: member.user, role: member.role, addedAt: member.addedAt.toISOString() };
+  return { user: member.user, roles: member.roles, addedAt: member.addedAt.toISOString() };
 }
