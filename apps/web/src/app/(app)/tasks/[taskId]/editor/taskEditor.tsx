@@ -27,7 +27,7 @@ import { usePreferences } from "@/lib/preferences";
 import { languagesOf } from "@/lib/tagSets";
 import { queryKeys } from "@/lib/queries";
 import { DownloadRsmlButton } from "./downloadRsmlButton";
-import { EditorToolbar } from "./editorToolbar";
+import { EditorStatus, ViewControls } from "./editorToolbar";
 import { FlagModal } from "./flagModal";
 import { HistoryDrawer } from "./historyDrawer";
 import { InsightsModal } from "./insightsModal";
@@ -363,30 +363,14 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         userId={userId}
         onTransition={actions.transition}
         onOpenHistory={() => setModal({ kind: "history" })}
+        onJumpToLatest={navigation.jumpToLatest}
+        onOpenSettings={() => setModal({ kind: "settings" })}
         onOpenInfo={() => {
           setModal({ kind: "info" });
           void autosave
             .flush()
             .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.task(task.id) }));
         }}
-      />
-      <EditorToolbar
-        segments={segments}
-        readOnly={readOnly}
-        flaggedOnly={flaggedOnly}
-        saveState={autosave.state}
-        issues={issues}
-        renderMode={preferences.renderMode}
-        hideDisfluencies={preferences.hideDisfluencies}
-        onRenderMode={(renderMode) => updatePreferences({ renderMode })}
-        onHideDisfluencies={(hideDisfluencies) => updatePreferences({ hideDisfluencies })}
-        fontSize={preferences.fontSize}
-        onVerifyAll={(verified) => void actions.verifyAll(verified)}
-        onToggleFlagged={toggleFlaggedOnly}
-        onJumpToIssue={jumpToIssue}
-        onFontSize={(fontSize) => updatePreferences({ fontSize })}
-        onJumpToLatest={navigation.jumpToLatest}
-        onOpenSettings={() => setModal({ kind: "settings" })}
       />
       <SegmentList
         listRef={listRef}
@@ -428,7 +412,25 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
           >
             <i className="bi bi-keyboard" /> Shortcuts
           </button>
+          <EditorStatus
+            segments={segments}
+            readOnly={readOnly}
+            flaggedOnly={flaggedOnly}
+            saveState={autosave.state}
+            issues={issues}
+            onVerifyAll={(verified) => void actions.verifyAll(verified)}
+            onToggleFlagged={toggleFlaggedOnly}
+            onJumpToIssue={jumpToIssue}
+          />
           <span className="flex-spacer" />
+          <ViewControls
+            renderMode={preferences.renderMode}
+            hideDisfluencies={preferences.hideDisfluencies}
+            fontSize={preferences.fontSize}
+            onRenderMode={(renderMode) => updatePreferences({ renderMode })}
+            onHideDisfluencies={(hideDisfluencies) => updatePreferences({ hideDisfluencies })}
+            onFontSize={(fontSize) => updatePreferences({ fontSize })}
+          />
           <DownloadRsmlButton taskId={task.id} taskName={task.name} flush={autosave.flush} />
         </div>
       </div>

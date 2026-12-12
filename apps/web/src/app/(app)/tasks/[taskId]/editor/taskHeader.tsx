@@ -66,12 +66,16 @@ export function TaskHeader({
   onTransition,
   onOpenHistory,
   onOpenInfo,
+  onJumpToLatest,
+  onOpenSettings,
 }: {
   detail: TaskDetailResponse;
   userId: string;
   onTransition: (transition: Transition, message?: string) => Promise<boolean>;
   onOpenHistory: () => void;
   onOpenInfo: () => void;
+  onJumpToLatest: () => void;
+  onOpenSettings: () => void;
 }) {
   const { task, project } = detail;
   const [busy, setBusy] = useState(false);
@@ -91,12 +95,14 @@ export function TaskHeader({
 
   return (
     <div className="task-head">
-      <div>
-        <Link href={`/projects/${project.id}`} className="small text-decoration-none">
-          <i className="bi bi-arrow-left" aria-hidden="true" /> {project.name}
-        </Link>
-        <h2>{taskTitle(task)}</h2>
-        {task.metadata.title ? <div className="task-head-name">{task.name}</div> : null}
+      <div className="task-head-title">
+        <h2 title={taskTitle(task)}>{taskTitle(task)}</h2>
+        <div className="task-head-name">
+          <Link href={`/projects/${project.id}`} className="text-decoration-none">
+            <i className="bi bi-arrow-left" aria-hidden="true" /> {project.name}
+          </Link>
+          {task.metadata.title ? ` · ${task.name}` : ""}
+        </div>
       </div>
       <TaskStageBadges task={task} />
       <div className="task-head-people">
@@ -119,6 +125,24 @@ export function TaskHeader({
           onClick={onOpenHistory}
         >
           <i className="bi bi-clock-history" aria-hidden="true" /> History
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-secondary"
+          title="Jump to the latest segment"
+          aria-label="Jump to latest"
+          onClick={onJumpToLatest}
+        >
+          <i className="bi bi-skip-end" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-secondary"
+          title="Settings"
+          aria-label="Settings"
+          onClick={onOpenSettings}
+        >
+          <i className="bi bi-gear" aria-hidden="true" />
         </button>
         {availableActions(detail, userId).map((action) => (
           <button

@@ -793,18 +793,12 @@ kbd {
   min-height: 0;
   position: relative;
 }
-.editor-toolbar {
+.editor-status,
+.editor-view {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 8px 16px;
-  background: var(--card);
-  border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
-}
-.editor-toolbar .btn-link {
-  padding: 0;
-  text-decoration: none;
+  gap: 14px;
 }
 .seg-count {
   font-size: 13px;
@@ -1408,8 +1402,9 @@ kbd {
 .editor-foot {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 6px 16px;
   border-top: 1px solid var(--line);
 }
 
@@ -1655,13 +1650,20 @@ kbd {
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 10px 16px;
+  padding: 6px 16px;
   background: var(--card);
   border-bottom: 1px solid var(--line);
 }
+.task-head-title {
+  flex: 1 1 260px;
+  min-width: 0;
+}
 .task-head h2 {
-  font-size: 18px;
+  font-size: 16px;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .task-head-people {
   font-size: 13px;

@@ -67,40 +67,24 @@ function IssueButton({
   );
 }
 
-export function EditorToolbar({
+export function EditorStatus({
   segments,
   readOnly,
   flaggedOnly,
   saveState,
   issues,
-  renderMode,
-  hideDisfluencies,
-  fontSize,
   onVerifyAll,
   onToggleFlagged,
   onJumpToIssue,
-  onRenderMode,
-  onHideDisfluencies,
-  onFontSize,
-  onJumpToLatest,
-  onOpenSettings,
 }: {
   segments: readonly Segment[];
   readOnly: boolean;
   flaggedOnly: boolean;
   saveState: SaveState;
   issues: IssueHits | null;
-  renderMode: Preferences["renderMode"];
-  hideDisfluencies: boolean;
-  fontSize: number;
   onVerifyAll: (verified: boolean) => void;
   onToggleFlagged: () => void;
   onJumpToIssue: (kind: IssueKind) => void;
-  onRenderMode: (mode: Preferences["renderMode"]) => void;
-  onHideDisfluencies: (hide: boolean) => void;
-  onFontSize: (size: number) => void;
-  onJumpToLatest: () => void;
-  onOpenSettings: () => void;
 }) {
   const total = segments.length;
   const verified = segments.filter((segment) => segment.verified).length;
@@ -108,7 +92,7 @@ export function EditorToolbar({
   const partlyVerified = verified > 0 && verified < total;
 
   return (
-    <div className="editor-toolbar">
+    <div className="editor-status">
       <span className="seg-count">
         <span>{total}</span> segments
       </span>
@@ -156,7 +140,27 @@ export function EditorToolbar({
         </>
       ) : null}
       <span className={`save-indicator ${SAVE_CLASS[saveState]}`}>{SAVE_TEXT[saveState]}</span>
-      <span className="flex-spacer" />
+    </div>
+  );
+}
+
+export function ViewControls({
+  renderMode,
+  hideDisfluencies,
+  fontSize,
+  onRenderMode,
+  onHideDisfluencies,
+  onFontSize,
+}: {
+  renderMode: Preferences["renderMode"];
+  hideDisfluencies: boolean;
+  fontSize: number;
+  onRenderMode: (mode: Preferences["renderMode"]) => void;
+  onHideDisfluencies: (hide: boolean) => void;
+  onFontSize: (size: number) => void;
+}) {
+  return (
+    <div className="editor-view">
       <div
         className="form-check form-switch rsml-display-switch"
         title="Toggle the RSML preview between normalized and verbatim text, for every segment"
@@ -214,22 +218,6 @@ export function EditorToolbar({
           A+
         </button>
       </div>
-      <button
-        type="button"
-        className="btn btn-sm btn-outline-secondary"
-        title="Go to the segment after the last one you verified"
-        onClick={onJumpToLatest}
-      >
-        <i className="bi bi-skip-end" /> Jump to latest
-      </button>
-      <button
-        type="button"
-        className="btn btn-sm btn-outline-secondary"
-        title="Speakers and settings"
-        onClick={onOpenSettings}
-      >
-        <i className="bi bi-gear" /> Settings
-      </button>
     </div>
   );
 }
