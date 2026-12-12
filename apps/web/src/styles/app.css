@@ -84,6 +84,18 @@ h3 {
   z-index: 30;
 }
 
+.viewing-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 20px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+}
+
 .brand {
   display: flex;
   align-items: center;

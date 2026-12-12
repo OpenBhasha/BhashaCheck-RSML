@@ -5,7 +5,7 @@ import type { PublicUser } from "../modules/users/users.repository";
 declare global {
   namespace Express {
     interface Request {
-      auth?: { user: PublicUser };
+      auth?: { user: PublicUser; viewerId: string | null };
       projectScope?: ProjectScope;
       taskScope?: TaskScope;
     }

@@ -1,6 +1,6 @@
 # BhashaCheck API
 
-REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 62 operations with request and response schemas).
+REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 66 operations with request and response schemas).
 
 - **Base URL:** `http://localhost:4000/api/v1` locally.
 - **Format:** JSON in and out, camelCase fields, UUID ids (speaker ids are small integers). Times inside audio are integer milliseconds; timestamps are ISO 8601.
@@ -145,14 +145,20 @@ Who can call each one: **Public**, **Signed in** (pending or approved), **Approv
 
 ### Users
 
-| Method | Path                         | Who | Notes                                 |
-| ------ | ---------------------------- | --- | ------------------------------------- |
-| GET    | `/users?status=&role=`       | SA  | `{users}`                             |
-| PATCH  | `/users/{userId}`            | SA  | `{role: "admin" \| "annotator"}`      |
-| POST   | `/users/{userId}/approve`    | SA  | `{role}`; from pending or rejected    |
-| POST   | `/users/{userId}/reject`     | SA  | from pending                          |
-| POST   | `/users/{userId}/deactivate` | SA  | from approved; revokes refresh tokens |
-| POST   | `/users/{userId}/reactivate` | SA  | from deactivated                      |
+| Method | Path                             | Who            | Notes                                   |
+| ------ | -------------------------------- | -------------- | --------------------------------------- |
+| GET    | `/users?status=&role=`           | SA             | `{users}`                               |
+| PATCH  | `/users/{userId}`                | SA             | `{role: "admin" \| "annotator"}`        |
+| POST   | `/users/{userId}/approve`        | SA             | `{role}`; from pending or rejected      |
+| POST   | `/users/{userId}/reject`         | SA             | from pending                            |
+| POST   | `/users/{userId}/deactivate`     | SA             | from approved; revokes refresh tokens   |
+| POST   | `/users/{userId}/reactivate`     | SA             | from deactivated                        |
+| POST   | `/users/{userId}/password-reset` | SA, limited PA | `{token, expiresAt}`; one hour, one use |
+| POST   | `/users/{userId}/view-as`        | SA, limited PA | `{accessToken, user}`; read only        |
+| POST   | `/auth/password-reset/lookup`    | link           | `{token}` → `{name, email}`             |
+| POST   | `/auth/password-reset`           | link           | `{token, newPassword}`; signs in        |
+
+A project admin is limited to annotator accounts whose every project that admin runs. A `view-as` token allows only GET requests (anything else is 403) and is re-checked on every request.
 
 Super admin accounts are managed through the server environment; actions on them return 409.
 

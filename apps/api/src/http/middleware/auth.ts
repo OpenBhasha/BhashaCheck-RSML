@@ -1,6 +1,7 @@
+import type { AccountAccessService } from "../../modules/accountAccess/accountAccess.service";
 import type { UserRole } from "@bhashacheck/contracts";
 import type { Request, RequestHandler } from "express";
-import { NotFoundError, UnauthorizedError } from "../../lib/errors";
+import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../lib/errors";
 import type { TokenSigner } from "../../modules/auth/auth.tokens";
 import { assertApproved, assertCanSignIn } from "../../modules/users/users.access";
 import type { PublicUser } from "../../modules/users/users.repository";
@@ -13,15 +14,31 @@ export function authUser(req: Request): PublicUser {
   return req.auth.user;
 }
 
-export function requireAuth(users: UsersService, tokens: TokenSigner): RequestHandler {
+const READ_METHODS = new Set(["GET", "HEAD"]);
+
+export function isViewing(req: Request): boolean {
+  return Boolean(req.auth?.viewerId);
+}
+
+export function requireAuth(
+  users: UsersService,
+  tokens: TokenSigner,
+  accounts: AccountAccessService,
+): RequestHandler {
   return async (req, _res, next) => {
     const header = req.get("authorization");
     if (!header?.startsWith(BEARER_PREFIX)) throw new UnauthorizedError();
-    const userId = tokens.verifyAccess(header.slice(BEARER_PREFIX.length));
+    const { userId, viewerId } = tokens.verifyAccess(header.slice(BEARER_PREFIX.length));
     const user = await users.findById(userId);
     if (!user) throw new UnauthorizedError();
     assertCanSignIn(user.status);
-    req.auth = { user };
+    if (viewerId) {
+      await accounts.assertMayView(viewerId, user);
+      if (!READ_METHODS.has(req.method)) {
+        throw new ForbiddenError("You're viewing as another user, so changes are turned off");
+      }
+    }
+    req.auth = { user, viewerId };
     next();
   };
 }

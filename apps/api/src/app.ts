@@ -1,3 +1,7 @@
+import {
+  accountAccessRoutes,
+  passwordResetRoutes,
+} from "./modules/accountAccess/accountAccess.routes";
 import { randomUUID } from "node:crypto";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -65,15 +69,23 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
-  const authenticate = requireAuth(services.users, services.tokens);
+  const authenticate = requireAuth(services.users, services.tokens, services.accounts);
   const api = express.Router();
   api.use(metaRoutes(db));
+  api.use(
+    "/auth/password-reset",
+    passwordResetRoutes({ accounts: services.accounts, config: config.auth }),
+  );
   api.use("/auth", authRoutes({ auth: services.auth, authenticate, config: config.auth }));
   api.use(
     "/me/preferences",
     preferencesRoutes({ preferences: services.preferences, authenticate }),
   );
   api.use("/me", meRoutes({ users: services.users, authenticate, config: config.auth }));
+  api.use(
+    "/users",
+    accountAccessRoutes({ accounts: services.accounts, authenticate, config: config.auth }),
+  );
   api.use("/users", userAdminRoutes({ users: services.users, authenticate }));
   api.use(
     "/projects",

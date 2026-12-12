@@ -17,6 +17,9 @@ import {
   deleteSpeakerResponseSchema,
   fillUnassignedResponseSchema,
   type LoginRequest,
+  passwordResetLinkResponseSchema,
+  passwordResetLookupResponseSchema,
+  type PasswordResetRequest,
   memberCandidatesResponseSchema,
   mergeSegmentResponseSchema,
   type Preferences,
@@ -60,6 +63,13 @@ export const authApi = {
   login: (api: ApiClient, input: LoginRequest) =>
     api.request("POST", "/auth/login", { body: input, schema: authResponseSchema }),
   logout: (api: ApiClient) => api.send("POST", "/auth/logout"),
+  resetOwner: (api: ApiClient, token: string) =>
+    api.request("POST", "/auth/password-reset/lookup", {
+      body: { token },
+      schema: passwordResetLookupResponseSchema,
+    }),
+  resetPassword: (api: ApiClient, input: PasswordResetRequest) =>
+    api.request("POST", "/auth/password-reset", { body: input, schema: authResponseSchema }),
   me: (api: ApiClient) => api.request("GET", "/auth/me", { schema: userResponseSchema }),
 };
 
@@ -71,6 +81,12 @@ export const meApi = {
 };
 
 export const usersApi = {
+  createResetLink: (api: ApiClient, userId: string) =>
+    api.request("POST", `/users/${userId}/password-reset`, {
+      schema: passwordResetLinkResponseSchema,
+    }),
+  viewAs: (api: ApiClient, userId: string) =>
+    api.request("POST", `/users/${userId}/view-as`, { schema: authResponseSchema }),
   list: (api: ApiClient, status?: UserStatus) =>
     api.request("GET", status ? `/users?status=${status}` : "/users", {
       schema: usersResponseSchema,

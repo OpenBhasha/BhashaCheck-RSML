@@ -14,3 +14,13 @@ export async function findMemberRoles(
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
   return member?.roles;
 }
+
+export async function listRolesOfUser(
+  executor: Executor,
+  userId: string,
+): Promise<{ projectId: string; roles: MemberRole[] }[]> {
+  return executor
+    .select({ projectId: projectMembers.projectId, roles: projectMembers.roles })
+    .from(projectMembers)
+    .where(eq(projectMembers.userId, userId));
+}

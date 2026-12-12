@@ -1,5 +1,6 @@
 "use client";
 
+import { ViewingBanner } from "@/components/viewingBanner";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/appHeader";
 import { LoadingScreen, Redirect } from "@/components/navigation";
@@ -13,6 +14,7 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
 
   return (
     <>
+      <ViewingBanner user={session.user} />
       <AppHeader user={session.user} />
       <main>{children}</main>
     </>

@@ -8,8 +8,13 @@ const ACCESS_AUDIENCE = "bhashacheck:access";
 const REFRESH_AUDIENCE = "bhashacheck:refresh";
 const SECONDS_PER_DAY = 86_400;
 
-const accessClaimsSchema = z.object({ sub: z.uuid() });
+const accessClaimsSchema = z.object({ sub: z.uuid(), act: z.uuid().optional() });
 const refreshClaimsSchema = z.object({ sub: z.uuid(), jti: z.uuid(), fam: z.uuid() });
+
+export type AccessClaims = {
+  userId: string;
+  viewerId: string | null;
+};
 
 export type RefreshClaims = {
   userId: string;
@@ -23,8 +28,8 @@ export type SignedRefreshToken = {
 };
 
 export type TokenSigner = {
-  signAccess: (userId: string) => string;
-  verifyAccess: (token: string) => string;
+  signAccess: (userId: string, viewerId?: string) => string;
+  verifyAccess: (token: string) => AccessClaims;
   signRefresh: (claims: RefreshClaims) => SignedRefreshToken;
   verifyRefresh: (token: string) => RefreshClaims;
 };
@@ -41,8 +46,8 @@ export function createTokenSigner(config: AuthConfig): TokenSigner {
   const refreshTtlSeconds = config.refreshTokenTtlDays * SECONDS_PER_DAY;
 
   return {
-    signAccess: (userId) =>
-      jwt.sign({}, config.jwtAccessSecret, {
+    signAccess: (userId, viewerId) =>
+      jwt.sign(viewerId ? { act: viewerId } : {}, config.jwtAccessSecret, {
         algorithm: "HS256",
         issuer: ISSUER,
         audience: ACCESS_AUDIENCE,
@@ -55,7 +60,7 @@ export function createTokenSigner(config: AuthConfig): TokenSigner {
         verify(token, config.jwtAccessSecret, ACCESS_AUDIENCE),
       );
       if (!claims.success) throw new UnauthorizedError("Invalid or expired token");
-      return claims.data.sub;
+      return { userId: claims.data.sub, viewerId: claims.data.act ?? null };
     },
 
     signRefresh: ({ userId, tokenId, familyId }) => ({

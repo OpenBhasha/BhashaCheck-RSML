@@ -50,6 +50,7 @@ export type UsersService = {
   changeRole: (userId: string, role: AssignableRole) => Promise<PublicUser>;
   rename: (userId: string, name: string) => Promise<PublicUser>;
   changePassword: (userId: string, input: ChangePasswordRequest) => Promise<Session>;
+  setPassword: (userId: string, passwordHash: string, executor: Executor) => Promise<void>;
   seedSuperAdmin: (seed: SuperAdminSeed) => Promise<SuperAdminSeedOutcome>;
   hasSuperAdmin: () => Promise<boolean>;
 };
@@ -142,6 +143,10 @@ export function createUsersService({
         await sessions.revokeAllForUser(userId, tx);
         return sessions.start(userId, tx);
       });
+    },
+
+    setPassword: async (userId, passwordHash, executor) => {
+      await updateUser(executor, userId, { passwordHash });
     },
 
     seedSuperAdmin: async ({ name, email, password }) => {

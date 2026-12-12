@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ROLE_LABELS } from "@/lib/labels";
 import { useSession } from "@/lib/session";
+import { useIsViewing } from "@/lib/viewing";
 import { Brand } from "./brand";
 
 function NavLink({ href, label }: { href: string; label: string }) {
@@ -19,6 +20,7 @@ function NavLink({ href, label }: { href: string; label: string }) {
 
 export function AppHeader({ user }: { user: User }) {
   const { signOut } = useSession();
+  const viewing = useIsViewing();
   const router = useRouter();
 
   async function handleSignOut() {
@@ -37,15 +39,17 @@ export function AppHeader({ user }: { user: User }) {
         <Link href="/profile" className="user-chip" title="Your profile">
           {user.name} · {ROLE_LABELS[user.role]}
         </Link>
-        <button
-          type="button"
-          className="icon-btn"
-          title="Sign out"
-          aria-label="Sign out"
-          onClick={() => void handleSignOut()}
-        >
-          <i className="bi bi-box-arrow-right" />
-        </button>
+        {viewing ? null : (
+          <button
+            type="button"
+            className="icon-btn"
+            title="Sign out"
+            aria-label="Sign out"
+            onClick={() => void handleSignOut()}
+          >
+            <i className="bi bi-box-arrow-right" />
+          </button>
+        )}
       </div>
     </header>
   );

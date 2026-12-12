@@ -1,7 +1,7 @@
 import type { MemberRole, ProjectAccess, TaskStage } from "@bhashacheck/contracts";
 import type { Db } from "../../db/client";
 import type { PublicUser } from "../users/users.repository";
-import { findMemberRoles } from "./access.repository";
+import { findMemberRoles, listRolesOfUser } from "./access.repository";
 
 export type TaskWorkers = {
   projectId: string;
@@ -10,7 +10,10 @@ export type TaskWorkers = {
   reviewerId: string | null;
 };
 
+export type AccountReach = "all" | "some" | "none";
+
 export type AccessService = {
+  adminReach: (adminId: string, userId: string) => Promise<AccountReach>;
   projectAccess: (projectId: string, user: PublicUser) => Promise<ProjectAccess | null>;
   taskAccess: (task: TaskWorkers, user: PublicUser) => Promise<ProjectAccess | null>;
 };
@@ -42,6 +45,18 @@ export function createAccessService({ db }: { db: Db }): AccessService {
 
   return {
     projectAccess,
+    adminReach: async (adminId, userId) => {
+      const [mine, theirs] = await Promise.all([
+        listRolesOfUser(db, adminId),
+        listRolesOfUser(db, userId),
+      ]);
+      const run = new Set(
+        mine.filter((member) => member.roles.includes("admin")).map((member) => member.projectId),
+      );
+      const shared = theirs.filter((member) => run.has(member.projectId)).length;
+      if (shared === 0) return "none";
+      return shared === theirs.length ? "all" : "some";
+    },
     taskAccess: async (task, user) => {
       const access = await projectAccess(task.projectId, user);
       return access && seesTask(task, access, user.id) ? access : null;

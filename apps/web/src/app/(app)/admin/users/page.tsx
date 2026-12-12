@@ -3,6 +3,7 @@
 import { ASSIGNABLE_ROLES, type AssignableRole, type User } from "@bhashacheck/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { AccountActions } from "@/components/accountActions";
 import { errorMessage } from "@/components/forms";
 import { LoadingScreen } from "@/components/navigation";
 import { useToast } from "@/components/toasts";
@@ -99,6 +100,9 @@ function UserRow({
       <td>
         {manageable ? (
           <div className="row-actions">
+            {user.status === "approved" || user.status === "pending" ? (
+              <AccountActions user={user} canView={user.status === "approved"} />
+            ) : null}
             {user.status === "pending" || user.status === "rejected" ? (
               <>
                 <RoleSelect value={approveAs} onChange={setApproveAs} disabled={busy} />

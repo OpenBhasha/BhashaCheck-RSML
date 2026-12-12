@@ -8,6 +8,7 @@ import { useToast } from "@/components/toasts";
 import { useApi } from "./api/context";
 import { preferencesApi } from "./api/endpoints";
 import { queryKeys } from "./queries";
+import { viewedUserId } from "./viewing";
 
 const SAVE_DELAY_MS = 500;
 
@@ -38,6 +39,7 @@ export function usePreferences(): {
       const next = { ...current, ...patch };
       queryClient.setQueryData(queryKeys.preferences(), next);
       clearTimeout(timer.current);
+      if (viewedUserId()) return;
       timer.current = setTimeout(() => save(next), SAVE_DELAY_MS);
     },
     [queryClient, save],

@@ -86,3 +86,16 @@ export const userPreferences = pgTable(
     check("user_preferences_speed_values", sql`${t.speed} in (0.5, 0.75, 1, 1.25, 1.5, 2)`),
   ],
 );
+
+export const passwordResets = pgTable("password_resets", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text().notNull().unique("password_resets_token_hash_unique"),
+  createdBy: uuid()
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  usedAt: timestamp({ withTimezone: true }),
+});

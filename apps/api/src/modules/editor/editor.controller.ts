@@ -1,6 +1,6 @@
 import type { AudioAccess, AudioAccessResponse, TaskDetailResponse } from "@bhashacheck/contracts";
 import type { RequestHandler } from "express";
-import { authUser } from "../../http/middleware/auth";
+import { authUser, isViewing } from "../../http/middleware/auth";
 import { taskScope } from "../../http/middleware/scope";
 import { toSegmentDto } from "../segments/segments.dto";
 import { toSpeakerDto } from "../speakers/speakers.dto";
@@ -21,7 +21,9 @@ function toAudioDto({ audio, peaks }: AudioLinks): AudioAccess {
 export function createEditorController(editor: EditorService): EditorController {
   return {
     get: async (req, res) => {
-      const workspace = await editor.load(taskScope(req), authUser(req));
+      const workspace = await editor.load(taskScope(req), authUser(req), {
+        readOnly: isViewing(req),
+      });
       const { task } = workspace;
       const body: TaskDetailResponse = {
         task: toTaskDto(task),

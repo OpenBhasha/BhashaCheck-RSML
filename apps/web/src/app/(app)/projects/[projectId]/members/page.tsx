@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import Select from "react-select";
+import { AccountActions } from "@/components/accountActions";
 import { errorMessage } from "@/components/forms";
 import { LoadingScreen } from "@/components/navigation";
 import { useToast } from "@/components/toasts";
@@ -113,12 +114,14 @@ function AddMember({ projectId, canAddAdmins }: { projectId: string; canAddAdmin
 function MemberRow({
   member,
   removable,
+  managesAccount,
   busy,
   onRoles,
   onRemove,
 }: {
   member: Member;
   removable: boolean;
+  managesAccount: boolean;
   busy: boolean;
   onRoles: (member: Member, roles: MemberRole[]) => void;
   onRemove: (member: Member) => void;
@@ -162,6 +165,7 @@ function MemberRow({
       <td className="small muted">{new Date(member.addedAt).toLocaleDateString()}</td>
       <td>
         <div className="row-actions">
+          {managesAccount ? <AccountActions user={member.user} canView /> : null}
           {removable ? (
             <button
               type="button"
@@ -186,6 +190,7 @@ export default function ProjectMembersPage() {
   const project = useProject(projectId);
   const manage = project.data?.project.access === "manage";
   const members = useProjectMembers(projectId, manage);
+  const userId = session.status === "signedIn" ? session.user.id : null;
   const isSuperAdmin = session.status === "signedIn" && session.user.role === "super_admin";
 
   const remove = useMutation({
@@ -244,6 +249,9 @@ export default function ProjectMembersPage() {
                   key={member.user.id}
                   member={member}
                   removable={isSuperAdmin || !member.roles.includes("admin")}
+                  managesAccount={
+                    member.user.id !== userId && (isSuperAdmin || !member.roles.includes("admin"))
+                  }
                   busy={changeRoles.isPending}
                   onRoles={(target, roles) => changeRoles.mutate({ member: target, roles })}
                   onRemove={(target) => {

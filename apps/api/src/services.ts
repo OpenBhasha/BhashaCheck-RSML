@@ -1,3 +1,7 @@
+import {
+  type AccountAccessService,
+  createAccountAccessService,
+} from "./modules/accountAccess/accountAccess.service";
 import type { AuthConfig, MediaConfig, StorageConfig } from "./config/env";
 import type { Db } from "./db/client";
 import type { Logger } from "./lib/logger";
@@ -41,6 +45,7 @@ import {
 import { createWorkflowService, type WorkflowService } from "./modules/workflow/workflow.service";
 
 export type Services = {
+  accounts: AccountAccessService;
   passwords: PasswordHasher;
   tokens: TokenSigner;
   sessions: SessionService;
@@ -110,7 +115,17 @@ export function createServices({
     users,
     logger,
   });
+  const accounts = createAccountAccessService({
+    db,
+    users,
+    access,
+    sessions,
+    tokens,
+    passwords,
+    logger,
+  });
   return {
+    accounts,
     passwords,
     tokens,
     sessions,

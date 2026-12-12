@@ -212,6 +212,17 @@ Format for new entries:
 
 ## Decided
 
+### D-082 — Viewing as another user is read only
+
+- Date: 2026-12-12 · Status: decided (owner: admins and super admins can view through a user's view; view only; project admins limited); details proposed
+- Who: the super admin for any account but super admins and their own; a project admin for annotator accounts whose every project that admin runs.
+- Details (proposed): `POST /users/:userId/view-as` returns an access token carrying the viewer's id and no refresh cookie. Every request with it re-checks that right and allows only GET and HEAD; the editor reports `canEdit: false`. The web app keeps the viewed user's id per browser tab, gets a new token through the viewer's own session, and shows a banner with a way back. Each start is logged.
+
+### D-081 — Password reset links
+
+- Date: 2026-12-12 · Status: decided (owner: an admin creates a link and sends it; limited to that account and time; one hour; new table; same people as D-082); details proposed
+- Details (proposed): table `password_resets`, one row per account, holding a hash of a random token, who created it, expiry and use. A newer link replaces the older one. The link is `<web>/reset-password#<token>`; the token stays in the fragment so it doesn't reach server logs. The page shows the account's email, sets the password, signs that browser in and ends the account's other sessions. Without email, anyone holding the link can use it.
+
 ### D-080 — Active time per person
 
 - Date: 2026-12-12 · Status: decided (owner: track time per user, not overall); details proposed

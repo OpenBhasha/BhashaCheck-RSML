@@ -1,9 +1,11 @@
 import type { Task } from "@bhashacheck/contracts";
 import { verification } from "./taskProgress";
+import { viewedUserId } from "./viewing";
 
 const storageKey = (projectId: string) => `bhashacheck.lastTask.${projectId}`;
 
 export function rememberTask(projectId: string, taskId: string): void {
+  if (viewedUserId()) return;
   window.localStorage.setItem(storageKey(projectId), taskId);
 }
 

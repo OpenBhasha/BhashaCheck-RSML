@@ -1,4 +1,10 @@
-import { accessTokenResponseSchema, apiErrorSchema, type ErrorCode } from "@bhashacheck/contracts";
+import {
+  accessTokenResponseSchema,
+  authResponseSchema,
+  apiErrorSchema,
+  type ErrorCode,
+} from "@bhashacheck/contracts";
+import { closeView, viewedUserId } from "../viewing";
 import type { z } from "zod";
 
 export class ApiError extends Error {
@@ -44,13 +50,31 @@ export function createApiClient(baseUrl: string): ApiClient {
   let accessToken: string | null = null;
   let inflightRefresh: Promise<boolean> | null = null;
 
+  async function exchangeForViewToken(adminToken: string, userId: string): Promise<boolean> {
+    const res = await fetch(`${apiRoot}/users/${userId}/view-as`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${adminToken}` },
+      credentials: "include",
+    });
+    if (!res.ok) {
+      accessToken = null;
+      closeView();
+      return false;
+    }
+    accessToken = authResponseSchema.parse(await res.json()).accessToken;
+    return true;
+  }
+
   async function exchangeRefreshCookie(): Promise<boolean> {
     const res = await fetch(`${apiRoot}/auth/refresh`, { method: "POST", credentials: "include" });
     if (!res.ok) {
       accessToken = null;
       return false;
     }
-    accessToken = accessTokenResponseSchema.parse(await res.json()).accessToken;
+    const own = accessTokenResponseSchema.parse(await res.json()).accessToken;
+    const viewing = viewedUserId();
+    if (viewing) return exchangeForViewToken(own, viewing);
+    accessToken = own;
     return true;
   }
 

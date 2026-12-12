@@ -16,7 +16,11 @@ export type TaskWorkspace = TaskScope & {
 };
 
 export type EditorService = {
-  load: (scope: TaskScope, user: PublicUser) => Promise<TaskWorkspace>;
+  load: (
+    scope: TaskScope,
+    user: PublicUser,
+    options: { readOnly: boolean },
+  ) => Promise<TaskWorkspace>;
   audio: (scope: TaskScope) => Promise<AudioLinks>;
   exportTranscript: (scope: TaskScope) => Promise<TranscriptFile>;
 };
@@ -35,7 +39,7 @@ export function createEditorService({
   transcripts: TranscriptsService;
 }): EditorService {
   return {
-    load: async (scope, user) => {
+    load: async (scope, user, { readOnly }) => {
       const { task } = scope;
       const [settings, audio, speakerRows, segmentRows] = await Promise.all([
         projects.editorSettings(task.projectId),
@@ -49,7 +53,7 @@ export function createEditorService({
         audio,
         speakers: speakerRows,
         segments: segmentRows,
-        canEdit: tasks.canEdit(scope, user),
+        canEdit: !readOnly && tasks.canEdit(scope, user),
       };
     },
 
