@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 apps/web/public/mathjax/
+apps/web/public/rsml/
 *.tsbuildinfo
 .env
 .env.*

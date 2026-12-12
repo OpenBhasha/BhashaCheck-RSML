@@ -1,5 +1,9 @@
 import type { TagOverrides, TagSet } from "@bhashacheck/contracts";
-import { type Vocabulary, type VocabularyOverrides, vocabularyFrom } from "rsml/core";
+import {
+  type Vocabulary,
+  type VocabularyOverrides,
+  vocabularyFrom,
+} from "@bhashacheck/rsml-format";
 
 export function overridesFrom(tagSets: readonly TagSet[]): TagOverrides {
   return Object.fromEntries(

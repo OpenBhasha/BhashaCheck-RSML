@@ -33,7 +33,6 @@
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
-    "rsml": "file:../../vendor/rsml-3.5.0-8ff0ba0.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {

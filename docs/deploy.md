@@ -112,14 +112,14 @@ On boot, the API runs pending migrations and then seeds the super admin (D-038).
 
 ## 3. Web application
 
-| Setting         | Value                                                                                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Source          | same repository and branch                                                                                                                                   |
-| Build type      | Dockerfile                                                                                                                                                   |
-| Dockerfile path | `apps/web/Dockerfile`                                                                                                                                        |
-| Build context   | `.` (repository root)                                                                                                                                        |
-| Watch paths     | `apps/web/**`, `docs/api.md`, `docs/openapi.json`, `packages/**`, `vendor/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` |
-| Domain          | `app.<domain>` → container port **3000**, HTTPS on                                                                                                           |
+| Setting         | Value                                                                                                                                           |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source          | same repository and branch                                                                                                                      |
+| Build type      | Dockerfile                                                                                                                                      |
+| Dockerfile path | `apps/web/Dockerfile`                                                                                                                           |
+| Build context   | `.` (repository root)                                                                                                                           |
+| Watch paths     | `apps/web/**`, `docs/api.md`, `docs/openapi.json`, `packages/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.base.json` |
+| Domain          | `app.<domain>` → container port **3000**, HTTPS on                                                                                              |
 
 Environment variables:
 

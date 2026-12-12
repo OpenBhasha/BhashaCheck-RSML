@@ -5,7 +5,7 @@ import {
   tagSetsResponseSchema,
   tagUsageResponseSchema,
 } from "@bhashacheck/contracts";
-import { CATEGORIES, DEFAULT_HESITATIONS } from "rsml/core";
+import { CATEGORIES, DEFAULT_HESITATIONS } from "@bhashacheck/rsml-format";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { signedInAccount } from "../helpers/auth";

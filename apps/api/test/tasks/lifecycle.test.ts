@@ -1,6 +1,11 @@
-import { apiErrorSchema, taskResponseSchema, tasksResponseSchema } from "@bhashacheck/contracts";
+import {
+  apiErrorSchema,
+  RSML_VERSION,
+  taskResponseSchema,
+  tasksResponseSchema,
+} from "@bhashacheck/contracts";
 import { pino } from "pino";
-import { DEFAULT_HESITATIONS, VERSION as RSML_VERSION } from "rsml/core";
+import { DEFAULT_HESITATIONS } from "@bhashacheck/rsml-format";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../src/app";

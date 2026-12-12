@@ -212,6 +212,13 @@ Format for new entries:
 
 ## Decided
 
+### D-076 — Use the published rsml 3.5.1; tag-set rules live in `rsml-format`
+
+- Date: 2026-12-12 · Status: decided (owner: use the latest npm version, rewrite what it needs, don't change the rsml package)
+- Context: npm now has rsml 3.5.1. It has no `rsml/core`, no types, no `VERSION`, no `onChange` and no editor setters, and its UMD file can't be loaded in Node, so the API can't use its tag-set methods.
+- Decision: `apps/web` installs `rsml` 3.5.1 from npm and the vendored tarball is deleted (D-065 ends). The tag-set rules the API and web took from `rsml/core` (defaults, categories, validate, add, remove, usage counts, tag patterns) are now `packages/rsml-format/src/vocabulary.ts` and `tags.ts`; `apps/api` no longer depends on rsml. `RSML_VERSION` is a constant in contracts, and a test checks it against the installed package. A test also evaluates the installed `rsml.js` and checks our categories and defaults still equal its own. The page loads rsml as a script from `public/rsml/rsml.js` (copied by `next.config.ts`, like MathJax) because the bundler rewrites its runtime CodeMirror imports. The editor learns of edits with a `MutationObserver` on the preview plus `getValue()`.
+- Consequences: gone with 3.5.0's options: the header Normalized/Verbatim and Hide disfluencies switches (the library's own toolbar in each preview replaces them), the project's code-mix preference boost, accent completions, and the status line option (it still shows when there are errors). The saved `renderMode` and `hideDisfluencies` preferences and the project's default code-mixing language are stored but unused by the editor. If rsml needs these back, they have to come from a new rsml release.
+
 ### D-075 — WER aligns the whole transcript
 
 - Date: 2026-12-11 · Status: decided (owner: switch to whole-transcript alignment, after per-segment drafts left 23 of 30 verified segments uncompared)
@@ -281,7 +288,7 @@ Format for new entries:
 
 ### D-065 — Ship rsml 3.5.0 inside the repo until it is on npm
 
-- Date: 2026-12-02 · Status: decided (owner)
+- Date: 2026-12-02 · Status: decided (owner); ended by D-076
 - Context: BhashaCheck needs rsml 3.5.0 (`rsml/core` and the editor's public options). It is merged and tested on OpenBhasha/RSML branch `feat/3.5.0-core` (PR #12), but the review and npm release will take a while, and deployment is urgent. Docker builds can't reach the local `../rsml` folder the apps pointed at.
 - Options: a vendored tarball (`npm pack` output committed in the repo) / a git dependency on the pushed commit / copying rsml's source in as a workspace package. Which build: the branch before merging rsml's `main` (`850d76c`) / the merged build (`bcd47cd`).
 - Decision: the **vendored tarball of the merged build**: `vendor/rsml-3.5.0-8ff0ba0.tgz`, exactly what `npm publish` would upload, installed by both apps as `file:../../vendor/rsml-3.5.0-8ff0ba0.tgz` (the lockfile pins its sha512). `8ff0ba0` is the merge (`bcd47cd`) plus a fix found while testing: Next.js's bundler broke rsml's runtime CodeMirror import, so the editor had fallen back to a plain textarea since the 3.5.0 build; the imports now carry `/* webpackIgnore: true */`. Both Dockerfiles copy `vendor/` before installing; both apps watch `vendor/**`.

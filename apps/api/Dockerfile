@@ -9,7 +9,6 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/rsml-format/package.json packages/rsml-format/
-COPY vendor vendor
 RUN pnpm install --frozen-lockfile --filter "@bhashacheck/api..."
 COPY tsconfig.base.json ./
 COPY packages packages

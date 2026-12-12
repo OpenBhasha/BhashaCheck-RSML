@@ -152,7 +152,7 @@ Rules:
 
 - **Speaker ids are never reused:** `tasks.next_speaker_id` only increases. Import raises it to the highest imported id + 1.
 - **Deleting a speaker:** in one transaction, the service sets `speaker_id = null` on its segments, then deletes the speaker. The FK blocks any delete that skips this step (D-041). Speaker 1 can't be deleted (D-007).
-- **Tag overrides** (`projects.tag_overrides`) map a category to a normalised value (D-032). A missing category follows `rsml/core` defaults; accents are app-level.
+- **Tag overrides** (`projects.tag_overrides`) map a category to a normalised value (D-032). A missing category follows the defaults in `packages/rsml-format` (D-076); accents are app-level.
 - **Revisions (D-028):** each segment write inserts `previous` (the prior field values; `null` for create) in the same transaction. An `update` within 60 s of the same user's last `update` on that segment doesn't add a row, so autosave bursts collapse.
 - **Assignment:** setting `assignee_id` moves `unassigned → assigned`; clearing it moves back to `unassigned`. Removing an annotator from a project unassigns their unfinished tasks; completed tasks keep the assignee (D-039). Membership of the assignee is checked by the service (D-041).
 - **Database-level limits and invariants (D-041):** name lengths, `rsml`/`note` lengths, preference ranges, and the CHECKs tying status to assignee, `completed_at`, `finished_at` and revision `previous`.
@@ -324,7 +324,7 @@ Segment rules are unchanged from v1:
 6. The reviewer edits and verifies, then either sends the task back to the annotator or approves it, each committing a version; approving makes the task `completed`. The editor's History drawer lists every version with its author, credits, message and stats, and downloads any of them.
 7. An admin may reopen a completed task; it returns to its reviewer.
 
-**Import (D-059):** as v1 (`parseTranscript` → `{cues, config}`), applied in one transaction: project-level config (tag sets, code-mix language) only if `rsml/core` accepts the whole tag set and the caller is a project admin; the speaker roster on the task; segments replaced (revisions record a `delete` per removed segment and a `create` per new one); an unknown `primary` becomes null plus a warning. Admins import at any stage, the annotator during transcription; reviewers don't.
+**Import (D-059):** as v1 (`parseTranscript` → `{cues, config}`), applied in one transaction: project-level config (tag sets, code-mix language) only if `rsml-format`'s vocabulary rules accept the whole tag set and the caller is a project admin; the speaker roster on the task; segments replaced (revisions record a `delete` per removed segment and a `create` per new one); an unknown `primary` becomes null plus a warning. Admins import at any stage, the annotator during transcription; reviewers don't.
 
 **Export:** as v1, from current rows. The config block carries the versions, the project's effective tag sets, the code-mix language, the task's roster and its `[metadata]`. Committed files (`projects/<p>/transcripts/<task>/v0001.rsml`, written once) end with an `[annotation]` section crediting the assigned annotator (`annotator_id`, `annotator_name`) and, from verification on, the reviewer (`reviewer_id`, `reviewer_name`) (D-061), then a `[version]` section with the number, event, stage, time, author, message and the previous version's SHA-256 (D-062). Flags and notes are per segment, one pair per cue.
 

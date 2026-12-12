@@ -1,5 +1,5 @@
 import type { TagOverrides } from "@bhashacheck/contracts";
-import { AT_TAG_RE, BRACKET_TAG_RE, matchBracket, type Vocabulary } from "rsml/core";
+import { AT_TAG_RE, BRACKET_TAG_RE, matchBracket, type Vocabulary } from "@bhashacheck/rsml-format";
 import { accentsOf, vocabularyOf } from "@/lib/tagSets";
 
 const CATEGORIES = {

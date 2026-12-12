@@ -245,18 +245,8 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
   );
 
   const rsmlSettings = useMemo<RsmlSettings>(
-    () => ({
-      tagOverrides: project.tagOverrides,
-      renderMode: preferences.renderMode,
-      hideDisfluencies: preferences.hideDisfluencies,
-      preferredLanguage: project.defaultCodeMixLanguage,
-    }),
-    [
-      project.tagOverrides,
-      project.defaultCodeMixLanguage,
-      preferences.renderMode,
-      preferences.hideDisfluencies,
-    ],
+    () => ({ tagOverrides: project.tagOverrides }),
+    [project.tagOverrides],
   );
 
   function addFirstSegment(): void {
@@ -369,10 +359,6 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         readOnly={readOnly}
         flaggedOnly={flaggedOnly}
         saveState={autosave.state}
-        renderMode={preferences.renderMode}
-        hideDisfluencies={preferences.hideDisfluencies}
-        onRenderMode={(renderMode) => updatePreferences({ renderMode })}
-        onHideDisfluencies={(hideDisfluencies) => updatePreferences({ hideDisfluencies })}
         fontSize={preferences.fontSize}
         onVerifyAll={(verified) => void actions.verifyAll(verified)}
         onToggleFlagged={toggleFlaggedOnly}

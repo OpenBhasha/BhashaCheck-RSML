@@ -5,7 +5,6 @@ import {
   type TagSet,
   type TagSetCategory,
 } from "@bhashacheck/contracts";
-import { type TagSet as RsmlTagSet, tagSetOf } from "@bhashacheck/rsml-format";
 import {
   addEntry,
   CATEGORY_SPECS,
@@ -17,10 +16,12 @@ import {
   isValidName,
   type ListCategory,
   removeEntry,
+  type TagSet as RsmlTagSet,
+  tagSetOf,
   type Vocabulary,
   VocabularyError,
   vocabularyFrom,
-} from "rsml/core";
+} from "@bhashacheck/rsml-format";
 
 type Legend = Record<string, string>;
 

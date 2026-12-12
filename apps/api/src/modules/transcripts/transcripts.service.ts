@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   BHASHACHECK_VERSION,
+  RSML_VERSION,
   MAX_VERSION_MESSAGE_CHARS,
   TASK_STAGES,
   type TaskStage,
@@ -17,7 +18,6 @@ import {
   type RsmlSegment,
   type RsmlSpeaker,
 } from "@bhashacheck/rsml-format";
-import { VERSION as RSML_VERSION } from "rsml/core";
 import type { Db, Tx } from "../../db/client";
 import { NotFoundError } from "../../lib/errors";
 import { isStageWorker, type TaskWorkers } from "../access/access.service";

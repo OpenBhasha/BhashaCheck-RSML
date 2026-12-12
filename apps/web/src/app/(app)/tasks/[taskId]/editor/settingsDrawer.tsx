@@ -1,6 +1,10 @@
-import { BHASHACHECK_VERSION, DEFAULT_SPEAKER_ID, type Speaker } from "@bhashacheck/contracts";
+import {
+  BHASHACHECK_VERSION,
+  DEFAULT_SPEAKER_ID,
+  RSML_VERSION,
+  type Speaker,
+} from "@bhashacheck/contracts";
 import { useEffect } from "react";
-import { VERSION as RSML_VERSION } from "rsml/core";
 import { TagSetsPanel } from "@/components/tagSetsPanel";
 import { speakerLabel } from "./labels";
 import { ImportButton } from "./transcriptSetup";

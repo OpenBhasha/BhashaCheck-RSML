@@ -15,6 +15,7 @@ export default tseslint.config(
       "apps/web/.next/**",
       "apps/web/next-env.d.ts",
       "apps/web/public/mathjax/**",
+      "apps/web/public/rsml/**",
     ],
   },
   js.configs.recommended,

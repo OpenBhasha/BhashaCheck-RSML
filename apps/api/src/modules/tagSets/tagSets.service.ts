@@ -5,8 +5,7 @@ import type {
   TagSetCategory,
   TagUsageResponse,
 } from "@bhashacheck/contracts";
-import type { TagSet as RsmlTagSet } from "@bhashacheck/rsml-format";
-import { VocabularyError } from "rsml/core";
+import { type TagSet as RsmlTagSet, VocabularyError } from "@bhashacheck/rsml-format";
 import type { Db, Tx } from "../../db/client";
 import { NotFoundError, RuleViolationError } from "../../lib/errors";
 import {

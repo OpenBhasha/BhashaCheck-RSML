@@ -23,7 +23,14 @@ function publishMathJax(): void {
   }
 }
 
+// rsml imports CodeMirror by URL at run time, which the bundler rewrites, so the page loads its UMD build as a script.
+function publishRsml(): void {
+  const fromApp = createRequire(path.join(import.meta.dirname, "package.json"));
+  cpSync(fromApp.resolve("rsml"), path.join(import.meta.dirname, "public/rsml/rsml.js"));
+}
+
 publishMathJax();
+publishRsml();
 
 const config: NextConfig = {
   output: "standalone",

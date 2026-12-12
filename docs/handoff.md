@@ -14,7 +14,7 @@ Sessions start in the **workspace folder** `BashaCheck/`. Paths here are relativ
 
 - `../rsml/npm-package`: rsml **3.5.0** — source in `src/`, browser-free `src/core/` (`defaultVocabulary`, `vocabularyFrom`, `addEntry`, `removeEntry`, `findTagUses`, `countEntryUses`, `VERSION`), esbuild builds `rsml.js` (UMD), `rsml.cjs`, `rsml.esm.js`, `core.js`, `core.cjs`; types; 18 node:test tests (`npm test`). New editor options `renderMode`, `hideDisfluencies`, `toolbar`, `alwaysShowStatus`, `onChange`, `preferredLanguage`, `accents` + setters. **The owner reviews and publishes it**; not committed in that repo either.
 - BhashaCheck: `apps/api/src/modules/tagSets` (`GET/POST/DELETE /projects/:id/tag-sets…`, `…/usage`), `apps/web/src/components/tagSetsPanel.tsx` (project Settings page + editor settings drawer `editor/settingsDrawer.tsx`), the editor now uses rsml 3.5.0's public options (`useRsmlEditor.ts`), `.rsml` files list full effective tag sets, `/meta` and file versions come from `rsml/core`.
-- **Both apps install rsml from `vendor/rsml-3.5.0-8ff0ba0.tgz`** (D-065) until 3.5.0 is on npm; switch-back steps are in `vendor/README.md`.
+- **`apps/web` installs rsml 3.5.1 from npm** (D-076); the tag-set rules are in `packages/rsml-format`. The vendored 3.5.0 build and its extra editor options are gone (see D-076 for what that cost).
 - Format, lint, typecheck and `next build` pass. **The API tests have not run since tagging** (Docker was off): first thing, `pnpm db:up && pnpm check` and fix failures (new tests in `test/tagSets/`, changed `test/tasks/lifecycle.test.ts` and `test/meta.test.ts`).
 - **Nothing has been clicked through in a real browser yet** (editor or tagging).
 
@@ -47,7 +47,6 @@ Goal: start a task's transcript from an existing `.rsml` or `.srt` file, like Li
 
 ## 3. Waiting on the owner
 
-- Publish rsml 3.5.0 (see §1); then commit tagging.
 - **Open:** D-034 (project export: still wanted now that files go to S3?), D-031 (CSV corpus), D-017 (version number), D-016 (doc location).
 - **Proposed, to confirm:** D-010–D-013, D-015, D-030, D-041, D-042, D-049, D-051, D-052, D-053, details of D-056, D-057, D-058.
 - Infrastructure: production S3 bucket + IAM key, domains, Dokploy.
