@@ -853,6 +853,36 @@ kbd {
   border-color: var(--warn);
 }
 
+.rsml-issue-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  cursor: default;
+}
+.rsml-issue-btn.errors {
+  color: var(--ok);
+}
+.rsml-issue-btn.warnings {
+  color: var(--muted);
+}
+.rsml-issue-btn.errors.has-issues {
+  color: var(--err);
+}
+.rsml-issue-btn.warnings.has-issues {
+  color: var(--warn);
+}
+.rsml-issue-btn.has-issues {
+  font-weight: 600;
+  cursor: pointer;
+}
+.rsml-issue-btn.has-issues:hover span {
+  text-decoration: underline;
+}
+
 .seg-list.flagged-only .seg-row:not(.flagged),
 .seg-list.flagged-only .seg-gap {
   display: none;

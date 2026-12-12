@@ -212,6 +212,12 @@ Format for new entries:
 
 ## Decided
 
+### D-077 — Task-wide RSML errors and warnings, counted as RichSpeech does
+
+- Date: 2026-12-12 · Status: decided (owner: "see how it was implemented in richspeech/editor and implement the same way"); a deliberate exception to the no-private-APIs rule
+- Decision: the editor header shows "N RSML errors" and "N RSML warnings" totalled over every segment, each a button that jumps to the first affected segment. They are counted by a detached annotator's private `_findIssues(text)` (rsml 3.5.1 has no public validator), built from the project's tag sets, over the segments' saved text and recomputed as they change (`lib/rsml.ts`, `useRsmlIssues.ts`). If the method is missing the buttons hide.
+- Consequences: a new rsml release can remove `_findIssues` and hide the counts without failing the build; the fix is a public validator in rsml. Unlike RichSpeech, the jump selects the segment but does not select the offending text.
+
 ### D-076 — Use the published rsml 3.5.1; tag-set rules live in `rsml-format`
 
 - Date: 2026-12-12 · Status: decided (owner: use the latest npm version, rewrite what it needs, don't change the rsml package)

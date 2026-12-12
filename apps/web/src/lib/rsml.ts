@@ -1,13 +1,18 @@
 import type { Vocabulary } from "@bhashacheck/rsml-format";
 import { RSML_VERSION } from "@bhashacheck/contracts";
 
+export type RsmlIssue = { start: number; end: number; message: string };
+
+type RsmlIssues = { errors: RsmlIssue[]; warnings: RsmlIssue[] };
+
 export type RsmlAnnotator = {
   destroy: () => void;
   setValue: (value: string) => void;
   getValue: () => string;
+  _findIssues?: (text: string) => Partial<RsmlIssues>;
 };
 
-type AnnotatorClass = new (
+export type AnnotatorClass = new (
   options: Partial<Vocabulary> & {
     textarea: HTMLTextAreaElement;
     output: HTMLElement;
@@ -36,4 +41,49 @@ export function loadAnnotator(): Promise<AnnotatorClass> {
     document.head.append(script);
   });
   return loading;
+}
+
+export type IssueHit = { id: string; count: number; first: RsmlIssue };
+
+export type IssueHits = { errors: IssueHit[]; warnings: IssueHit[] };
+
+function earliest(issues: RsmlIssue[]): RsmlIssue | undefined {
+  return issues.reduce<RsmlIssue | undefined>(
+    (first, issue) => (first && first.start <= issue.start ? first : issue),
+    undefined,
+  );
+}
+
+// rsml 3.5.1 has no public validator, so a detached annotator's _findIssues counts every segment (as RichSpeech does).
+export function collectIssues(
+  Annotator: AnnotatorClass,
+  vocabulary: Partial<Vocabulary>,
+  segments: readonly { id: string; rsml: string }[],
+): IssueHits | null {
+  let validator: RsmlAnnotator;
+  try {
+    validator = new Annotator({
+      ...vocabulary,
+      textarea: document.createElement("textarea"),
+      output: document.createElement("div"),
+      disableCodeMirror: true,
+    });
+  } catch {
+    return null;
+  }
+  try {
+    const find = validator._findIssues;
+    if (typeof find !== "function") return null;
+    const hits: IssueHits = { errors: [], warnings: [] };
+    for (const segment of segments) {
+      const found = find.call(validator, segment.rsml);
+      for (const kind of ["errors", "warnings"] as const) {
+        const first = earliest(found[kind] ?? []);
+        if (first) hits[kind].push({ id: segment.id, count: found[kind]?.length ?? 0, first });
+      }
+    }
+    return hits;
+  } finally {
+    validator.destroy();
+  }
 }

@@ -45,6 +45,7 @@ import { useEditorActions } from "./useEditorActions";
 import { useEditorShortcuts } from "./useEditorShortcuts";
 import { useRowActivation } from "./useRowActivation";
 import type { RsmlSettings } from "./useRsmlEditor";
+import { useRsmlIssues } from "./useRsmlIssues";
 import { type EditorSnapshot, useSegmentNavigation } from "./useSegmentNavigation";
 import { useTranscriptImport } from "./useTranscriptImport";
 import { useWaveform } from "./useWaveform";
@@ -127,6 +128,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
     autosave,
   });
   const { live, register } = useRowActivation(listRef);
+  const issues = useRsmlIssues(segments, project.tagOverrides);
 
   const playerRef = useRef<WaveformPlayer | null>(null);
   const navigation = useSegmentNavigation({
@@ -276,6 +278,16 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
     });
   }
 
+  function jumpToIssue(kind: "errors" | "warnings"): void {
+    const first = issues?.[kind][0];
+    if (!first) {
+      toast(`No RSML ${kind}.`, "info");
+      return;
+    }
+    setFlaggedOnly(false);
+    navigation.select(first.id, { seek: true, scroll: true, focus: true });
+  }
+
   function toggleFlaggedOnly(): void {
     if (!flaggedOnly && !segments.some((segment) => segment.flagged)) {
       toast("No flagged segments.", "info");
@@ -363,6 +375,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         readOnly={readOnly}
         flaggedOnly={flaggedOnly}
         saveState={autosave.state}
+        issues={issues}
         renderMode={preferences.renderMode}
         hideDisfluencies={preferences.hideDisfluencies}
         onRenderMode={(renderMode) => updatePreferences({ renderMode })}
@@ -370,6 +383,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         fontSize={preferences.fontSize}
         onVerifyAll={(verified) => void actions.verifyAll(verified)}
         onToggleFlagged={toggleFlaggedOnly}
+        onJumpToIssue={jumpToIssue}
         onFontSize={(fontSize) => updatePreferences({ fontSize })}
         onJumpToLatest={navigation.jumpToLatest}
         onOpenSettings={() => setModal({ kind: "settings" })}
