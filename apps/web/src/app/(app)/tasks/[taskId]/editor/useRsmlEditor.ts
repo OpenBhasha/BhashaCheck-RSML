@@ -1,11 +1,29 @@
-import type { TagOverrides } from "@bhashacheck/contracts";
+import type { Preferences, TagOverrides } from "@bhashacheck/contracts";
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { loadAnnotator, type RsmlAnnotator } from "@/lib/rsml";
 import { vocabularyOf } from "@/lib/tagSets";
 
 export type RsmlSettings = {
   tagOverrides: TagOverrides;
+  renderMode: Preferences["renderMode"];
+  hideDisfluencies: boolean;
 };
+
+function setSwitch(toggle: HTMLInputElement | null, on: boolean): void {
+  if (toggle && toggle.checked !== on) toggle.click();
+}
+
+function applyDisplay(output: HTMLElement, { renderMode, hideDisfluencies }: RsmlSettings): void {
+  const toolbar = output.querySelector(".rsml-toolbar");
+  setSwitch(
+    toolbar?.querySelector<HTMLInputElement>(".form-check-input") ?? null,
+    renderMode === "normalized",
+  );
+  setSwitch(
+    toolbar?.querySelector<HTMLInputElement>('[data-setting="hideDisfluencies"]') ?? null,
+    hideDisfluencies,
+  );
+}
 
 export function useRsmlEditor({
   enabled,
@@ -26,9 +44,9 @@ export function useRsmlEditor({
 }): void {
   const annotatorRef = useRef<RsmlAnnotator | null>(null);
   const lastValue = useRef(value);
-  const readSetup = useEffectEvent(() => ({ value }));
+  const readSetup = useEffectEvent(() => ({ value, settings }));
   const changed = useEffectEvent(onChange);
-  const { tagOverrides } = settings;
+  const { tagOverrides, renderMode, hideDisfluencies } = settings;
 
   useLayoutEffect(() => {
     const host = hostRef.current;
@@ -61,6 +79,7 @@ export function useRsmlEditor({
         output,
         disableCodeMirror: readOnly,
       });
+      applyDisplay(output, setup.settings);
       rendered.observe(output, { childList: true });
     });
 
@@ -80,4 +99,9 @@ export function useRsmlEditor({
     lastValue.current = value;
     annotator.setValue(value);
   }, [value]);
+
+  useEffect(() => {
+    const output = outputRef.current;
+    if (output) applyDisplay(output, { tagOverrides, renderMode, hideDisfluencies });
+  }, [outputRef, tagOverrides, renderMode, hideDisfluencies]);
 }

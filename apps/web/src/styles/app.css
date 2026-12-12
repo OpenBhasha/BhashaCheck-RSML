@@ -2104,3 +2104,7 @@ kbd {
 .task-toolbar > input.word-limit {
   flex: 0 0 120px;
 }
+
+.rsml-output .rsml-toolbar {
+  display: none;
+}

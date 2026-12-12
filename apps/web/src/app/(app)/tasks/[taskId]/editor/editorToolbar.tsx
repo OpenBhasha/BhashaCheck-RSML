@@ -1,4 +1,4 @@
-import type { Segment } from "@bhashacheck/contracts";
+import type { Preferences, Segment } from "@bhashacheck/contracts";
 import type { SaveState } from "./useAutosave";
 
 export const FONT_SIZE = { min: 12, max: 20, default: 16 } as const;
@@ -21,9 +21,13 @@ export function EditorToolbar({
   readOnly,
   flaggedOnly,
   saveState,
+  renderMode,
+  hideDisfluencies,
   fontSize,
   onVerifyAll,
   onToggleFlagged,
+  onRenderMode,
+  onHideDisfluencies,
   onFontSize,
   onJumpToLatest,
   onOpenSettings,
@@ -32,9 +36,13 @@ export function EditorToolbar({
   readOnly: boolean;
   flaggedOnly: boolean;
   saveState: SaveState;
+  renderMode: Preferences["renderMode"];
+  hideDisfluencies: boolean;
   fontSize: number;
   onVerifyAll: (verified: boolean) => void;
   onToggleFlagged: () => void;
+  onRenderMode: (mode: Preferences["renderMode"]) => void;
+  onHideDisfluencies: (hide: boolean) => void;
   onFontSize: (size: number) => void;
   onJumpToLatest: () => void;
   onOpenSettings: () => void;
@@ -78,6 +86,38 @@ export function EditorToolbar({
       </button>
       <span className={`save-indicator ${SAVE_CLASS[saveState]}`}>{SAVE_TEXT[saveState]}</span>
       <span className="flex-spacer" />
+      <div
+        className="form-check form-switch rsml-display-switch"
+        title="Toggle the RSML preview between normalized and verbatim text, for every segment"
+      >
+        <input
+          className="form-check-input"
+          type="checkbox"
+          role="switch"
+          id="rsml-mode-toggle"
+          checked={renderMode === "normalized"}
+          onChange={(event) => onRenderMode(event.target.checked ? "normalized" : "verbatim")}
+        />
+        <label className="form-check-label rsml-mode-label" htmlFor="rsml-mode-toggle">
+          {renderMode === "normalized" ? "Normalized" : "Verbatim"}
+        </label>
+      </div>
+      <div
+        className="form-check form-switch rsml-display-switch"
+        title="Hide disfluency spans (fillers, repetitions, etc.) in the RSML preview, for every segment"
+      >
+        <input
+          className="form-check-input"
+          type="checkbox"
+          role="switch"
+          id="rsml-hide-disfluencies-toggle"
+          checked={hideDisfluencies}
+          onChange={(event) => onHideDisfluencies(event.target.checked)}
+        />
+        <label className="form-check-label" htmlFor="rsml-hide-disfluencies-toggle">
+          Hide disfluencies
+        </label>
+      </div>
       <div className="font-size-ctl" title="Segment text size">
         <button
           type="button"
