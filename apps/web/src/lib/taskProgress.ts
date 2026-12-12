@@ -42,6 +42,22 @@ export function signed(value: number | null): string {
   return value > 0 ? `+${value.toLocaleString()}` : value.toLocaleString();
 }
 
+function activeFacts(people: Task["progress"]["activeByPerson"]): [label: string, value: string][] {
+  if (people.length === 0) return [["Active time", "—"]];
+  return people.map((person) => [`Active time: ${person.name}`, formatDuration(person.activeMs)]);
+}
+
+export function activeTotals(tasks: readonly Task[]): Task["progress"]["activeByPerson"] {
+  const totals = new Map<string, Task["progress"]["activeByPerson"][number]>();
+  for (const { progress } of tasks) {
+    for (const person of progress.activeByPerson) {
+      const before = totals.get(person.id)?.activeMs ?? 0;
+      totals.set(person.id, { ...person, activeMs: before + person.activeMs });
+    }
+  }
+  return [...totals.values()].sort((a, b) => b.activeMs - a.activeMs);
+}
+
 export function progressFacts({ progress, audio }: Task): [label: string, value: string][] {
   const { segments, verifiedMs, activeMs } = progress;
   return [
@@ -58,7 +74,7 @@ export function progressFacts({ progress, audio }: Task): [label: string, value:
       `${formatDuration(progress.verifiedRawMs)} / ${formatDuration(audio.durationMs)}`,
     ],
     ["Verified speech", `${formatDuration(verifiedMs)} / ${formatDuration(progress.segmentMs)}`],
-    ["Active time", activeMs ? formatDuration(activeMs) : "—"],
+    ...activeFacts(progress.activeByPerson),
     ["Productivity", productivity(verifiedMs, activeMs)],
   ];
 }

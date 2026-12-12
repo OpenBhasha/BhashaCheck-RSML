@@ -52,6 +52,7 @@ const taskProgressSchema = z.object({
   verifiedMs: countSchema,
   verifiedRawMs: countSchema,
   activeMs: countSchema,
+  activeByPerson: z.array(z.object({ id: z.uuid(), name: z.string(), activeMs: countSchema })),
   words: countSchema,
   verifiedWords: countSchema,
   comparedSegments: countSchema,

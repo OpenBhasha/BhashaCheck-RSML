@@ -91,16 +91,19 @@ const verifiedPrefix = sql`
   where start_ms < coalesce((select min(start_ms) from cue where not verified), 2147483647)
 `;
 
-const activeMs = sql`(
-  select coalesce(round(sum(gap) * 1000), 0)::int
+const activeByEditor = sql`
+  select editor, round(sum(gap) * 1000)::int as ms
   from (
-    select extract(epoch from ${segmentRevisions.editedAt}
-      - lag(${segmentRevisions.editedAt}) over (order by ${segmentRevisions.editedAt})) as gap
+    select ${segmentRevisions.editedBy} as editor, extract(epoch from ${segmentRevisions.editedAt}
+      - lag(${segmentRevisions.editedAt}) over (
+        partition by ${segmentRevisions.editedBy} order by ${segmentRevisions.editedAt}
+      )) as gap
     from ${segmentRevisions}
     where ${segmentRevisions.taskId} = ${tasks}.id
   ) as pause
   where gap <= ${LONGEST_ACTIVE_GAP_SECONDS}
-)`;
+  group by editor
+`;
 
 const segmentProgress = sql<Task["progress"]>`(
   with cue as (
@@ -111,7 +114,7 @@ const segmentProgress = sql<Task["progress"]>`(
         as compared
     from ${segments}
     where ${segments.taskId} = ${tasks}.id
-  )
+  ), active as (${activeByEditor})
   select json_build_object(
     'segments', count(*),
     'transcribed', count(*) filter (where transcribed),
@@ -121,7 +124,16 @@ const segmentProgress = sql<Task["progress"]>`(
     'segmentMs', ${coveredMs(sql`select start_ms, end_ms from cue`)},
     'verifiedMs', ${coveredMs(sql`select start_ms, end_ms from cue where verified`)},
     'verifiedRawMs', ${coveredMs(sql`select start_ms, end_ms from cue where verified union all ${verifiedPrefix}`)},
-    'activeMs', ${activeMs},
+    'activeMs', (select coalesce(sum(ms), 0) from active),
+    'activeByPerson', (
+      select coalesce(
+        json_agg(json_build_object('id', ${users.id}, 'name', ${users.name}, 'activeMs', active.ms)
+          order by active.ms desc, ${users.name}),
+        '[]'
+      )
+      from active join ${users} on ${users.id} = active.editor
+      where active.ms > 0
+    ),
     'words', coalesce(sum(words), 0),
     'verifiedWords', coalesce(sum(words) filter (where verified), 0),
     'comparedSegments', count(*) filter (where compared),

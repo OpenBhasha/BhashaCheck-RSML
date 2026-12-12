@@ -1,7 +1,14 @@
 import type { Task } from "@bhashacheck/contracts";
 import Link from "next/link";
 import { formatDuration } from "@/lib/format";
-import { percent, productivity, share, verification, werText } from "@/lib/taskProgress";
+import {
+  activeTotals,
+  percent,
+  productivity,
+  share,
+  verification,
+  werText,
+} from "@/lib/taskProgress";
 import { taskTitle } from "@/lib/taskText";
 
 export function ProjectProgress({
@@ -46,6 +53,10 @@ export function ProjectProgress({
     ["Avg. Segment WER", werText(average("segmentWer", "comparedSegments"))],
     ["Avg. Minute WER", werText(average("minuteWer", "comparedMinutes"))],
     ["Productivity", productivity(timedTotal("verifiedMs"), timedTotal("activeMs"))],
+    ...activeTotals(tasks).map((person) => [
+      `Active time: ${person.name}`,
+      formatDuration(person.activeMs),
+    ]),
   ];
   const label = `${percent(verifiedMs, segmentMs)} verified`;
 

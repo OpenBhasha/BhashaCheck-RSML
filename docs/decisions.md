@@ -212,6 +212,12 @@ Format for new entries:
 
 ## Decided
 
+### D-080 — Active time per person
+
+- Date: 2026-12-12 · Status: decided (owner: track time per user, not overall); details proposed
+- Decision: active time is measured for each person from their own segment edits, adding pauses of 5 minutes or less. Task responses carry `progress.activeByPerson` (`{id, name, activeMs}`); `progress.activeMs` is now the sum of those, and still drives sorting and productivity. The task info dialog and the project progress panel list one line per person.
+- Consequences: speaker and metadata edits, listening and reading still don't count. Everyone who can see a task sees each person's time on it.
+
 ### D-079 — A version for each editing session
 
 - Date: 2026-12-12 · Status: decided (owner: "all of their edits have to be saved as versions", one version per session); details proposed

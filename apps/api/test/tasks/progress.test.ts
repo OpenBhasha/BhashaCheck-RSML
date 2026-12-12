@@ -39,6 +39,7 @@ describe("task progress", () => {
       verifiedMs: 0,
       verifiedRawMs: 0,
       activeMs: 0,
+      activeByPerson: [],
       words: 0,
       verifiedWords: 0,
       comparedSegments: 0,
@@ -89,5 +90,35 @@ describe("task progress", () => {
     const after = await client.detail();
 
     expect(after.task.progress.activeMs).toBe(120_000);
+    expect(after.task.progress.activeByPerson).toMatchObject([{ activeMs: 120_000 }]);
+  });
+
+  it("measures each person from their own edits", async () => {
+    const team = await assignedTask(testApp());
+    const annotator = editorClient(testApp(), team.annotator.auth, team.task.id);
+    const admin = editorClient(testApp(), team.admin.auth, team.task.id);
+    for (const [index, client] of [annotator, admin, annotator, admin].entries()) {
+      await client.addSegment({ startMs: index * 1000, endMs: index * 1000 + 500 });
+    }
+    const { db } = testApp();
+    const revisions = await db
+      .select({ id: segmentRevisions.id })
+      .from(segmentRevisions)
+      .where(eq(segmentRevisions.taskId, team.task.id))
+      .orderBy(segmentRevisions.id);
+    for (const [index, minutes] of [0, 1, 4, 3].entries()) {
+      await db
+        .update(segmentRevisions)
+        .set({ editedAt: sql`timestamptz '2026-01-01' + ${`${minutes} minutes`}::interval` })
+        .where(eq(segmentRevisions.id, revisions[index]!.id));
+    }
+
+    const { task } = await admin.detail();
+
+    expect(task.progress.activeByPerson).toMatchObject([
+      { id: team.annotator.user.id, activeMs: 240_000 },
+      { id: team.admin.user.id, activeMs: 120_000 },
+    ]);
+    expect(task.progress.activeMs).toBe(360_000);
   });
 });
