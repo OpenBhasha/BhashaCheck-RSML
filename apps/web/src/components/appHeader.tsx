@@ -24,8 +24,6 @@ export function AppHeader({ user }: { user: User }) {
   const viewing = useIsViewing();
   const router = useRouter();
 
-  const label = `${user.name} · ${ROLE_LABELS[user.role]}`;
-
   async function handleSignOut() {
     await signOut();
     router.replace("/login");
@@ -39,21 +37,11 @@ export function AppHeader({ user }: { user: User }) {
           <NavLink href="/projects" label="Projects" />
           {user.role === "super_admin" ? <NavLink href="/admin/users" label="Users" /> : null}
         </nav>
-        <Link href="/profile" className="user-chip" title="Your profile">
-          {label}
-        </Link>
-        {viewing ? null : (
-          <button
-            type="button"
-            className="icon-btn sign-out"
-            title="Sign out"
-            aria-label="Sign out"
-            onClick={() => void handleSignOut()}
-          >
-            <i className="bi bi-box-arrow-right" />
-          </button>
-        )}
-        <UserMenu label={label} onSignOut={viewing ? undefined : () => void handleSignOut()} />
+        <UserMenu
+          name={user.name}
+          role={ROLE_LABELS[user.role]}
+          onSignOut={viewing ? undefined : () => void handleSignOut()}
+        />
       </div>
     </header>
   );
