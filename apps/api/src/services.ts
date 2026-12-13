@@ -30,6 +30,7 @@ import { createSegmentsService, type SegmentsService } from "./modules/segments/
 import { createSpeakersService, type SpeakersService } from "./modules/speakers/speakers.service";
 import { createTagSetsService, type TagSetsService } from "./modules/tagSets/tagSets.service";
 import { createTasksService, type TasksService } from "./modules/tasks/tasks.service";
+import { createSharingService, type SharingService } from "./modules/sharing/sharing.service";
 import {
   createTaskViewersService,
   type TaskViewersService,
@@ -61,6 +62,7 @@ export type Services = {
   progress: ProgressService;
   tasks: TasksService;
   taskViewers: TaskViewersService;
+  sharing: SharingService;
   projects: ProjectsService;
   revisions: RevisionsService;
   segments: SegmentsService;
@@ -140,6 +142,16 @@ export function createServices({
     passwords,
     logger,
   });
+  const workflow = createWorkflowService({
+    db,
+    tasks,
+    projects,
+    speakers,
+    segments,
+    transcripts,
+    editSessions,
+    logger,
+  });
   return {
     accounts,
     passwords,
@@ -171,15 +183,7 @@ export function createServices({
       logger,
     }),
     waveforms,
-    workflow: createWorkflowService({
-      db,
-      tasks,
-      projects,
-      speakers,
-      segments,
-      transcripts,
-      editSessions,
-      logger,
-    }),
+    workflow,
+    sharing: createSharingService({ db, tasks, projects, workflow, taskViewers }),
   };
 }

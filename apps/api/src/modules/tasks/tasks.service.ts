@@ -152,11 +152,6 @@ function storedKeys(files: TaskFiles): string[] {
     : [files.audioStorageKey];
 }
 
-function visibleTo(access: ProjectAccess, user: PublicUser, filter: ListTasksQuery): TaskFilter {
-  if (access === "manage") return filter;
-  return { ...filter, visibleTo: { userId: user.id, ownWork: access !== "view" } };
-}
-
 export function createTasksService({
   db,
   storage,
@@ -245,6 +240,16 @@ export function createTasksService({
     }
   }
 
+  async function visibleFilter(
+    projectId: string,
+    level: ProjectAccess,
+    user: PublicUser,
+    filter: ListTasksQuery,
+  ): Promise<TaskFilter> {
+    if (level === "manage" || (await access.viewsWholeProject(projectId, user.id))) return filter;
+    return { ...filter, visibleTo: { userId: user.id, ownWork: level !== "view" } };
+  }
+
   const service: TasksService = {
     findAccessible: async (taskId, user) => {
       const task = await findTaskRecord(db, taskId);
@@ -257,8 +262,8 @@ export function createTasksService({
 
     listAll: () => listAllTaskRecords(db),
 
-    list: (projectId, level, user, filter) =>
-      listTaskRecords(db, projectId, visibleTo(level, user, filter)),
+    list: async (projectId, level, user, filter) =>
+      listTaskRecords(db, projectId, await visibleFilter(projectId, level, user, filter)),
 
     createUploadTarget: async (projectId, { fileName, contentType, sizeBytes }) => {
       if (sizeBytes > storageConfig.maxAudioBytes) {

@@ -22,6 +22,7 @@ import { progressRoutes, projectProgressRoutes } from "./modules/progress/progre
 import { projectRoutes } from "./modules/projects/projects.routes";
 import { revisionRoutes } from "./modules/revisions/revisions.routes";
 import { segmentRoutes } from "./modules/segments/segments.routes";
+import { sharingRoutes } from "./modules/sharing/sharing.routes";
 import { speakerRoutes } from "./modules/speakers/speakers.routes";
 import { tagSetRoutes } from "./modules/tagSets/tagSets.routes";
 import {
@@ -110,6 +111,7 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
       authenticate,
       nested: [
         taskViewerRoutes({ taskViewers: services.taskViewers }),
+        sharingRoutes({ sharing: services.sharing, taskViewers: services.taskViewers }),
         editorRoutes({ editor: services.editor }),
         workflowRoutes({ workflow: services.workflow }),
         speakerRoutes({ speakers: services.speakers, editSessions: services.editSessions }),

@@ -1,7 +1,9 @@
 import {
+  membersResponseSchema,
   projectResponseSchema,
   projectsResponseSchema,
   taskDetailResponseSchema,
+  taskPeopleResponseSchema,
   taskViewerCandidatesResponseSchema,
   taskViewersResponseSchema,
   tasksResponseSchema,
@@ -11,9 +13,21 @@ import { describe, expect, it } from "vitest";
 import { bearer, signedInAccount } from "../helpers/auth";
 import { assignedTask, editorClient } from "../helpers/editor";
 import { insertTask } from "../helpers/factories";
-import { useTestApp } from "../helpers/testApp";
+import { type TestApp, useTestApp } from "../helpers/testApp";
 
 const testApp = useTestApp();
+
+function post(ctx: TestApp, path: string, auth: string) {
+  return request(ctx.app).post(`/api/v1${path}`).set("Authorization", auth);
+}
+
+function view(userId: string) {
+  return { people: [{ userId, access: "view" }] };
+}
+
+function edit(userId: string, ...roles: ("annotator" | "reviewer")[]) {
+  return { userId, access: "edit", roles };
+}
 
 async function setup() {
   const ctx = testApp();
@@ -35,7 +49,7 @@ describe("view-only access", () => {
     const { project, task, other, outsider, asAdmin, get } = await setup();
     await get(`/tasks/${task.id}`, outsider.auth).expect(404);
 
-    await asAdmin.post("/viewers", { userId: outsider.user.id }).expect(201);
+    await asAdmin.post("/people", view(outsider.user.id)).expect(201);
 
     const projects = projectsResponseSchema.parse(
       (await get("/projects", outsider.auth).expect(200)).body,
@@ -64,7 +78,7 @@ describe("view-only access", () => {
 
   it("refuses every change from a viewer", async () => {
     const { ctx, task, outsider, asAdmin } = await setup();
-    await asAdmin.post("/viewers", { userId: outsider.user.id }).expect(201);
+    await asAdmin.post("/people", view(outsider.user.id)).expect(201);
     const viewer = editorClient(ctx, outsider.auth, task.id);
 
     await viewer.post("/speakers", { gender: "female", language: "te" }).expect(403);
@@ -72,7 +86,7 @@ describe("view-only access", () => {
     await viewer.patch("/defaults", { defaultDialect: "te-TG" }).expect(403);
     await viewer.post("/start").expect(403);
     await viewer.post("/submit", { message: "done" }).expect(403);
-    await viewer.post("/viewers", { userId: outsider.user.id }).expect(403);
+    await viewer.post("/people", view(outsider.user.id)).expect(403);
     await viewer.get("/viewers").expect(403);
     await viewer.delete("").expect(403);
   });
@@ -81,7 +95,7 @@ describe("view-only access", () => {
     const { project, annotator, task, other, superAdmin, ctx, get } = await setup();
 
     await editorClient(ctx, superAdmin.auth, other.id)
-      .post("/viewers", { userId: annotator.user.id })
+      .post("/people", view(annotator.user.id))
       .expect(201);
 
     const listed = await get(`/projects/${project.id}/tasks`, annotator.auth).expect(200);
@@ -110,18 +124,17 @@ describe("view-only access", () => {
 
     const offered = await candidates();
     expect(offered).toContain(outsider.user.id);
-    for (const person of [admin, annotator, reviewer, superAdmin]) {
+    for (const person of [admin, superAdmin]) {
       expect(offered).not.toContain(person.user.id);
     }
-    await asAdmin.post("/viewers", { userId: admin.user.id }).expect(422);
-    await asAdmin.post("/viewers", { userId: superAdmin.user.id }).expect(422);
+    await asAdmin.post("/people", view(admin.user.id)).expect(422);
+    await asAdmin.post("/people", view(superAdmin.user.id)).expect(422);
     await editorClient(testApp(), annotator.auth, task.id)
-      .post("/viewers", { userId: reviewer.user.id })
+      .post("/people", view(reviewer.user.id))
       .expect(403);
 
-    await asAdmin.post("/viewers", { userId: outsider.user.id }).expect(201);
-    await asAdmin.post("/viewers", { userId: outsider.user.id }).expect(409);
-    expect(await candidates()).not.toContain(outsider.user.id);
+    await asAdmin.post("/people", view(outsider.user.id)).expect(201);
+    await asAdmin.post("/people", view(outsider.user.id)).expect(201);
     const viewers = taskViewersResponseSchema.parse(
       (await asAdmin.get("/viewers").expect(200)).body,
     ).viewers;
@@ -135,7 +148,7 @@ describe("view-only access", () => {
   it("ends shared access when a member is removed from the project", async () => {
     const { project, annotator, admin, other, superAdmin, ctx, get } = await setup();
     await editorClient(ctx, superAdmin.auth, other.id)
-      .post("/viewers", { userId: annotator.user.id })
+      .post("/people", view(annotator.user.id))
       .expect(201);
 
     await request(ctx.app)
@@ -144,5 +157,89 @@ describe("view-only access", () => {
       .expect(200);
 
     await get(`/tasks/${other.id}`, annotator.auth).expect(404);
+  });
+
+  it("adds several people at once, with one annotator and one reviewer", async () => {
+    const { project, task, outsider, reviewer, admin, ctx, asAdmin, get } = await setup();
+    const newcomer = await signedInAccount(ctx, { role: "annotator" });
+
+    const added = await asAdmin
+      .post("/people", {
+        people: [
+          edit(outsider.user.id, "annotator"),
+          edit(reviewer.user.id, "reviewer"),
+          { userId: newcomer.user.id, access: "view" },
+        ],
+      })
+      .expect(201);
+    const body = taskPeopleResponseSchema.parse(added.body);
+    expect(body.task.assignee?.id).toBe(outsider.user.id);
+    expect(body.task.reviewer?.id).toBe(reviewer.user.id);
+    expect(body.viewers.map((viewer) => viewer.user.id)).toEqual([newcomer.user.id]);
+
+    const members = membersResponseSchema.parse(
+      (await get(`/projects/${project.id}/members`, admin.auth).expect(200)).body,
+    ).members;
+    expect(members.find((member) => member.user.id === outsider.user.id)?.roles).toEqual([
+      "annotator",
+    ]);
+    expect(members.some((member) => member.user.id === newcomer.user.id)).toBe(false);
+    const own = await get(`/tasks/${task.id}`, outsider.auth).expect(200);
+    expect(taskDetailResponseSchema.parse(own.body).canEdit).toBe(true);
+  });
+
+  it("changes nothing when one person in the list can't be added", async () => {
+    const { task, outsider, ctx, asAdmin, get, admin } = await setup();
+    const adminAccount = await signedInAccount(ctx, { role: "admin" });
+
+    await asAdmin
+      .post("/people", {
+        people: [edit(outsider.user.id, "annotator"), edit(adminAccount.user.id, "reviewer")],
+      })
+      .expect(422);
+    await asAdmin
+      .post("/people", {
+        people: [edit(outsider.user.id, "annotator"), edit(adminAccount.user.id, "annotator")],
+      })
+      .expect(400);
+
+    const detail = taskDetailResponseSchema.parse(
+      (await get(`/tasks/${task.id}`, admin.auth).expect(200)).body,
+    );
+    expect(detail.task.assignee?.id).not.toBe(outsider.user.id);
+    await get(`/tasks/${task.id}`, outsider.auth).expect(404);
+  });
+
+  it("shows a view-only project member every task, and lets them change none", async () => {
+    const { project, task, other, outsider, admin, ctx, get } = await setup();
+    const second = await signedInAccount(ctx, { role: "admin" });
+
+    const added = await request(ctx.app)
+      .post(`/api/v1/projects/${project.id}/members`)
+      .set("Authorization", admin.auth)
+      .send({
+        members: [
+          { userId: outsider.user.id, roles: ["viewer"] },
+          { userId: second.user.id, roles: ["viewer"] },
+        ],
+      })
+      .expect(201);
+    expect(membersResponseSchema.parse(added.body).members).toHaveLength(2);
+
+    const projects = projectsResponseSchema.parse(
+      (await get("/projects", outsider.auth).expect(200)).body,
+    ).projects;
+    expect(projects.map((item) => [item.access, item.taskCounts.total])).toEqual([["view", 2]]);
+    const listed = await get(`/projects/${project.id}/tasks`, outsider.auth).expect(200);
+    expect(
+      tasksResponseSchema
+        .parse(listed.body)
+        .tasks.map((item) => item.id)
+        .sort(),
+    ).toEqual([task.id, other.id].sort());
+    await editorClient(ctx, outsider.auth, task.id)
+      .post("/speakers", { gender: "female", language: "te" })
+      .expect(403);
+    await post(ctx, `/users/${outsider.user.id}/password-reset`, admin.auth).expect(404);
   });
 });

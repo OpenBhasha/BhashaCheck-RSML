@@ -212,6 +212,13 @@ Format for new entries:
 
 ## Decided
 
+### D-088 — Adding several people, with roles and access
+
+- Date: 2026-12-13 · Status: decided (owner: in both the share window and the Members page; a row per person with Annotator and Reviewer boxes and view or edit; a task has one annotator and one reviewer at a time and any number of viewers); details proposed
+- Options: co-editing by several people (not chosen), or edit meaning the task's annotator or reviewer (chosen).
+- Decision: member role `viewer` (migration 0016) sees every task read only. `POST /projects/:projectId/members` takes `{members}`; `POST /tasks/:taskId/people` replaces `POST …/viewers`. Both apply the whole list in one transaction.
+- Details (proposed): editing a task through the share window adds the person to the project with that role. Admin accounts can only view, or be project admins. A viewer membership alone gives a project admin no password-reset or view-as reach (D-081, D-082).
+
 ### D-087 — View-only sharing of single tasks
 
 - Date: 2026-12-13 · Status: decided (owner: single tasks, approved accounts only, read and download; granted by admins and the super admin); details proposed

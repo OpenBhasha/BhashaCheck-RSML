@@ -1,6 +1,6 @@
 import {
+  membersResponseSchema,
   apiErrorSchema,
-  memberResponseSchema,
   projectResponseSchema,
   projectsResponseSchema,
   updateMemberResponseSchema,
@@ -176,7 +176,7 @@ describe("project members", () => {
       const res = await request(ctx.app)
         .post(`/api/v1/projects/${project.id}/members`)
         .set("Authorization", superAdmin.auth)
-        .send({ userId: user.id, roles: [role] });
+        .send({ members: [{ userId: user.id, roles: [role] }] });
       expect(res.status).toBe(201);
     }
   });
@@ -196,13 +196,13 @@ describe("project members", () => {
     await request(ctx.app)
       .post(`/api/v1/projects/${project.id}/members`)
       .set("Authorization", admin.auth)
-      .send({ userId: newcomer.user.id, roles: ["reviewer"] })
+      .send({ members: [{ userId: newcomer.user.id, roles: ["reviewer"] }] })
       .expect(201);
 
     const addAdmin = await request(ctx.app)
       .post(`/api/v1/projects/${project.id}/members`)
       .set("Authorization", admin.auth)
-      .send({ userId: otherAdmin.user.id, roles: ["admin"] });
+      .send({ members: [{ userId: otherAdmin.user.id, roles: ["admin"] }] });
     expect(addAdmin.status).toBe(403);
 
     const adminCandidates = await request(ctx.app)
@@ -220,7 +220,7 @@ describe("project members", () => {
       request(ctx.app)
         .post(`/api/v1/projects/${project.id}/members`)
         .set("Authorization", superAdmin.auth)
-        .send({ userId, roles: ["annotator"] });
+        .send({ members: [{ userId, roles: ["annotator"] }] });
 
     expect((await add(pending.user.id)).status).toBe(422);
     expect((await add(superAdmin.user.id)).status).toBe(422);
@@ -236,12 +236,12 @@ describe("project members", () => {
       request(ctx.app)
         .post(`/api/v1/projects/${project.id}/members`)
         .set("Authorization", superAdmin.auth)
-        .send({ userId, roles: [role] });
+        .send({ members: [{ userId, roles: [role] }] });
 
     expect((await add(annotatorAccount.user.id, "admin")).status).toBe(422);
     expect((await add(adminAccount.user.id, "reviewer")).status).toBe(422);
     const added = await add(annotatorAccount.user.id, "reviewer");
-    expect(memberResponseSchema.parse(added.body).member.roles).toEqual(["reviewer"]);
+    expect(membersResponseSchema.parse(added.body).members[0]?.roles).toEqual(["reviewer"]);
   });
 
   it("unassigns an annotator's unfinished tasks when they leave, keeping completed ones", async () => {

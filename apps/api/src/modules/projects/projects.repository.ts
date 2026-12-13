@@ -8,6 +8,7 @@ import {
   getTableColumns,
   inArray,
   isNotNull,
+  ne,
   notExists,
   or,
   type SQL,
@@ -91,7 +92,7 @@ export async function listMemberProjects(
   const visibleTasks = and(
     eq(tasks.projectId, projects.id),
     or(
-      sql`'admin' = any(${projectMembers.roles})`,
+      sql`${projectMembers.roles} && array['admin', 'viewer']::member_role[]`,
       and(
         isNotNull(projectMembers.userId),
         or(eq(tasks.assigneeId, userId), eq(tasks.reviewerId, userId)),
@@ -216,14 +217,14 @@ export async function deleteMember(
 export async function listMemberCandidates(
   executor: Executor,
   projectId: string,
-  role: AssignableRole,
+  role: AssignableRole | undefined,
 ): Promise<MemberRecord["user"][]> {
   return executor
     .select(memberUserColumns)
     .from(users)
     .where(
       and(
-        eq(users.role, role),
+        role ? eq(users.role, role) : ne(users.role, "super_admin"),
         eq(users.status, "approved"),
         notExists(
           executor

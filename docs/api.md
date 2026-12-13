@@ -61,7 +61,7 @@ Download links (`audio.url`, `audio.peaksUrl`, version downloads) are signed and
 
 ## Roles and permissions
 
-An account has one **type** (`super_admin`, `admin`, `annotator`) and one **status** (`pending`, `approved`, `rejected`, `deactivated`). Inside a project, a member has a **member role** (`admin`, `annotator`, `reviewer`). Project and task rights come from the member role, except for the super admin. Separately, a single task can be shared with any approved account for viewing only (D-087).
+An account has one **type** (`super_admin`, `admin`, `annotator`) and one **status** (`pending`, `approved`, `rejected`, `deactivated`). Inside a project, a member has a **member role** (`admin`, `annotator`, `reviewer`, `viewer`). A `viewer` sees every task and changes nothing (D-088). Project and task rights come from the member role, except for the super admin. Separately, a single task can be shared with any approved account for viewing only (D-087).
 
 | Status                    | Allowed                                               |
 | ------------------------- | ----------------------------------------------------- |
@@ -84,6 +84,8 @@ An account has one **type** (`super_admin`, `admin`, `annotator`) and one **stat
 | Send back to annotator                       | yes         | yes           |                    | reviewing |
 | Import a transcript                          | yes         | yes           | transcription only |           |
 | Share a task for viewing                     | yes         | yes           |                    |           |
+
+`POST /tasks/{taskId}/people` takes `{userId, access: "view"}` or `{userId, access: "edit", roles}` per person. `edit` makes them the task's annotator or reviewer (one each), adding them to the project with that role if needed. The whole list is applied, or none of it.
 
 A **viewer** of a shared task, member or not, can open it, play the audio, read and download the transcript and see its versions and edits, but changes nothing and doesn't see anyone's active time. A viewer who isn't a member sees the project with only the shared tasks. Removing a member also removes what was shared with them in that project.
 
@@ -167,23 +169,23 @@ Super admin accounts are managed through the server environment; actions on them
 
 ### Projects, members and tag sets
 
-| Method | Path                                                              | Who      | Notes                                                |
-| ------ | ----------------------------------------------------------------- | -------- | ---------------------------------------------------- |
-| GET    | `/projects`                                                       | Approved | Yours (SA: all), with `access` and `taskCounts`      |
-| POST   | `/projects`                                                       | SA       | `{name, description?}` → 201                         |
-| GET    | `/projects/{projectId}`                                           | Member   |                                                      |
-| PATCH  | `/projects/{projectId}`                                           | Admin    | `name` and `description` are SA only                 |
-| DELETE | `/projects/{projectId}`                                           | SA       | 204; removes tasks and files                         |
-| GET    | `/projects/{projectId}/members`                                   | Admin    | `{members}`                                          |
-| GET    | `/projects/{projectId}/member-candidates?role=`                   | Admin    | `role=admin` is SA only                              |
-| POST   | `/projects/{projectId}/members`                                   | Admin    | `{userId, roles}` → 201; admins are added by SA only |
-| PATCH  | `/projects/{projectId}/members/{userId}`                          | Admin    | `{roles}` → `{member, unassignedTasks}`              |
-| DELETE | `/projects/{projectId}/members/{userId}`                          | Admin    | `{unassignedTasks}`                                  |
-| GET    | `/projects/{projectId}/tag-sets`                                  | Member   | `{tagSets}`                                          |
-| POST   | `/projects/{projectId}/tag-sets/{category}/entries`               | Admin    | `{value, label?}`                                    |
-| DELETE | `/projects/{projectId}/tag-sets/{category}/entries/{value}`       | Admin    |                                                      |
-| GET    | `/projects/{projectId}/tag-sets/{category}/entries/{value}/usage` | Admin    | `{segments, tasks}`                                  |
-| POST   | `/projects/{projectId}/tag-sets/{category}/reset`                 | Admin    |                                                      |
+| Method | Path                                                              | Who      | Notes                                            |
+| ------ | ----------------------------------------------------------------- | -------- | ------------------------------------------------ |
+| GET    | `/projects`                                                       | Approved | Yours (SA: all), with `access` and `taskCounts`  |
+| POST   | `/projects`                                                       | SA       | `{name, description?}` → 201                     |
+| GET    | `/projects/{projectId}`                                           | Member   |                                                  |
+| PATCH  | `/projects/{projectId}`                                           | Admin    | `name` and `description` are SA only             |
+| DELETE | `/projects/{projectId}`                                           | SA       | 204; removes tasks and files                     |
+| GET    | `/projects/{projectId}/members`                                   | Admin    | `{members}`                                      |
+| GET    | `/projects/{projectId}/member-candidates?role=`                   | Admin    | `role` optional; `role=admin` is SA only         |
+| POST   | `/projects/{projectId}/members`                                   | Admin    | `{members: [{userId, roles}]}` → 201 `{members}` |
+| PATCH  | `/projects/{projectId}/members/{userId}`                          | Admin    | `{roles}` → `{member, unassignedTasks}`          |
+| DELETE | `/projects/{projectId}/members/{userId}`                          | Admin    | `{unassignedTasks}`                              |
+| GET    | `/projects/{projectId}/tag-sets`                                  | Member   | `{tagSets}`                                      |
+| POST   | `/projects/{projectId}/tag-sets/{category}/entries`               | Admin    | `{value, label?}`                                |
+| DELETE | `/projects/{projectId}/tag-sets/{category}/entries/{value}`       | Admin    |                                                  |
+| GET    | `/projects/{projectId}/tag-sets/{category}/entries/{value}/usage` | Admin    | `{segments, tasks}`                              |
+| POST   | `/projects/{projectId}/tag-sets/{category}/reset`                 | Admin    |                                                  |
 
 Categories: `hesitations`, `isolatedParalinguistics`, `isolatedOther`, `disfluencySpans`, `paralinguisticSpans`, `prosodySpans`, `entities`, `languages`, `dialects`, `domains`, `accents`.
 
@@ -208,7 +210,7 @@ A task moves through two stages, `transcription` then `verification`, with statu
 | POST   | `/tasks/{taskId}/reopen`                                 | Admin           | `completed` → verification                          |
 | GET    | `/tasks/{taskId}/viewers`                                | Admin           | `{viewers: [{user, addedAt}]}`                      |
 | GET    | `/tasks/{taskId}/viewer-candidates`                      | Admin           | `{users}` the task can be shared with               |
-| POST   | `/tasks/{taskId}/viewers`                                | Admin           | `{userId}` → 201 `{viewer}`                         |
+| POST   | `/tasks/{taskId}/people`                                 | Admin           | `{people}` → 201 `{task, viewers}`                  |
 | DELETE | `/tasks/{taskId}/viewers/{userId}`                       | Admin           | 204                                                 |
 
 Each task carries `metadata`, the string pairs from the `[metadata]` section of its transcript file. It is set when a task is created with a transcript, and replaced when an admin imports a file that has the section. It can be edited with `PUT /tasks/{taskId}/metadata`. Each task also carries `scores`: the mean, min and max of every numeric value on its segments' metadata lines. `progress` counts its segments (transcribed, verified, flagged) and speakers, and gives speech, verified and active time in milliseconds, plus word counts, average segment and minute WER against the imported text and words Δ.

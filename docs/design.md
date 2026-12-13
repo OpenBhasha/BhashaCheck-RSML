@@ -45,6 +45,8 @@ Inside a project, an annotator account is a member as either an **annotator** or
 | Send a task in verification back to its annotator            | ✓           | own projects |                                       | ✓                                     |
 | See a project                                                | all         | assigned     | member: counts cover only their tasks | member: counts cover only their tasks |
 
+**Adding people (D-088).** Several people can be added at once, each with their own access and roles. On a project, a `viewer` member sees every task and changes nothing. On a task, "can edit" makes a person its annotator or reviewer (one of each at a time) and adds them to the project with that role; any number can view.
+
 **View-only sharing (D-087).** Project admins and the super admin can share a single task with any approved account. A viewer opens it read only: audio, transcript, RSML download, insights, versions and edits, without anyone's active time. A viewer who isn't a member sees the project with only the shared tasks (`access: "view"`). Removing a member removes their shares in that project.
 
 "Own projects" means the admin is a member of that project. Anything a user can't see returns **404**. A visible task they may not change returns 403 (D-052); an account-status block returns 403. Each stage's submit saves an `.rsml` file to storage (D-057), and anyone who can open a task can also download its current transcript (D-068).
@@ -120,7 +122,7 @@ projects           id, name, description, default_code_mix_language null,
                    tag_overrides jsonb '{}', created_by → users, created_at, updated_at
 
 project_members    (project_id → projects cascade, user_id → users cascade) pk,
-                   role member_role('admin'|'annotator'|'reviewer'), added_by → users, added_at
+                   roles member_role('admin'|'annotator'|'reviewer'|'viewer')[], added_by → users, added_at
 
 tasks              id, project_id → projects cascade, name,
                    stage task_stage('transcription'|'verification') default 'transcription',
@@ -255,7 +257,7 @@ Every project in a response carries `access` (`manage` | `annotate` | `review`) 
 | POST   | `/tasks/:taskId/send-back`                              | reviewer/admin/SA | `{message?}`; verification → transcription, assigned to the same annotator; commits a version (D-062)                                                                                                                                                                                                                   |
 | POST   | `/tasks/:taskId/reopen`                                 | admin/SA          | `completed` → verification `assigned`, same reviewer                                                                                                                                                                                                                                                                    |
 
-`GET/POST /tasks/:taskId/viewers`, `GET /tasks/:taskId/viewer-candidates` and `DELETE /tasks/:taskId/viewers/:userId` (admin/SA) manage view-only sharing (D-087).
+`GET /tasks/:taskId/viewers`, `GET /tasks/:taskId/viewer-candidates`, `POST /tasks/:taskId/people` and `DELETE /tasks/:taskId/viewers/:userId` (admin/SA) manage who else has a task (D-087, D-088).
 
 A task response carries `{id, projectId, name, stage, status, assignee: {id, name} | null, reviewer: {id, name} | null, audio: {originalName, mimeType, sizeBytes, durationMs}, metadata: {key: value}, scores: {key: {mean, min, max}}, progress: {segments, transcribed, verified, flagged, speakers, segmentMs, verifiedMs, verifiedRawMs, activeMs, activeByPerson: [{id, name, activeMs}], words, verifiedWords, comparedSegments, segmentWer, comparedMinutes, minuteWer, wordsDelta}, createdAt, updatedAt, completedAt}`.
 

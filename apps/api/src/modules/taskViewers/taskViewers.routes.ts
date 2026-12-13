@@ -8,7 +8,6 @@ export function taskViewerRoutes({ taskViewers }: { taskViewers: TaskViewersServ
   const controller = createTaskViewersController(taskViewers);
   router.get("/viewers", requireManage, controller.list);
   router.get("/viewer-candidates", requireManage, controller.candidates);
-  router.post("/viewers", requireManage, controller.add);
   router.delete("/viewers/:userId", requireManage, controller.remove);
   return router;
 }

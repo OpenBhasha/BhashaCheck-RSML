@@ -849,14 +849,40 @@ main {
   color: var(--ok);
 }
 
-.add-member-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.people-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.add-member-row > .form-select {
+.people-rows:not(:empty) {
+  margin-bottom: 12px;
+}
+
+.people-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.people-rows-who {
+  flex: 1 1 200px;
+}
+
+.people-rows .form-select {
   width: auto;
+}
+
+.people-rows-note {
+  flex-basis: 100%;
+}
+
+.shortcuts-modal.share-modal {
+  width: min(640px, calc(100vw - 32px));
 }
 
 .viewer-list {

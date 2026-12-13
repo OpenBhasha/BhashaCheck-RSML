@@ -1,7 +1,7 @@
-import { TAG_DEFAULT_KEYS, type TagDefaultKey } from "@bhashacheck/contracts";
+import { MEMBER_ROLES, TAG_DEFAULT_KEYS, type TagDefaultKey } from "@bhashacheck/contracts";
 import { tagDefaultsOf } from "../../lib/tagDefaults";
 import type {
-  AddMemberRequest,
+  AddMembersRequest,
   AssignableRole,
   CreateProjectRequest,
   MemberRole,
@@ -70,13 +70,20 @@ export type ProjectsService = {
   memberCandidates: (
     projectId: string,
     actor: PublicUser,
-    role: AssignableRole,
+    role: AssignableRole | undefined,
   ) => Promise<MemberRecord["user"][]>;
-  addMember: (
+  addMembers: (
     projectId: string,
     actor: PublicUser,
-    input: AddMemberRequest,
-  ) => Promise<MemberRecord>;
+    input: AddMembersRequest,
+  ) => Promise<MemberRecord[]>;
+  grantRoles: (
+    executor: Executor,
+    projectId: string,
+    actor: PublicUser,
+    userId: string,
+    roles: readonly MemberRole[],
+  ) => Promise<void>;
   updateMember: (
     projectId: string,
     actor: PublicUser,
@@ -91,8 +98,8 @@ export type ProjectsService = {
 };
 
 const ROLES_FOR_ACCOUNT: Record<AssignableRole, readonly MemberRole[]> = {
-  admin: ["admin"],
-  annotator: ["annotator", "reviewer"],
+  admin: ["admin", "viewer"],
+  annotator: ["annotator", "reviewer", "viewer"],
 };
 
 function assertMayManageMember(actor: PublicUser, roles: readonly MemberRole[]): void {
@@ -104,7 +111,7 @@ function assertMayManageMember(actor: PublicUser, roles: readonly MemberRole[]):
 function assertRolesFitAccount(account: AssignableRole, roles: readonly MemberRole[]): void {
   if (!roles.every((role) => ROLES_FOR_ACCOUNT[account].includes(role))) {
     throw new RuleViolationError(
-      "Admin accounts join as admins; annotator accounts join as annotators, reviewers or both",
+      "Admin accounts can be project admins or viewers; annotator accounts can be annotators, reviewers or viewers",
     );
   }
 }
@@ -142,6 +149,24 @@ export function createProjectsService({
     const [project] = await views(user, projectId);
     if (!project) throw new NotFoundError("Project not found");
     return project;
+  }
+
+  async function joiningAccount(
+    executor: Executor,
+    actor: PublicUser,
+    userId: string,
+    roles: readonly MemberRole[],
+  ): Promise<void> {
+    const user = await findMemberUser(executor, userId);
+    if (!user) throw new NotFoundError("User not found");
+    if (user.role === "super_admin") {
+      throw new RuleViolationError("Super admins already have access to every project");
+    }
+    assertMayManageMember(actor, roles);
+    assertRolesFitAccount(user.role, roles);
+    if (user.status !== "approved") {
+      throw new RuleViolationError("Only approved accounts can join a project");
+    }
   }
 
   return {
@@ -217,28 +242,40 @@ export function createProjectsService({
       return listMemberCandidates(db, projectId, role);
     },
 
-    addMember: async (projectId, actor, { userId, roles }) => {
-      const user = await findMemberUser(db, userId);
-      if (!user) throw new NotFoundError("User not found");
-      if (user.role === "super_admin") {
-        throw new RuleViolationError("Super admins already have access to every project");
-      }
-      assertMayManageMember(actor, roles);
-      assertRolesFitAccount(user.role, roles);
-      if (user.status !== "approved") {
-        throw new RuleViolationError("Only approved accounts can join a project");
-      }
-      try {
-        await insertMember(db, { projectId, userId, roles, addedBy: actor.id });
-      } catch (err) {
-        if (isUniqueViolation(err, "project_members_project_id_user_id_pk")) {
-          throw new ConflictError("This person is already a member of the project");
+    addMembers: (projectId, actor, { members }) =>
+      db.transaction(async (tx) => {
+        const added: MemberRecord[] = [];
+        for (const { userId, roles } of members) {
+          await joiningAccount(tx, actor, userId, roles);
+          try {
+            await insertMember(tx, { projectId, userId, roles, addedBy: actor.id });
+          } catch (err) {
+            if (isUniqueViolation(err, "project_members_project_id_user_id_pk")) {
+              throw new ConflictError("This person is already a member of the project");
+            }
+            throw err;
+          }
+          const member = await findMember(tx, projectId, userId);
+          if (!member) throw new NotFoundError("Member not found");
+          added.push(member);
         }
-        throw err;
+        return added;
+      }),
+
+    grantRoles: async (executor, projectId, actor, userId, roles) => {
+      const member = await findMember(executor, projectId, userId);
+      if (member?.roles.includes("admin")) {
+        throw new RuleViolationError("Admins of this project already see every task");
       }
-      const member = await findMember(db, projectId, userId);
-      if (!member) throw new NotFoundError("Member not found");
-      return member;
+      const combined = MEMBER_ROLES.filter(
+        (role) => roles.includes(role) || member?.roles.includes(role),
+      );
+      await joiningAccount(executor, actor, userId, combined);
+      if (member) {
+        await updateMemberRoles(executor, projectId, userId, combined);
+      } else {
+        await insertMember(executor, { projectId, userId, roles: combined, addedBy: actor.id });
+      }
     },
 
     updateMember: async (projectId, actor, userId, { roles }) => {

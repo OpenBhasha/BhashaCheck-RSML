@@ -9,8 +9,7 @@ export const queryKeys = {
   projects: () => ["projects"] as const,
   project: (projectId: string) => ["projects", projectId] as const,
   members: (projectId: string) => ["projects", projectId, "members"] as const,
-  candidates: (projectId: string, role: string) =>
-    ["projects", projectId, "candidates", role] as const,
+  candidates: (projectId: string) => ["projects", projectId, "candidates"] as const,
   projectTasks: (projectId: string) => ["projects", projectId, "tasks"] as const,
   tagSets: (projectId: string) => ["projects", projectId, "tag-sets"] as const,
   task: (taskId: string) => ["tasks", taskId] as const,

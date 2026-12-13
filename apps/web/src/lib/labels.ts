@@ -23,6 +23,7 @@ export const MEMBER_ROLE_LABELS: Record<MemberRole, string> = {
   admin: "Admin",
   annotator: "Annotator",
   reviewer: "Reviewer",
+  viewer: "Viewer",
 };
 
 export const GENDER_LABELS: Record<SpeakerGender, string> = {

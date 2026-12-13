@@ -1,10 +1,9 @@
 import {
-  addMemberRequestSchema,
+  addMembersRequestSchema,
   createProjectRequestSchema,
   memberCandidatesQuerySchema,
   type MemberCandidatesResponse,
   memberParamsSchema,
-  type MemberResponse,
   type MembersResponse,
   type ProjectResponse,
   type ProjectsResponse,
@@ -27,7 +26,7 @@ export type ProjectsController = Record<
   | "remove"
   | "members"
   | "candidates"
-  | "addMember"
+  | "addMembers"
   | "updateMember"
   | "removeMember",
   RequestHandler
@@ -87,10 +86,10 @@ export function createProjectsController(projects: ProjectsService): ProjectsCon
       res.json(body);
     },
 
-    addMember: async (req, res) => {
-      const input = addMemberRequestSchema.parse(req.body);
-      const member = await projects.addMember(projectScope(req).project.id, authUser(req), input);
-      const body: MemberResponse = { member: toMemberDto(member) };
+    addMembers: async (req, res) => {
+      const input = addMembersRequestSchema.parse(req.body);
+      const members = await projects.addMembers(projectScope(req).project.id, authUser(req), input);
+      const body: MembersResponse = { members: members.map(toMemberDto) };
       res.status(201).json(body);
     },
 

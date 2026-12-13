@@ -1,6 +1,6 @@
 import {
   audioAccessResponseSchema,
-  type AddMemberRequest,
+  type AddMembersRequest,
   type AssignableRole,
   authResponseSchema,
   accessTokenResponseSchema,
@@ -26,7 +26,6 @@ import {
   mergeSegmentResponseSchema,
   type Preferences,
   preferencesSchema,
-  memberResponseSchema,
   membersResponseSchema,
   projectResponseSchema,
   projectsResponseSchema,
@@ -40,7 +39,8 @@ import {
   taskDetailResponseSchema,
   taskResponseSchema,
   taskViewerCandidatesResponseSchema,
-  taskViewerResponseSchema,
+  taskPeopleResponseSchema,
+  type TaskPerson,
   taskViewersResponseSchema,
   tasksResponseSchema,
   type TaskStatus,
@@ -121,14 +121,14 @@ export const projectsApi = {
   remove: (api: ApiClient, projectId: string) => api.send("DELETE", `/projects/${projectId}`),
   members: (api: ApiClient, projectId: string) =>
     api.request("GET", `/projects/${projectId}/members`, { schema: membersResponseSchema }),
-  candidates: (api: ApiClient, projectId: string, role: AssignableRole) =>
-    api.request("GET", `/projects/${projectId}/member-candidates?role=${role}`, {
+  candidates: (api: ApiClient, projectId: string) =>
+    api.request("GET", `/projects/${projectId}/member-candidates`, {
       schema: memberCandidatesResponseSchema,
     }),
-  addMember: (api: ApiClient, projectId: string, input: AddMemberRequest) =>
+  addMembers: (api: ApiClient, projectId: string, input: AddMembersRequest) =>
     api.request("POST", `/projects/${projectId}/members`, {
       body: input,
-      schema: memberResponseSchema,
+      schema: membersResponseSchema,
     }),
   updateMember: (api: ApiClient, projectId: string, userId: string, input: UpdateMemberRequest) =>
     api.request("PATCH", `/projects/${projectId}/members/${userId}`, {
@@ -202,10 +202,10 @@ export const taskViewersApi = {
     api.request("GET", `/tasks/${taskId}/viewer-candidates`, {
       schema: taskViewerCandidatesResponseSchema,
     }),
-  add: (api: ApiClient, taskId: string, userId: string) =>
-    api.request("POST", `/tasks/${taskId}/viewers`, {
-      body: { userId },
-      schema: taskViewerResponseSchema,
+  addPeople: (api: ApiClient, taskId: string, people: TaskPerson[]) =>
+    api.request("POST", `/tasks/${taskId}/people`, {
+      body: { people },
+      schema: taskPeopleResponseSchema,
     }),
   remove: (api: ApiClient, taskId: string, userId: string) =>
     api.send("DELETE", `/tasks/${taskId}/viewers/${userId}`),

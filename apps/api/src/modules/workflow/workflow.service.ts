@@ -1,5 +1,5 @@
-import type { MemberRole, TaskStage, TaskStatus, VersionEvent } from "@bhashacheck/contracts";
-import type { Db, Tx } from "../../db/client";
+import type { TaskRole, TaskStage, TaskStatus, VersionEvent } from "@bhashacheck/contracts";
+import type { Db, Executor, Tx } from "../../db/client";
 import type { EditSessionsService } from "../editSessions/editSessions.service";
 import {
   ConflictError,
@@ -25,6 +25,7 @@ import type { PublicUser } from "../users/users.repository";
 export type WorkflowService = {
   assign: (scope: TaskScope, userId: string | null) => Promise<TaskRecord>;
   assignReviewer: (scope: TaskScope, userId: string | null) => Promise<TaskRecord>;
+  assignIn: (executor: Executor, task: LockedTask, role: TaskRole, userId: string) => Promise<void>;
   start: (scope: TaskScope, user: PublicUser) => Promise<TaskRecord>;
   submit: (scope: TaskScope, user: PublicUser, message: string) => Promise<TaskRecord>;
   sendBack: (scope: TaskScope, user: PublicUser, message: string) => Promise<TaskRecord>;
@@ -62,6 +63,41 @@ function nextAfterSubmit(task: LockedTask): TaskPatch {
   return { status: "completed", completedAt: new Date() };
 }
 
+type Assignment = { patch: TaskPatch; guard: TaskGuard; verb: string };
+
+function annotatorChange(task: LockedTask, userId: string | null): Assignment | null {
+  if (task.stage !== "transcription") {
+    throw new ConflictError("This task has left transcription, so its annotator can't change");
+  }
+  if (userId === task.assigneeId) return null;
+  if (userId === null) {
+    return {
+      patch: { status: "unassigned", assigneeId: null },
+      guard: { stage: "transcription", statuses: ["assigned", "in_progress"] },
+      verb: "unassigned",
+    };
+  }
+  return {
+    patch: { status: "assigned", assigneeId: userId },
+    guard: { stage: "transcription", statuses: UNFINISHED },
+    verb: "assigned",
+  };
+}
+
+function reviewerChange(task: LockedTask, userId: string | null): Assignment | null {
+  if (task.status === "completed") {
+    throw new ConflictError("Reopen the task before changing its reviewer");
+  }
+  if (userId === task.reviewerId) return null;
+  const guard = { stage: task.stage, statuses: UNFINISHED };
+  const verb = "given a reviewer";
+  if (task.stage === "transcription") return { patch: { reviewerId: userId }, guard, verb };
+  const status = userId === null ? "unassigned" : "assigned";
+  return { patch: { status, reviewerId: userId }, guard, verb };
+}
+
+const CHANGES = { annotator: annotatorChange, reviewer: reviewerChange };
+
 const SUBMIT: CommitStep = {
   verb: "submitted",
   stage: null,
@@ -97,16 +133,36 @@ export function createWorkflowService({
   editSessions: EditSessionsService;
   logger: Logger;
 }): WorkflowService {
+  async function apply(
+    executor: Executor,
+    taskId: string,
+    { patch, guard, verb }: Assignment,
+  ): Promise<void> {
+    if (!(await tasks.transition(executor, taskId, patch, guard))) {
+      const current = await tasks.get(taskId);
+      throw new ConflictError(`This task is ${describe(current)}, so it can't be ${verb}`);
+    }
+  }
+
   async function move(
     task: TaskRecord,
     patch: TaskPatch,
     guard: TaskGuard,
     verb: string,
   ): Promise<TaskRecord> {
-    if (!(await tasks.transition(db, task.id, patch, guard))) {
-      const current = await tasks.get(task.id);
-      throw new ConflictError(`This task is ${describe(current)}, so it can't be ${verb}`);
-    }
+    await apply(db, task.id, { patch, guard, verb });
+    return tasks.get(task.id);
+  }
+
+  async function reassign(
+    task: TaskRecord,
+    role: TaskRole,
+    userId: string | null,
+  ): Promise<TaskRecord> {
+    const change = CHANGES[role](task, userId);
+    if (!change) return task;
+    if (userId !== null) await assertMember(task.projectId, userId, role);
+    await apply(db, task.id, change);
     return tasks.get(task.id);
   }
 
@@ -120,7 +176,7 @@ export function createWorkflowService({
     }
   }
 
-  async function assertMember(projectId: string, userId: string, role: MemberRole): Promise<void> {
+  async function assertMember(projectId: string, userId: string, role: TaskRole): Promise<void> {
     const member = await projects.member(projectId, userId);
     if (!member?.roles.includes(role) || member.user.status !== "approved") {
       throw new RuleViolationError(`Only approved ${role}s in this project can be assigned`);
@@ -191,42 +247,13 @@ export function createWorkflowService({
   }
 
   return {
-    assign: async (scope, userId) => {
-      const { task } = scope;
-      if (task.stage !== "transcription") {
-        throw new ConflictError("This task has left transcription, so its annotator can't change");
-      }
-      if (userId === task.assigneeId) return task;
-      if (userId === null) {
-        return move(
-          task,
-          { status: "unassigned", assigneeId: null },
-          { stage: "transcription", statuses: ["assigned", "in_progress"] },
-          "unassigned",
-        );
-      }
-      await assertMember(task.projectId, userId, "annotator");
-      return move(
-        task,
-        { status: "assigned", assigneeId: userId },
-        { stage: "transcription", statuses: UNFINISHED },
-        "assigned",
-      );
-    },
+    assign: (scope, userId) => reassign(scope.task, "annotator", userId),
 
-    assignReviewer: async (scope, userId) => {
-      const { task } = scope;
-      if (task.status === "completed") {
-        throw new ConflictError("Reopen the task before changing its reviewer");
-      }
-      if (userId === task.reviewerId) return task;
-      if (userId !== null) await assertMember(task.projectId, userId, "reviewer");
-      const guard = { stage: task.stage, statuses: UNFINISHED };
-      if (task.stage === "transcription") {
-        return move(task, { reviewerId: userId }, guard, "given a reviewer");
-      }
-      const status = userId === null ? "unassigned" : "assigned";
-      return move(task, { status, reviewerId: userId }, guard, "given a reviewer");
+    assignReviewer: (scope, userId) => reassign(scope.task, "reviewer", userId),
+
+    assignIn: async (executor, task, role, userId) => {
+      const change = CHANGES[role](task, userId);
+      if (change) await apply(executor, task.id, change);
     },
 
     start: (scope, user) => {

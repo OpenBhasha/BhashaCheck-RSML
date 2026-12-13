@@ -113,6 +113,13 @@
       "when": 1797155065763,
       "tag": "0015_task_viewers",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797156827635,
+      "tag": "0016_project_viewers",
+      "breakpoints": true
     }
   ]
 }

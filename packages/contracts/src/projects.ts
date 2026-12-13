@@ -5,7 +5,7 @@ export const PROJECT_ACCESS = ["manage", "annotate", "review", "view"] as const;
 export const projectAccessSchema = z.enum(PROJECT_ACCESS);
 export type ProjectAccess = z.infer<typeof projectAccessSchema>;
 
-export const MEMBER_ROLES = ["admin", "annotator", "reviewer"] as const;
+export const MEMBER_ROLES = ["admin", "annotator", "reviewer", "viewer"] as const;
 export const memberRoleSchema = z.enum(MEMBER_ROLES);
 export type MemberRole = z.infer<typeof memberRoleSchema>;
 export const memberRolesSchema = z
@@ -125,8 +125,20 @@ export type MembersResponse = z.infer<typeof membersResponseSchema>;
 export const memberResponseSchema = z.object({ member: memberSchema });
 export type MemberResponse = z.infer<typeof memberResponseSchema>;
 
-export const addMemberRequestSchema = z.object({ userId: z.uuid(), roles: memberRolesSchema });
-export type AddMemberRequest = z.infer<typeof addMemberRequestSchema>;
+export const MAX_PEOPLE_PER_REQUEST = 100;
+
+export function eachPersonOnce(people: readonly { userId: string }[]): boolean {
+  return new Set(people.map((person) => person.userId)).size === people.length;
+}
+
+export const addMembersRequestSchema = z.object({
+  members: z
+    .array(z.object({ userId: z.uuid(), roles: memberRolesSchema }))
+    .min(1)
+    .max(MAX_PEOPLE_PER_REQUEST)
+    .refine(eachPersonOnce, { message: "List each person once" }),
+});
+export type AddMembersRequest = z.infer<typeof addMembersRequestSchema>;
 
 export const updateMemberRequestSchema = z.object({ roles: memberRolesSchema });
 export type UpdateMemberRequest = z.infer<typeof updateMemberRequestSchema>;
@@ -139,7 +151,7 @@ export type UpdateMemberResponse = z.infer<typeof updateMemberResponseSchema>;
 
 export const memberParamsSchema = z.object({ projectId: z.uuid(), userId: z.uuid() });
 
-export const memberCandidatesQuerySchema = z.object({ role: assignableRoleSchema });
+export const memberCandidatesQuerySchema = z.object({ role: assignableRoleSchema.optional() });
 
 export const memberCandidatesResponseSchema = z.object({ users: z.array(memberUserSchema) });
 export type MemberCandidatesResponse = z.infer<typeof memberCandidatesResponseSchema>;

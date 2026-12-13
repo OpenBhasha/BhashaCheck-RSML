@@ -1,9 +1,10 @@
-import type { MemberUser, Task } from "@bhashacheck/contracts";
+import type { MemberUser, Task, TaskPerson, TaskRole } from "@bhashacheck/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import Select from "react-select";
 import { EditorModal } from "@/app/(app)/tasks/[taskId]/editor/editorModal";
 import { errorMessage } from "@/components/forms";
+import { isComplete, PeopleRows, type PersonDraft } from "@/components/peopleRows";
 import { useToast } from "@/components/toasts";
 import { useApi } from "@/lib/api/context";
 import { taskViewersApi } from "@/lib/api/endpoints";
@@ -13,11 +14,21 @@ import { taskTitle } from "@/lib/taskText";
 
 type Option = { value: string; label: string; user: MemberUser };
 
+function toOption(user: MemberUser): Option {
+  return { value: user.id, label: `${user.name} (${user.email})`, user };
+}
+
+function toPerson({ user, access, roles }: PersonDraft): TaskPerson {
+  return access === "edit"
+    ? { userId: user.id, access, roles }
+    : { userId: user.id, access: "view" };
+}
+
 export function ShareTaskModal({ task, onClose }: { task: Task; onClose: () => void }) {
   const api = useApi();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [selected, setSelected] = useState<Option | null>(null);
+  const [drafts, setDrafts] = useState<PersonDraft[]>([]);
   const viewers = useQuery({
     queryKey: queryKeys.viewers(task.id),
     queryFn: () => taskViewersApi.list(api, task.id),
@@ -26,68 +37,109 @@ export function ShareTaskModal({ task, onClose }: { task: Task; onClose: () => v
     queryKey: queryKeys.viewerCandidates(task.id),
     queryFn: () => taskViewersApi.candidates(api, task.id),
   });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.viewers(task.id) });
   const add = useMutation({
-    mutationFn: (userId: string) => taskViewersApi.add(api, task.id, userId),
-    onSuccess: async ({ viewer }) => {
-      toast(`${viewer.user.name} can now view this task.`, "success");
-      setSelected(null);
-      await refresh();
+    mutationFn: (people: TaskPerson[]) => taskViewersApi.addPeople(api, task.id, people),
+    onSuccess: async (_result, people) => {
+      toast(people.length === 1 ? "Added 1 person." : `Added ${people.length} people.`, "success");
+      setDrafts([]);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.task(task.id) }),
+        queryClient.invalidateQueries({ queryKey: ["projects", task.projectId] }),
+      ]);
     },
     onError: (error) => toast(errorMessage(error), "error"),
   });
   const remove = useMutation({
     mutationFn: (userId: string) => taskViewersApi.remove(api, task.id, userId),
-    onSuccess: refresh,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.viewers(task.id) }),
     onError: (error) => toast(errorMessage(error), "error"),
   });
 
-  const options: Option[] = (candidates.data?.users ?? []).map((user) => ({
-    value: user.id,
-    label: `${user.name} (${user.email})`,
-    user,
-  }));
+  const holder = { annotator: task.assignee, reviewer: task.reviewer };
+  const locked = {
+    annotator: task.stage !== "transcription",
+    reviewer: task.status === "completed",
+  };
+  const takenByAnother = (person: PersonDraft, role: TaskRole) =>
+    drafts.some(
+      (other) =>
+        other.user.id !== person.user.id && other.access === "edit" && other.roles.includes(role),
+    );
+  const replaced = (person: PersonDraft) => {
+    if (person.access !== "edit") return null;
+    const names = person.roles.flatMap((role) => {
+      const current = holder[role];
+      return current && current.id !== person.user.id ? [`${current.name} as ${role}`] : [];
+    });
+    return names.length > 0 ? `Replaces ${names.join(" and ")}.` : null;
+  };
   const current = viewers.data?.viewers ?? [];
 
   return (
-    <EditorModal title={`Share “${taskTitle(task)}”`} onClose={onClose}>
+    <EditorModal title={`Share “${taskTitle(task)}”`} className="share-modal" onClose={onClose}>
       <p className="muted small">
-        Viewers can play the audio, read and download the transcript and see its history. They
-        can&apos;t change anything.
+        A task has one annotator and one reviewer, and any number of viewers. Viewers can play the
+        audio, read and download the transcript and see its history.
       </p>
-      <div className="add-member-row mb-3">
-        <Select<Option>
-          className="flex-grow-1"
-          aria-label="Person to share with"
-          placeholder="Search by name or email…"
-          options={options}
-          value={selected}
-          onChange={setSelected}
-          isLoading={candidates.isPending}
-          theme={selectTheme}
-          menuPosition="fixed"
-        />
+      <Select<Option, true>
+        isMulti
+        className="mb-2"
+        aria-label="People to add"
+        placeholder="Search by name or email…"
+        options={(candidates.data?.users ?? []).map(toOption)}
+        value={drafts.map((draft) => toOption(draft.user))}
+        onChange={(chosen) =>
+          setDrafts(
+            chosen.map(
+              ({ user }) =>
+                drafts.find((draft) => draft.user.id === user.id) ?? {
+                  user,
+                  access: "view",
+                  roles: [],
+                },
+            ),
+          )
+        }
+        closeMenuOnSelect={false}
+        isLoading={candidates.isPending}
+        theme={selectTheme}
+        menuPosition="fixed"
+      />
+      <PeopleRows
+        people={drafts}
+        choices={(user) => (user.role === "annotator" ? ["view", "edit"] : ["view"])}
+        roleDisabled={(person, role) => locked[role] || takenByAnother(person, role)}
+        note={replaced}
+        onChange={(next) =>
+          setDrafts(drafts.map((draft) => (draft.user.id === next.user.id ? next : draft)))
+        }
+      />
+      {drafts.length > 0 ? (
         <button
           type="button"
-          className="btn btn-primary btn-sm"
-          disabled={!selected || add.isPending}
-          onClick={() => selected && add.mutate(selected.value)}
+          className="btn btn-primary btn-sm mb-3"
+          disabled={add.isPending || !drafts.every(isComplete)}
+          onClick={() => add.mutate(drafts.map(toPerson))}
         >
-          Share
+          Add {drafts.length === 1 ? "1 person" : `${drafts.length} people`}
         </button>
+      ) : null}
+      <div className="small mb-2">
+        Annotator: {task.assignee?.name ?? "not assigned"} · Reviewer:{" "}
+        {task.reviewer?.name ?? "not assigned"}
       </div>
       {viewers.isError ? (
         <div className="alert alert-danger">{errorMessage(viewers.error)}</div>
       ) : null}
       {viewers.isSuccess && current.length === 0 ? (
-        <p className="muted small mb-0">Not shared with anyone yet.</p>
+        <p className="muted small mb-0">No viewers yet.</p>
       ) : null}
       <ul className="viewer-list">
         {current.map(({ user }) => (
           <li key={user.id}>
             <div>
               <div>{user.name}</div>
-              <div className="small muted">{user.email}</div>
+              <div className="small muted">{user.email} · View only</div>
             </div>
             <button
               type="button"

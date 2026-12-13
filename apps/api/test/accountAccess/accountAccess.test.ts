@@ -98,7 +98,9 @@ describe("password reset links", () => {
       createdBy: superAdmin.user.id,
     });
     const share = (taskId: string, userId: string) =>
-      post(ctx, `/tasks/${taskId}/viewers`, superAdmin.auth).send({ userId }).expect(201);
+      post(ctx, `/tasks/${taskId}/people`, superAdmin.auth)
+        .send({ people: [{ userId, access: "view" }] })
+        .expect(201);
 
     await share(mine.id, stranger.id);
     await post(ctx, `/users/${stranger.id}/password-reset`, admin.auth).expect(404);

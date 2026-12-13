@@ -27,7 +27,7 @@ export function projectRoutes({
   scoped.delete("/", requireRole("super_admin"), controller.remove);
   scoped.get("/members", requireManage, controller.members);
   scoped.get("/member-candidates", requireManage, controller.candidates);
-  scoped.post("/members", requireManage, controller.addMember);
+  scoped.post("/members", requireManage, controller.addMembers);
   scoped.patch("/members/:userId", requireManage, controller.updateMember);
   scoped.delete("/members/:userId", requireManage, controller.removeMember);
   for (const child of nested) scoped.use(child);

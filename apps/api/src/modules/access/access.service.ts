@@ -20,6 +20,7 @@ export type AccountReach = "all" | "some" | "none";
 export type AccessService = {
   adminReach: (adminId: string, userId: string) => Promise<AccountReach>;
   managedProjects: (userId: string) => Promise<string[]>;
+  viewsWholeProject: (projectId: string, userId: string) => Promise<boolean>;
   projectAccess: (projectId: string, user: PublicUser) => Promise<ProjectAccess | null>;
   taskAccess: (
     task: TaskWorkers & { id: string },
@@ -29,7 +30,8 @@ export type AccessService = {
 
 export function accessForMemberRoles(roles: readonly MemberRole[]): ProjectAccess {
   if (roles.includes("admin")) return "manage";
-  return roles.includes("annotator") ? "annotate" : "review";
+  if (roles.includes("annotator")) return "annotate";
+  return roles.includes("reviewer") ? "review" : "view";
 }
 
 export function isStageWorker(task: TaskWorkers, userId: string): boolean {
@@ -56,6 +58,8 @@ export function createAccessService({ db }: { db: Db }): AccessService {
 
   return {
     projectAccess,
+    viewsWholeProject: async (projectId, userId) =>
+      (await findMemberRoles(db, projectId, userId))?.includes("viewer") ?? false,
     managedProjects: async (userId) =>
       (await listRolesOfUser(db, userId))
         .filter((member) => member.roles.includes("admin"))
@@ -69,17 +73,19 @@ export function createAccessService({ db }: { db: Db }): AccessService {
       const run = new Set(
         mine.filter((member) => member.roles.includes("admin")).map((member) => member.projectId),
       );
-      const shared = theirs.filter((member) => run.has(member.projectId)).length;
-      if (shared === 0) return "none";
-      return shared === theirs.length && viewing.every((projectId) => run.has(projectId))
-        ? "all"
-        : "some";
+      const works = theirs.some(
+        (member) => run.has(member.projectId) && member.roles.some((role) => role !== "viewer"),
+      );
+      if (!works) return "none";
+      const elsewhere = [...theirs.map((member) => member.projectId), ...viewing];
+      return elsewhere.every((projectId) => run.has(projectId)) ? "all" : "some";
     },
     taskAccess: async (task, user) => {
       if (user.role === "super_admin") return "manage";
       const roles = await findMemberRoles(db, task.projectId, user.id);
       const level = roles ? accessForMemberRoles(roles) : null;
-      if (level === "manage" || (level && worksOn(task, user.id))) return level;
+      if (level === "manage" || (level && level !== "view" && worksOn(task, user.id))) return level;
+      if (roles?.includes("viewer")) return "view";
       return (await isTaskViewer(db, task.id, user.id)) ? "view" : null;
     },
   };
