@@ -4,7 +4,7 @@ import { ProgressView } from "@/components/progressView";
 
 export default function ProgressPage() {
   return (
-    <div className="page">
+    <div className="page page-wide">
       <div className="page-head">
         <div>
           <h2>Progress</h2>

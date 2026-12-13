@@ -860,7 +860,14 @@ main {
 }
 
 .settings-stack {
-  max-width: 560px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  align-items: start;
+  gap: 18px;
+}
+
+.settings-stack > .panel {
+  margin: 0;
 }
 
 .danger-panel {
@@ -2208,7 +2215,7 @@ kbd {
   min-width: 190px;
 }
 
-.page:has(.task-name-cell) {
+.page-wide {
   max-width: 1840px;
 }
 

@@ -24,7 +24,7 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
   if (query.isPending) return <LoadingScreen label="Loading project…" />;
   if (query.isError) {
     return (
-      <div className="page">
+      <div className="page page-wide">
         <div className="alert alert-danger">{errorMessage(query.error)}</div>
       </div>
     );
@@ -35,7 +35,7 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
   const { taskCounts } = project;
 
   return (
-    <div className="page">
+    <div className="page page-wide">
       <div className="page-head">
         <div>
           <Link href="/projects" className="small text-decoration-none">
