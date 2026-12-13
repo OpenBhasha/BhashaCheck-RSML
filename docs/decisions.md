@@ -212,6 +212,11 @@ Format for new entries:
 
 ## Decided
 
+### D-083 — Devices need a physical keyboard
+
+- Date: 2026-12-13 · Status: decided (owner: show a "Use a larger screen" notice on mobile devices; only devices with a physical keyboard are allowed); details proposed
+- Details (proposed): the web app gates every page, the public docs and reset links included. A device whose main pointer is a mouse or trackpad `(hover: hover) and (pointer: fine)` is allowed. Any other device sees the notice until it presses a letter, number or punctuation key; the notice has no text field, so no on-screen keyboard can send one. That is remembered for the browser tab. Browsers can't report a keyboard directly. The API is not restricted.
+
 ### D-082 — Viewing as another user is read only
 
 - Date: 2026-12-12 · Status: decided (owner: admins and super admins can view through a user's view; view only; project admins limited); details proposed
