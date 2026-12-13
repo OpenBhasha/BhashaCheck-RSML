@@ -38,6 +38,7 @@ import type { RowHandlers } from "./segmentRow";
 import { ShortcutsModal } from "./shortcutsModal";
 import { SpeakerModal } from "./speakerModal";
 import { SettingsDrawer } from "./settingsDrawer";
+import { SmallWindowNotice } from "./smallWindowNotice";
 import { TaskHeader } from "./taskHeader";
 import { TranscriptSetup } from "./transcriptSetup";
 import { useAutosave } from "./useAutosave";
@@ -358,6 +359,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       className="task-editor"
       style={{ "--rsml-font-size": `${preferences.fontSize}px` } as CSSProperties}
     >
+      <SmallWindowNotice projectId={project.id} />
       <TaskHeader
         detail={detail}
         userId={userId}

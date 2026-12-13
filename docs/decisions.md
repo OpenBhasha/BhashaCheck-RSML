@@ -212,6 +212,12 @@ Format for new entries:
 
 ## Decided
 
+### D-084 — The editor needs a big enough window
+
+- Date: 2026-12-13 · Status: decided (owner: show the notice where the bars cover the text boxes); breakpoints proposed
+- Context: the headers, waveform and footer take about 370–590px depending on width, and the segment list gets what is left. At 1280×500 or 480×800 no text box is visible.
+- Details (proposed): on the task editor only, a "Use a larger screen" notice covers the page when the window is narrower than 768px, shorter than 600px, or both narrower than 1024px and shorter than 700px (CSS pixels, so zoom counts). At the limit this leaves about one to three lines of text, fewest just above 768px wide. The editor stays loaded underneath, so making the window bigger returns to the same place.
+
 ### D-083 — Devices need a physical keyboard
 
 - Date: 2026-12-13 · Status: decided (owner: show a "Use a larger screen" notice on mobile devices; only devices with a physical keyboard are allowed); details proposed
