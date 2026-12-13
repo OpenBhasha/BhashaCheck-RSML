@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { projectAccessSchema, tagOverridesSchema } from "./projects";
+import { projectAccessSchema, tagOverridesSchema, tagDefaultsSchema } from "./projects";
 import { segmentSchema } from "./segments";
 import { speakerSchema } from "./speakers";
 import { importSummarySchema, transcriptFileSchema } from "./transcripts";
@@ -101,7 +101,9 @@ export const taskDetailResponseSchema = z.object({
     access: projectAccessSchema,
     defaultCodeMixLanguage: z.string().nullable(),
     tagOverrides: tagOverridesSchema,
+    ...tagDefaultsSchema.shape,
   }),
+  defaults: tagDefaultsSchema,
   audio: audioAccessSchema,
   speakers: z.array(speakerSchema),
   segments: z.array(segmentSchema),

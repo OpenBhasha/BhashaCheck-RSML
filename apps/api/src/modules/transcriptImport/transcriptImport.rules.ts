@@ -7,6 +7,9 @@ import {
   SPEAKER_GENDERS,
   type Speaker,
   type SpeakerGender,
+  TAG_DEFAULT_KEYS,
+  type TagDefaults,
+  type UpdateTaskDefaultsRequest,
 } from "@bhashacheck/contracts";
 import {
   type ParsedConfig,
@@ -105,6 +108,31 @@ export function statedCodeMixLanguage(config: ParsedConfig): StatedLanguage | nu
   if (config.defaultCodeMixLanguage === undefined) return { stated: false };
   const language = languageOf(config.defaultCodeMixLanguage);
   return language === undefined ? null : { stated: true, language };
+}
+
+const DEFAULT_LABELS = {
+  defaultDialect: "dialect",
+  defaultAccent: "accent",
+  defaultDomain: "domain",
+} as const;
+
+export function statedTagDefaults(
+  config: ParsedConfig,
+  project: TagDefaults,
+  warnings: string[],
+): UpdateTaskDefaultsRequest {
+  const patch: UpdateTaskDefaultsRequest = {};
+  for (const key of TAG_DEFAULT_KEYS) {
+    const stated = config[key];
+    if (!stated) continue;
+    const code = languageCodeSchema.safeParse(stated);
+    if (!code.success) {
+      warnings.push(`The file's default ${DEFAULT_LABELS[key]} isn't a valid code, skipped`);
+      continue;
+    }
+    patch[key] = code.data === project[key] ? null : code.data;
+  }
+  return patch;
 }
 
 export function statedMetadata(config: ParsedConfig | null): Record<string, string> | null {

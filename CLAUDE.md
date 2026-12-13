@@ -259,6 +259,6 @@ Workspace packages export TypeScript source (`"exports": "./src/index.ts"`). The
 
 - Edit `../BhashaCheck-Lite/` or anything outside this repo without being asked.
 - Add a dependency, change a contract, or change the schema without the owner's decision.
-- Use workarounds: hidden DOM annotators, private library APIs, monkey-patching, `@ts-ignore`, disabling lint rules inline.
+- Use workarounds: hidden DOM annotators, private library APIs, monkey-patching (the one approved exception is the autocomplete override, D-086), `@ts-ignore`, disabling lint rules inline.
 - Weaken a test to make it pass, or claim checks passed without running them.
 - Introduce scaling machinery (queues, Redis, caches, extra services). v1 is one API process + PostgreSQL + S3-compatible storage.

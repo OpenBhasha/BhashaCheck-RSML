@@ -5,7 +5,33 @@ export type RsmlIssue = { start: number; end: number; message: string };
 
 type RsmlIssues = { errors: RsmlIssue[]; warnings: RsmlIssue[] };
 
+export type RsmlCompletionApply = (
+  view: {
+    state: { doc: { length: number; sliceString: (from: number, to: number) => string } };
+    dispatch: (spec: {
+      changes: { from: number; to: number; insert: string };
+      selection: { anchor: number };
+      userEvent: string;
+    }) => void;
+  },
+  completion: unknown,
+  from: number,
+  to: number,
+) => void;
+
+type RsmlCompletion = {
+  label: string;
+  detail?: string;
+  apply: RsmlCompletionApply;
+  boost?: number;
+};
+
+type RsmlCompleter = (context: {
+  matchBefore: (pattern: RegExp) => { text: string } | null;
+}) => { from: number; options: RsmlCompletion[] } | null;
+
 export type RsmlAnnotator = {
+  _cmComplete?: RsmlCompleter;
   destroy: () => void;
   setValue: (value: string) => void;
   getValue: () => string;

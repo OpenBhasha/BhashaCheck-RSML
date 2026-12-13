@@ -1,3 +1,5 @@
+import { TAG_DEFAULT_KEYS, type TagDefaultKey } from "@bhashacheck/contracts";
+import { tagDefaultsOf } from "../../lib/tagDefaults";
 import type {
   AddMemberRequest,
   AssignableRole,
@@ -40,7 +42,10 @@ export type ProjectScope = { project: ProjectRow; access: ProjectAccess };
 
 export type ProjectView = ProjectWithCounts & { access: ProjectAccess };
 
-export type EditorSettings = Pick<ProjectRow, "defaultCodeMixLanguage" | "tagOverrides">;
+export type EditorSettings = Pick<
+  ProjectRow,
+  "defaultCodeMixLanguage" | "tagOverrides" | TagDefaultKey
+>;
 
 export type ProjectsService = {
   list: (user: PublicUser) => Promise<ProjectView[]>;
@@ -154,6 +159,7 @@ export function createProjectsService({
       return {
         defaultCodeMixLanguage: project.defaultCodeMixLanguage,
         tagOverrides: project.tagOverrides,
+        ...tagDefaultsOf(project),
       };
     },
 
@@ -178,6 +184,9 @@ export function createProjectsService({
       if (patch.description !== undefined) changes.description = patch.description;
       if (patch.defaultCodeMixLanguage !== undefined) {
         changes.defaultCodeMixLanguage = patch.defaultCodeMixLanguage;
+      }
+      for (const key of TAG_DEFAULT_KEYS) {
+        if (patch[key] !== undefined) changes[key] = patch[key];
       }
       await updateProject(db, scope.project.id, changes);
       return view(scope.project.id, actor);

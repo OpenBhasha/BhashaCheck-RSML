@@ -1,3 +1,4 @@
+import type { TagDefaultKey } from "@bhashacheck/contracts";
 import type { AssignableRole, MemberRole, TaskCounts } from "@bhashacheck/contracts";
 import { and, asc, desc, eq, getTableColumns, notExists, or, type SQL, sql } from "drizzle-orm";
 import type { Executor } from "../../db/client";
@@ -7,7 +8,7 @@ import { projectMembers, projects, tasks, users } from "../../db/schema";
 export type ProjectRow = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 export type ProjectPatch = Partial<
-  Pick<NewProject, "name" | "description" | "defaultCodeMixLanguage">
+  Pick<NewProject, "name" | "description" | "defaultCodeMixLanguage" | TagDefaultKey>
 >;
 export type ProjectWithCounts = ProjectRow & { taskCounts: TaskCounts };
 export type MemberProject = ProjectWithCounts & { memberRoles: MemberRole[] };

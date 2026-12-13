@@ -5,6 +5,7 @@ import {
   type Project,
   projectDescriptionSchema,
   projectNameSchema,
+  type TagDefaults,
 } from "@bhashacheck/contracts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,12 +15,14 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { errorMessage, Field, FormAlert, inputClass } from "@/components/forms";
 import { LoadingScreen } from "@/components/navigation";
+import { TagDefaultSelects } from "@/components/tagDefaultSelects";
 import { TagSetsPanel } from "@/components/tagSetsPanel";
 import { useToast } from "@/components/toasts";
 import { useApi } from "@/lib/api/context";
 import { projectsApi } from "@/lib/api/endpoints";
-import { queryKeys, useProject } from "@/lib/queries";
+import { queryKeys, useProject, useTagSets } from "@/lib/queries";
 import { useSession } from "@/lib/session";
+import { overridesFrom } from "@/lib/tagSets";
 
 const detailsSchema = z.object({ name: projectNameSchema, description: projectDescriptionSchema });
 const languageSchema = z.object({
@@ -125,6 +128,39 @@ function LanguageForm({ project }: { project: Project }) {
   );
 }
 
+function TagDefaultsPanel({ project }: { project: Project }) {
+  const api = useApi();
+  const toast = useToast();
+  const refresh = useRefreshProject(project.id);
+  const tagSets = useTagSets(project.id);
+
+  async function save(patch: Partial<TagDefaults>): Promise<void> {
+    try {
+      await projectsApi.update(api, project.id, patch);
+      await refresh();
+      toast("Default saved.", "success");
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    }
+  }
+
+  return (
+    <section className="panel">
+      <h3>Tag defaults</h3>
+      <p className="muted small">
+        Suggested first when tagging, in every task that doesn&apos;t set its own. Codes come from
+        the RSML tags.
+      </p>
+      <TagDefaultSelects
+        value={project}
+        tagOverrides={overridesFrom(tagSets.data?.tagSets ?? [])}
+        disabled={!tagSets.data}
+        onChange={(patch) => void save(patch)}
+      />
+    </section>
+  );
+}
+
 function DangerZone({ project }: { project: Project }) {
   const api = useApi();
   const router = useRouter();
@@ -182,6 +218,7 @@ export default function ProjectSettingsPage() {
     <div className="settings-stack">
       {isSuperAdmin ? <DetailsForm project={project} /> : null}
       <LanguageForm project={project} />
+      <TagDefaultsPanel project={project} />
       <section className="panel">
         <h3>RSML tags</h3>
         <p className="muted small">

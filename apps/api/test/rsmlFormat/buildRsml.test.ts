@@ -46,6 +46,9 @@ describe("buildRsml", () => {
       {
         versions: { bhashacheck: "0.1.0", rsml: "3.4.0" },
         defaultCodeMixLanguage: "en",
+        defaultDialect: null,
+        defaultAccent: null,
+        defaultDomain: null,
         speakers: [
           { id: 1, gender: "female", language: "te" },
           { id: 2, gender: "male", language: null },
@@ -66,6 +69,9 @@ describe("annotation credits", () => {
   const config = {
     versions: { bhashacheck: "0.1.0", rsml: "3.5.0" },
     defaultCodeMixLanguage: null,
+    defaultDialect: null,
+    defaultAccent: null,
+    defaultDomain: null,
     speakers: [],
     tagSets: {},
   };

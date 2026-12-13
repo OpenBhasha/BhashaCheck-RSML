@@ -1,6 +1,6 @@
 # BhashaCheck API
 
-REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 68 operations with request and response schemas).
+REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 69 operations with request and response schemas).
 
 - **Base URL:** `http://localhost:4000/api/v1` locally.
 - **Format:** JSON in and out, camelCase fields, UUID ids (speaker ids are small integers). Times inside audio are integer milliseconds; timestamps are ISO 8601.
@@ -226,14 +226,15 @@ All of these need Worker. A completed task returns 409. The worker's first edit 
 
 ### History and import
 
-| Method | Path                                             | Who                                  | Notes                                    |
-| ------ | ------------------------------------------------ | ------------------------------------ | ---------------------------------------- |
-| GET    | `/tasks/{taskId}/revisions?cursor=`              | Viewer                               | 50 per page, `nextCursor`                |
-| GET    | `/tasks/{taskId}/segments/{segmentId}/revisions` | Viewer                               |                                          |
-| GET    | `/tasks/{taskId}/versions`                       | Viewer                               | RSML versions; saves pending edits first |
-| GET    | `/tasks/{taskId}/versions/{number}`              | Viewer                               | `{version, download: {url, expiresAt}}`  |
-| POST   | `/tasks/{taskId}/transcript-import`              | Admin, or annotator in transcription | `{text, fileName?, replaceExisting}`     |
-| GET    | `/tasks/{taskId}/export`                         | Viewer                               | Current transcript, `.rsml` attachment   |
+| Method | Path                                             | Who                                  | Notes                                                                                                         |
+| ------ | ------------------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| GET    | `/tasks/{taskId}/revisions?cursor=`              | Viewer                               | 50 per page, `nextCursor`                                                                                     |
+| GET    | `/tasks/{taskId}/segments/{segmentId}/revisions` | Viewer                               |                                                                                                               |
+| GET    | `/tasks/{taskId}/versions`                       | Viewer                               | RSML versions; saves pending edits first                                                                      |
+| GET    | `/tasks/{taskId}/versions/{number}`              | Viewer                               | `{version, download: {url, expiresAt}}`                                                                       |
+| POST   | `/tasks/{taskId}/transcript-import`              | Admin, or annotator in transcription | `{text, fileName?, replaceExisting}`                                                                          |
+| PATCH  | `/tasks/{taskId}/defaults`                       | Worker                               | `defaultDialect`, `defaultAccent`, `defaultDomain` (a code or `null` for the project's); returns `{defaults}` |
+| GET    | `/tasks/{taskId}/export`                         | Viewer                               | Current transcript, `.rsml` attachment                                                                        |
 
 ### Progress
 

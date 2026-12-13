@@ -1,19 +1,24 @@
 import type { Preferences, TagOverrides } from "@bhashacheck/contracts";
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { loadAnnotator, type RsmlAnnotator } from "@/lib/rsml";
-import { vocabularyOf } from "@/lib/tagSets";
+import { type CompletionPreferences, preferDefaults } from "@/lib/rsmlDefaults";
+import { accentsOf, vocabularyOf } from "@/lib/tagSets";
 
 export type RsmlSettings = {
   tagOverrides: TagOverrides;
   renderMode: Preferences["renderMode"];
   hideDisfluencies: boolean;
+  preferred: Omit<CompletionPreferences, "accents">;
 };
 
 function setSwitch(toggle: HTMLInputElement | null, on: boolean): void {
   if (toggle && toggle.checked !== on) toggle.click();
 }
 
-function applyDisplay(output: HTMLElement, { renderMode, hideDisfluencies }: RsmlSettings): void {
+function applyDisplay(
+  output: HTMLElement,
+  { renderMode, hideDisfluencies }: Pick<RsmlSettings, "renderMode" | "hideDisfluencies">,
+): void {
   const toolbar = output.querySelector(".rsml-toolbar");
   setSwitch(
     toolbar?.querySelector<HTMLInputElement>(".form-check-input") ?? null,
@@ -79,6 +84,10 @@ export function useRsmlEditor({
         output,
         disableCodeMirror: readOnly,
       });
+      preferDefaults(annotatorRef.current, () => {
+        const latest = readSetup().settings;
+        return { ...latest.preferred, accents: accentsOf(latest.tagOverrides) };
+      });
       applyDisplay(output, readSetup().settings);
       rendered.observe(output, { childList: true });
     });
@@ -102,6 +111,6 @@ export function useRsmlEditor({
 
   useEffect(() => {
     const output = outputRef.current;
-    if (output) applyDisplay(output, { tagOverrides, renderMode, hideDisfluencies });
+    if (output) applyDisplay(output, { renderMode, hideDisfluencies });
   }, [outputRef, tagOverrides, renderMode, hideDisfluencies]);
 }

@@ -1,3 +1,4 @@
+import type { UpdateTaskDefaultsRequest } from "@bhashacheck/contracts";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type {
@@ -91,6 +92,11 @@ export type TasksService = {
   prepare: (projectId: string, actor: PublicUser, input: TaskSource) => Promise<PreparedTask>;
   insert: (executor: Executor, prepared: PreparedTask) => Promise<LockedTask>;
   setMetadata: (executor: Executor, taskId: string, metadata: TaskMetadata) => Promise<void>;
+  setDefaults: (
+    executor: Executor,
+    taskId: string,
+    patch: UpdateTaskDefaultsRequest,
+  ) => Promise<void>;
   restoreMetadata: (executor: Executor, taskId: string, metadata: TaskMetadata) => Promise<void>;
   draftText: (executor: Executor, taskId: string) => Promise<string | null>;
   setDraftText: (executor: Executor, taskId: string, draftText: string) => Promise<void>;
@@ -292,6 +298,10 @@ export function createTasksService({
         pendingEditorRole: null,
         pendingEditAt: null,
       };
+    },
+
+    setDefaults: async (executor, taskId, patch) => {
+      await updateTask(executor, taskId, patch);
     },
 
     setMetadata: async (executor, taskId, metadata) => {

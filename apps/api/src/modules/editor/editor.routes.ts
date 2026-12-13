@@ -8,5 +8,6 @@ export function editorRoutes({ editor }: { editor: EditorService }): Router {
   router.get("/", controller.get);
   router.get("/audio", controller.audio);
   router.get("/export", controller.exportTranscript);
+  router.patch("/defaults", controller.setDefaults);
   return router;
 }

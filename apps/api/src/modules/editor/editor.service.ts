@@ -1,3 +1,5 @@
+import type { TagDefaults, UpdateTaskDefaultsRequest } from "@bhashacheck/contracts";
+import { tagDefaultsOf } from "../../lib/tagDefaults";
 import type { EditorSettings, ProjectsService } from "../projects/projects.service";
 import type { SegmentRow } from "../segments/segments.repository";
 import type { SegmentsService } from "../segments/segments.service";
@@ -22,6 +24,11 @@ export type EditorService = {
     options: { readOnly: boolean },
   ) => Promise<TaskWorkspace>;
   audio: (scope: TaskScope) => Promise<AudioLinks>;
+  setDefaults: (
+    scope: TaskScope,
+    user: PublicUser,
+    patch: UpdateTaskDefaultsRequest,
+  ) => Promise<TagDefaults>;
   exportTranscript: (scope: TaskScope) => Promise<TranscriptFile>;
 };
 
@@ -58,6 +65,11 @@ export function createEditorService({
     },
 
     audio: (scope) => tasks.audioLinks(scope.task),
+
+    setDefaults: async (scope, user, patch) => {
+      await tasks.edit(scope, user, (tx, locked) => tasks.setDefaults(tx, locked.id, patch));
+      return tagDefaultsOf(await tasks.get(scope.task.id));
+    },
 
     exportTranscript: async ({ task }) => {
       const [settings, speakerRows, segmentRows] = await Promise.all([

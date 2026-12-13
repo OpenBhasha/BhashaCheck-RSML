@@ -35,6 +35,7 @@ import {
   restoredMetadata,
   segmentDrafts,
   statedCodeMixLanguage,
+  statedTagDefaults,
   statedMetadata,
 } from "./transcriptImport.rules";
 
@@ -180,6 +181,10 @@ export function createTranscriptImportService({
       policy,
       warnings,
     );
+    if (config) {
+      const defaults = statedTagDefaults(config, settings, warnings);
+      if (Object.keys(defaults).length > 0) await tasks.setDefaults(tx, task.id, defaults);
+    }
     const imported = await segments.list(task.id, tx);
     return {
       segmentsImported: inserted,

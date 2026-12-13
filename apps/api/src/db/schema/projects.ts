@@ -22,6 +22,9 @@ export const projects = pgTable(
     name: text().notNull(),
     description: text().notNull().default(""),
     defaultCodeMixLanguage: text(),
+    defaultDialect: text(),
+    defaultAccent: text(),
+    defaultDomain: text(),
     tagOverrides: jsonb().$type<TagOverrides>().notNull().default({}),
     createdBy: uuid()
       .notNull()

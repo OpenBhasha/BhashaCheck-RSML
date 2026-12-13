@@ -3,8 +3,12 @@ import {
   DEFAULT_SPEAKER_ID,
   RSML_VERSION,
   type Speaker,
+  type TagDefaults,
+  type TagOverrides,
+  type UpdateTaskDefaultsRequest,
 } from "@bhashacheck/contracts";
 import { useEffect } from "react";
+import { TagDefaultSelects } from "@/components/tagDefaultSelects";
 import { TagSetsPanel } from "@/components/tagSetsPanel";
 import { speakerLabel } from "./labels";
 import { ImportButton } from "./transcriptSetup";
@@ -14,6 +18,10 @@ export function SettingsDrawer({
   projectId,
   canEditTags,
   speakers,
+  defaults,
+  projectDefaults,
+  tagOverrides,
+  onDefaults,
   readOnly,
   importer,
   onInsights,
@@ -26,6 +34,10 @@ export function SettingsDrawer({
   projectId: string;
   canEditTags: boolean;
   speakers: readonly Speaker[];
+  defaults: TagDefaults;
+  projectDefaults: TagDefaults;
+  tagOverrides: TagOverrides;
+  onDefaults: (patch: UpdateTaskDefaultsRequest) => void;
   readOnly: boolean;
   importer: TranscriptImport | null;
   onInsights: () => void;
@@ -61,6 +73,20 @@ export function SettingsDrawer({
               <ImportButton importer={importer} />
             </section>
           ) : null}
+          <section>
+            <h4>Tag defaults</h4>
+            <p className="muted small">
+              For this task. The chosen code is suggested first when tagging. Codes come from the
+              RSML tags below.
+            </p>
+            <TagDefaultSelects
+              value={defaults}
+              inherited={projectDefaults}
+              tagOverrides={tagOverrides}
+              disabled={readOnly}
+              onChange={onDefaults}
+            />
+          </section>
           <section>
             <h4>RSML tags</h4>
             <p className="muted small">

@@ -24,6 +24,9 @@ describe("parseTranscript", () => {
       {
         versions: config.versions,
         defaultCodeMixLanguage: config.defaultCodeMixLanguage ?? null,
+        defaultDialect: config.defaultDialect ?? null,
+        defaultAccent: config.defaultAccent ?? null,
+        defaultDomain: config.defaultDomain ?? null,
         speakers: config.speakers,
         tagSets: config.tagSets,
       },

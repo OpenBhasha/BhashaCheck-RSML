@@ -6,6 +6,7 @@ import {
   type Segment,
   type Speaker,
   type TaskDetailResponse,
+  type UpdateTaskDefaultsRequest,
 } from "@bhashacheck/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -89,7 +90,7 @@ function segmentAt(segments: readonly Segment[], timeMs: number): Segment | unde
 }
 
 export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; userId: string }) {
-  const { task, segments, speakers, project } = detail;
+  const { task, segments, speakers, project, defaults } = detail;
   const readOnly = !detail.canEdit;
   const canImport = !readOnly && (project.access === "manage" || task.stage === "transcription");
   const durationMs = task.audio.durationMs;
@@ -252,8 +253,14 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       tagOverrides: project.tagOverrides,
       renderMode: preferences.renderMode,
       hideDisfluencies: preferences.hideDisfluencies,
+      preferred: {
+        language: project.defaultCodeMixLanguage,
+        dialect: defaults.defaultDialect ?? project.defaultDialect,
+        accent: defaults.defaultAccent ?? project.defaultAccent,
+        domain: defaults.defaultDomain ?? project.defaultDomain,
+      },
     }),
-    [project.tagOverrides, preferences.renderMode, preferences.hideDisfluencies],
+    [project, defaults, preferences.renderMode, preferences.hideDisfluencies],
   );
 
   function addFirstSegment(): void {
@@ -333,6 +340,17 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
     },
     modal !== null,
   );
+
+  async function saveDefaults(patch: UpdateTaskDefaultsRequest): Promise<void> {
+    try {
+      await tasksApi.updateDefaults(api, task.id, patch);
+      queryClient.setQueryData<TaskDetailResponse>(queryKeys.task(task.id), (current) =>
+        current ? { ...current, defaults: { ...current.defaults, ...patch } } : current,
+      );
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    }
+  }
 
   async function saveMetadata(metadata: Record<string, string>): Promise<boolean> {
     try {
@@ -450,6 +468,10 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
           projectId={project.id}
           canEditTags={project.access === "manage"}
           speakers={speakers}
+          defaults={defaults}
+          projectDefaults={project}
+          tagOverrides={project.tagOverrides}
+          onDefaults={(patch) => void saveDefaults(patch)}
           readOnly={readOnly}
           importer={canImport ? importer : null}
           onInsights={() => setModal({ kind: "insights" })}

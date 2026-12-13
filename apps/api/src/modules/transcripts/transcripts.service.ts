@@ -1,3 +1,4 @@
+import { effectiveTagDefaults } from "../../lib/tagDefaults";
 import { createHash, randomUUID } from "node:crypto";
 import {
   BHASHACHECK_VERSION,
@@ -169,6 +170,7 @@ export function createTranscriptsService({
     return {
       versions: { bhashacheck: BHASHACHECK_VERSION, rsml: RSML_VERSION },
       defaultCodeMixLanguage: settings.defaultCodeMixLanguage,
+      ...effectiveTagDefaults(task, settings),
       speakers,
       tagSets: tagSets.forTranscript(settings.tagOverrides),
       annotation: creditsFor(task, stage),

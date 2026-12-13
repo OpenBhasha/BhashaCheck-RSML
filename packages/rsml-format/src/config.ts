@@ -21,6 +21,9 @@ export type RsmlVersion = {
 export type RsmlConfig = {
   versions: { bhashacheck: string; rsml: string };
   defaultCodeMixLanguage: string | null;
+  defaultDialect: string | null;
+  defaultAccent: string | null;
+  defaultDomain: string | null;
   speakers: readonly RsmlSpeaker[];
   tagSets: Readonly<Record<string, TagSet>>;
   annotation?: RsmlAnnotation;
@@ -34,6 +37,10 @@ function oneLine(value: string): string {
 
 function keyValue(key: string | number, value: string): string {
   return value ? `${key} = ${value}` : `${key} =`;
+}
+
+function optionalLine(key: string, value: string | null): string[] {
+  return value ? [keyValue(key, value)] : [];
 }
 
 type TagValues = readonly string[] | Readonly<Record<string, string>>;
@@ -57,6 +64,9 @@ function speakerLine(speaker: RsmlSpeaker): string {
 export type ParsedConfig = {
   versions?: { bhashacheck: string; rsml: string };
   defaultCodeMixLanguage?: string | null;
+  defaultDialect?: string | null;
+  defaultAccent?: string | null;
+  defaultDomain?: string | null;
   speakers?: RsmlSpeaker[];
   metadata?: Record<string, string>;
   tagSets: Record<string, TagSet>;
@@ -133,6 +143,9 @@ export function parseConfig(text: string): ParsedConfig {
       if (key === "default_code_mixing_language" || key === "default_language") {
         config.defaultCodeMixLanguage = value || null;
       }
+      if (key === "default_dialect") config.defaultDialect = value || null;
+      if (key === "default_accent") config.defaultAccent = value || null;
+      if (key === "default_domain") config.defaultDomain = value || null;
     } else if (section === "speakers") {
       const speaker = speakerFrom(key, value);
       if (speaker && !config.speakers?.some((known) => known.id === speaker.id)) {
@@ -192,6 +205,9 @@ export function configToLines(config: RsmlConfig): string[] {
     "",
     "[settings]",
     keyValue("default_code_mixing_language", config.defaultCodeMixLanguage ?? ""),
+    ...optionalLine("default_dialect", config.defaultDialect),
+    ...optionalLine("default_accent", config.defaultAccent),
+    ...optionalLine("default_domain", config.defaultDomain),
     "",
     "[speakers]",
     ...config.speakers.map(speakerLine),

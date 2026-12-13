@@ -49,6 +49,9 @@ describe("task upload", () => {
       name: project.name,
       access: "manage",
       defaultCodeMixLanguage: null,
+      defaultDialect: null,
+      defaultAccent: null,
+      defaultDomain: null,
       tagOverrides: {},
     });
 

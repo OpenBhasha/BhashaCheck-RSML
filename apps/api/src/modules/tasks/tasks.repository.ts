@@ -1,3 +1,4 @@
+import type { TagDefaultKey } from "@bhashacheck/contracts";
 import type { Task, TaskStage, TaskStatus } from "@bhashacheck/contracts";
 import { and, asc, eq, getTableColumns, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -11,6 +12,7 @@ export type TaskPatch = Partial<
   Pick<
     NewTask,
     | "name"
+    | TagDefaultKey
     | "stage"
     | "status"
     | "assigneeId"

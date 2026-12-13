@@ -212,6 +212,14 @@ Format for new entries:
 
 ## Decided
 
+### D-086 — Default dialect, accent and domain, per project and task
+
+- Date: 2026-12-13 · Status: decided (owner: as in editor.richspeech.org; task with project fallback; set by whoever can edit the task)
+- Context: defaults are suggested first when tagging. rsml 3.5.1 has no public option for that; editor.richspeech.org replaces the annotator's private `_cmComplete`.
+- Options: copy that override (chosen), or add a public option to rsml and wait for a release.
+- Decision: `projects` and `tasks` gain nullable `default_dialect`, `default_accent`, `default_domain`; a task's `null` means the project's. `PATCH /tasks/:taskId/defaults` sets a task's. `apps/web/src/lib/rsmlDefaults.ts` overrides `_cmComplete`, an exception to the no-private-API rule, which also restores accent suggestions and makes the project's code-mixing default work. The RSML file's `[settings]` carries the effective values, only when set; importing a file sets the task's.
+- Consequences: an rsml upgrade can break the override silently (suggestions fall back to rsml's order), so check autocomplete when upgrading. Replaces the omission noted in D-069.
+
 ### D-085 — Progress per person
 
 - Date: 2026-12-13 · Status: decided (owner: a Progress menu item and project tab; active time, segments, audio, speech and task counts; a period picker and day, week or month grouping; project admins limited to their own projects; others see only themselves); details proposed

@@ -1,14 +1,24 @@
-import type { AudioAccess, AudioAccessResponse, TaskDetailResponse } from "@bhashacheck/contracts";
+import {
+  type AudioAccess,
+  type AudioAccessResponse,
+  type TaskDefaultsResponse,
+  type TaskDetailResponse,
+  updateTaskDefaultsRequestSchema,
+} from "@bhashacheck/contracts";
 import type { RequestHandler } from "express";
 import { authUser, isViewing } from "../../http/middleware/auth";
 import { taskScope } from "../../http/middleware/scope";
+import { tagDefaultsOf } from "../../lib/tagDefaults";
 import { toSegmentDto } from "../segments/segments.dto";
 import { toSpeakerDto } from "../speakers/speakers.dto";
 import { toTaskDto } from "../tasks/tasks.dto";
 import type { AudioLinks } from "../tasks/tasks.service";
 import type { EditorService } from "./editor.service";
 
-export type EditorController = Record<"get" | "audio" | "exportTranscript", RequestHandler>;
+export type EditorController = Record<
+  "get" | "audio" | "exportTranscript" | "setDefaults",
+  RequestHandler
+>;
 
 function toAudioDto({ audio, peaks }: AudioLinks): AudioAccess {
   return {
@@ -33,11 +43,21 @@ export function createEditorController(editor: EditorService): EditorController 
           access: workspace.access,
           defaultCodeMixLanguage: workspace.settings.defaultCodeMixLanguage,
           tagOverrides: workspace.settings.tagOverrides,
+          ...tagDefaultsOf(workspace.settings),
         },
+        defaults: tagDefaultsOf(task),
         audio: toAudioDto(workspace.audio),
         speakers: workspace.speakers.map(toSpeakerDto),
         segments: workspace.segments.map(toSegmentDto),
         canEdit: workspace.canEdit,
+      };
+      res.json(body);
+    },
+
+    setDefaults: async (req, res) => {
+      const patch = updateTaskDefaultsRequestSchema.parse(req.body);
+      const body: TaskDefaultsResponse = {
+        defaults: await editor.setDefaults(taskScope(req), authUser(req), patch),
       };
       res.json(body);
     },

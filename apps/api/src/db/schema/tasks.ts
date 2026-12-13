@@ -43,6 +43,9 @@ export const tasks = pgTable(
     nextSpeakerId: integer().notNull().default(1),
     metadata: json().$type<Record<string, string>>().notNull().default({}),
     draftText: text(),
+    defaultDialect: text(),
+    defaultAccent: text(),
+    defaultDomain: text(),
     createdBy: uuid()
       .notNull()
       .references(() => users.id),

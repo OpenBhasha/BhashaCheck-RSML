@@ -48,6 +48,8 @@ import {
   transcriptImportResponseSchema,
   taskUploadResponseSchema,
   type UpdateProjectRequest,
+  type UpdateTaskDefaultsRequest,
+  taskDefaultsResponseSchema,
   type UpdateSegmentRequest,
   type UpdateSpeakerRequest,
   type UserStatus,
@@ -161,6 +163,11 @@ export const tasksApi = {
     api.request("PATCH", `/tasks/${taskId}`, { body: { name }, schema: taskResponseSchema }),
   updateMetadata: (api: ApiClient, taskId: string, input: UpdateTaskMetadataRequest) =>
     api.request("PUT", `/tasks/${taskId}/metadata`, { body: input, schema: taskResponseSchema }),
+  updateDefaults: (api: ApiClient, taskId: string, patch: UpdateTaskDefaultsRequest) =>
+    api.request("PATCH", `/tasks/${taskId}/defaults`, {
+      body: patch,
+      schema: taskDefaultsResponseSchema,
+    }),
   remove: (api: ApiClient, taskId: string) => api.send("DELETE", `/tasks/${taskId}`),
   assign: (api: ApiClient, taskId: string, userId: string | null) =>
     api.request("POST", `/tasks/${taskId}/assign`, {

@@ -22,6 +22,34 @@ export const languageCodeSchema = z
   .max(32)
   .regex(/^[\w-]+$/, "Use letters, digits, - and _ only");
 
+export const TAG_DEFAULT_KEYS = ["defaultDialect", "defaultAccent", "defaultDomain"] as const;
+export type TagDefaultKey = (typeof TAG_DEFAULT_KEYS)[number];
+
+export const tagDefaultsSchema = z.object({
+  defaultDialect: z.string().nullable(),
+  defaultAccent: z.string().nullable(),
+  defaultDomain: z.string().nullable(),
+});
+export type TagDefaults = z.infer<typeof tagDefaultsSchema>;
+
+const tagDefaultsPatch = {
+  defaultDialect: languageCodeSchema.nullable().optional(),
+  defaultAccent: languageCodeSchema.nullable().optional(),
+  defaultDomain: languageCodeSchema.nullable().optional(),
+};
+
+function changesSomething(patch: Record<string, unknown>): boolean {
+  return Object.values(patch).some((value) => value !== undefined);
+}
+
+export const updateTaskDefaultsRequestSchema = z
+  .object(tagDefaultsPatch)
+  .refine(changesSomething, { message: "Change at least one field" });
+export type UpdateTaskDefaultsRequest = z.infer<typeof updateTaskDefaultsRequestSchema>;
+
+export const taskDefaultsResponseSchema = z.object({ defaults: tagDefaultsSchema });
+export type TaskDefaultsResponse = z.infer<typeof taskDefaultsResponseSchema>;
+
 export const tagOverridesSchema = z.record(
   z.string(),
   z.union([z.array(z.string()), z.record(z.string(), z.string())]),
@@ -43,6 +71,7 @@ export const projectSchema = z.object({
   name: z.string(),
   description: z.string(),
   defaultCodeMixLanguage: z.string().nullable(),
+  ...tagDefaultsSchema.shape,
   access: projectAccessSchema,
   taskCounts: taskCountsSchema,
   createdAt: z.iso.datetime(),
@@ -69,10 +98,9 @@ export const updateProjectRequestSchema = z
     name: projectNameSchema.optional(),
     description: projectDescriptionSchema.optional(),
     defaultCodeMixLanguage: languageCodeSchema.nullable().optional(),
+    ...tagDefaultsPatch,
   })
-  .refine((patch) => Object.values(patch).some((value) => value !== undefined), {
-    message: "Change at least one field",
-  });
+  .refine(changesSomething, { message: "Change at least one field" });
 export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;
 
 export const memberUserSchema = z.object({
