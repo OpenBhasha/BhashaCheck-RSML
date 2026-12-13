@@ -49,7 +49,7 @@ Inside a project, an annotator account is a member as either an **annotator** or
 
 ---
 
-**Devices (D-083).** The web app needs a physical keyboard; phones and other touch devices without one see a "Use a larger screen" notice. The task editor shows it too when the window is too small for the text boxes (D-084).
+**Devices (D-083).** The task editor needs a physical keyboard; phones and other touch devices without one see a "Use a larger screen" notice there, and every other page works on any device. The editor shows it too when the window is too small for the text boxes (D-084).
 
 **Account help (D-081, D-082).** The super admin, or a project admin for annotator accounts whose every project that admin runs, can create a password reset link (one hour, one use; a newer link replaces it) and can view the app as that user. Viewing is read only.
 

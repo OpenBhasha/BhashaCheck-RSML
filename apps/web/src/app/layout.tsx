@@ -3,7 +3,6 @@ import "bootstrap-icons/font/bootstrap-icons.min.css";
 import "@/styles/app.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { KeyboardGate } from "@/components/keyboardGate";
 import { Providers } from "./providers";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +18,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
-        <Providers apiUrl={apiUrl}>
-          <KeyboardGate>{children}</KeyboardGate>
-        </Providers>
+        <Providers apiUrl={apiUrl}>{children}</Providers>
       </body>
     </html>
   );

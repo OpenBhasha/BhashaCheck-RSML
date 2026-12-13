@@ -218,10 +218,10 @@ Format for new entries:
 - Context: the headers, waveform and footer take about 370–590px depending on width, and the segment list gets what is left. At 1280×500 or 480×800 no text box is visible.
 - Details (proposed): on the task editor only, a "Use a larger screen" notice covers the page when the window is narrower than 768px, shorter than 600px, or both narrower than 1024px and shorter than 700px (CSS pixels, so zoom counts). At the limit this leaves about one to three lines of text, fewest just above 768px wide. The editor stays loaded underneath, so making the window bigger returns to the same place.
 
-### D-083 — Devices need a physical keyboard
+### D-083 — The editor needs a physical keyboard
 
-- Date: 2026-12-13 · Status: decided (owner: show a "Use a larger screen" notice on mobile devices; only devices with a physical keyboard are allowed); details proposed
-- Details (proposed): the web app gates every page, the public docs and reset links included. A device whose main pointer is a mouse or trackpad `(hover: hover) and (pointer: fine)` is allowed. Any other device sees the notice until it presses a letter, number or punctuation key; the notice has no text field, so no on-screen keyboard can send one. That is remembered for the browser tab. Browsers can't report a keyboard directly. The API is not restricted.
+- Date: 2026-12-13 · Status: decided (owner: show a "Use a larger screen" notice on mobile devices; only devices with a physical keyboard are allowed; for the editor only, not all screens); details proposed
+- Details (proposed): the web app gates the task editor page only; every other page works on any device. A device whose main pointer is a mouse or trackpad `(hover: hover) and (pointer: fine)` is allowed. Any other device sees the notice until it presses a letter, number or punctuation key; the notice has no text field, so no on-screen keyboard can send one. That is remembered for the browser tab. Browsers can't report a keyboard directly. The API is not restricted.
 
 ### D-082 — Viewing as another user is read only
 

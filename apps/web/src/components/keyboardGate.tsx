@@ -13,7 +13,7 @@ function LargerScreenNotice() {
   return (
     <AuthCard
       title="Use a larger screen"
-      lead="BhashaCheck needs a physical keyboard. Open it on a laptop or desktop computer."
+      lead="The editor needs a physical keyboard. Open it on a laptop or desktop computer."
     >
       <p className="alt-action">
         Keyboard attached to this device? Press any letter key to continue.
