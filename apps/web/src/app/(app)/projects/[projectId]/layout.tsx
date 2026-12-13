@@ -59,13 +59,16 @@ export default function ProjectLayout({ children }: { children: ReactNode }) {
           </span>
         </div>
       </div>
-      {project.access === "manage" ? (
-        <nav className="section-tabs" aria-label="Project sections">
-          <Tab href={base} label="Tasks" exact />
-          <Tab href={`${base}/members`} label="Members" />
-          <Tab href={`${base}/settings`} label="Settings" />
-        </nav>
-      ) : null}
+      <nav className="section-tabs" aria-label="Project sections">
+        <Tab href={base} label="Tasks" exact />
+        <Tab href={`${base}/progress`} label="Progress" />
+        {project.access === "manage" ? (
+          <>
+            <Tab href={`${base}/members`} label="Members" />
+            <Tab href={`${base}/settings`} label="Settings" />
+          </>
+        ) : null}
+      </nav>
       {children}
     </div>
   );

@@ -1,0 +1,105 @@
+import type { ProgressMetrics, ProgressQuery } from "@bhashacheck/contracts";
+import { inArray, or, type SQL, sql } from "drizzle-orm";
+import type { Executor } from "../../db/client";
+import { segmentRevisions, segments, tasks, transcriptVersions, users } from "../../db/schema";
+import { LONGEST_ACTIVE_GAP_SECONDS } from "../../lib/activeTime";
+
+export type ProgressReach = {
+  projectId?: string | undefined;
+  personId?: string | undefined;
+  managedProjectIds?: string[] | undefined;
+};
+
+export type ProgressRow = ProgressMetrics & { id: string; name: string; start: string | null };
+
+function visible(reach: ProgressReach, actor: SQL): SQL {
+  const conditions: SQL[] = [];
+  if (reach.projectId) conditions.push(sql`${tasks.projectId} = ${reach.projectId}`);
+  if (reach.personId) {
+    const own = sql`${actor} = ${reach.personId}`;
+    const managed = reach.managedProjectIds?.length
+      ? inArray(tasks.projectId, reach.managedProjectIds)
+      : undefined;
+    conditions.push(sql`(${or(own, managed)})`);
+  }
+  return conditions.length ? sql.join(conditions, sql` and `) : sql`true`;
+}
+
+function within(range: ProgressQuery, moment: SQL): SQL {
+  return sql`${moment} >= (${range.from}::date)::timestamp at time zone ${range.timeZone}
+    and ${moment} < (${range.to}::date + 1)::timestamp at time zone ${range.timeZone}`;
+}
+
+function periodOf(range: ProgressQuery, moment: SQL): SQL {
+  return sql`date_trunc(${range.group}, ${moment} at time zone ${range.timeZone})::date`;
+}
+
+export async function listProgress(
+  executor: Executor,
+  reach: ProgressReach,
+  range: ProgressQuery,
+): Promise<ProgressRow[]> {
+  const editedAt = sql`${segmentRevisions.editedAt}`;
+  const createdAt = sql`${transcriptVersions.createdAt}`;
+  const result = await executor.execute<ProgressRow>(sql`
+    with edit as (
+      select ${segmentRevisions.editedBy} as person, bucket, ${segmentRevisions.taskId} as task_id,
+        ${segmentRevisions.segmentId} as segment_id, ${segmentRevisions.action} as action,
+        ${tasks.audioDurationMs} as audio_ms,
+        extract(epoch from ${editedAt} - lag(${editedAt}) over (
+          partition by bucket, ${segmentRevisions.editedBy}, ${segmentRevisions.taskId}
+          order by ${editedAt}, ${segmentRevisions.id}
+        )) as gap,
+        ${periodOf(range, editedAt)} as period
+      from ${segmentRevisions}
+      join ${tasks} on ${tasks.id} = ${segmentRevisions.taskId}
+      cross join (values (true), (false)) as split(bucket)
+      where ${within(range, editedAt)}
+        and ${visible(reach, sql`${segmentRevisions.editedBy}`)}
+    ), slice as (
+      select person, case when bucket then period end as start, task_id, segment_id, action,
+        audio_ms, gap, bucket, period
+      from edit
+    ), active as (
+      select person, start, round(coalesce(sum(gap) filter (
+        where gap <= ${LONGEST_ACTIVE_GAP_SECONDS}), 0) * 1000) as ms
+      from slice group by person, start
+    ), worked as (
+      select person, start, count(*) as tasks, sum(audio_ms) as audio_ms
+      from (select distinct person, start, task_id, audio_ms from slice where action <> 'create') as t
+      group by person, start
+    ), changed as (
+      select t.person, t.start, count(*) as segments, sum(s.end_ms - s.start_ms) as speech_ms
+      from (select distinct person, start, segment_id from slice where action <> 'create') as t
+      join ${segments} as s on s.id = t.segment_id
+      group by t.person, t.start
+    ), handed as (
+      select ${transcriptVersions.authorId} as person,
+        case when bucket then ${periodOf(range, createdAt)} end as start, count(*) as submitted
+      from ${transcriptVersions}
+      join ${tasks} on ${tasks.id} = ${transcriptVersions.taskId}
+      cross join (values (true), (false)) as split(bucket)
+      where ${transcriptVersions.event} in ('submitted', 'approved')
+        and ${within(range, createdAt)}
+        and ${visible(reach, sql`${transcriptVersions.authorId}`)}
+      group by 1, 2
+    ), keys as (
+      select person, start from active union select person, start from handed
+    )
+    select ${users.id} as id, ${users.name} as name, keys.start::text as start,
+      coalesce(active.ms, 0)::float8 as "activeMs",
+      coalesce(worked.tasks, 0)::int as tasks,
+      coalesce(worked.audio_ms, 0)::float8 as "audioMs",
+      coalesce(changed.segments, 0)::int as segments,
+      coalesce(changed.speech_ms, 0)::float8 as "speechMs",
+      coalesce(handed.submitted, 0)::int as submitted
+    from keys
+    join ${users} on ${users.id} = keys.person
+    left join active on active.person = keys.person and active.start is not distinct from keys.start
+    left join worked on worked.person = keys.person and worked.start is not distinct from keys.start
+    left join changed on changed.person = keys.person and changed.start is not distinct from keys.start
+    left join handed on handed.person = keys.person and handed.start is not distinct from keys.start
+    order by ${users.name}, ${users.id}, keys.start desc nulls first
+  `);
+  return result.rows;
+}

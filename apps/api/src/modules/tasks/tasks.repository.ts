@@ -1,6 +1,7 @@
 import type { Task, TaskStage, TaskStatus } from "@bhashacheck/contracts";
 import { and, asc, eq, getTableColumns, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { LONGEST_ACTIVE_GAP_SECONDS } from "../../lib/activeTime";
 import type { Executor, Tx } from "../../db/client";
 import { single } from "../../db/rows";
 import { projects, segmentRevisions, segments, tasks, users } from "../../db/schema";
@@ -54,8 +55,6 @@ const assignee = alias(users, "assignee");
 const reviewer = alias(users, "reviewer");
 
 const SHORT_NUMBER = "^-?[0-9]{1,15}([.][0-9]{1,15})?$";
-
-const LONGEST_ACTIVE_GAP_SECONDS = 300;
 
 const segmentScores = sql<Task["scores"]>`(
   select coalesce(

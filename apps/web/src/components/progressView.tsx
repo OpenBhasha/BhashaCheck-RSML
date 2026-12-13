@@ -1,0 +1,179 @@
+"use client";
+
+import {
+  MAX_PROGRESS_DAYS,
+  PROGRESS_GROUPS,
+  type ProgressGroup,
+  type ProgressMetrics,
+  progressQuerySchema,
+  type ProgressResponse,
+} from "@bhashacheck/contracts";
+import { useState } from "react";
+import { formatDuration } from "@/lib/format";
+import {
+  GROUP_LABELS,
+  isoDate,
+  type Period,
+  PERIOD_LABELS,
+  periodLabel,
+  periodRange,
+  PERIODS,
+} from "@/lib/progressRange";
+import { useProgress } from "@/lib/queries";
+import { errorMessage } from "./forms";
+
+const COLUMNS: { label: string; value: (metrics: ProgressMetrics) => string }[] = [
+  { label: "Active time", value: (metrics) => formatDuration(metrics.activeMs) },
+  { label: "Tasks", value: (metrics) => metrics.tasks.toLocaleString() },
+  { label: "Audio", value: (metrics) => formatDuration(metrics.audioMs) },
+  { label: "Segments", value: (metrics) => metrics.segments.toLocaleString() },
+  { label: "Speech", value: (metrics) => formatDuration(metrics.speechMs) },
+  { label: "Submitted", value: (metrics) => metrics.submitted.toLocaleString() },
+];
+
+type Row = { key: string; lead: string[]; metrics: ProgressMetrics };
+
+function MetricsTable({ leading, rows }: { leading: string[]; rows: Row[] }) {
+  return (
+    <div className="panel-table mb-3">
+      <table className="table">
+        <thead>
+          <tr>
+            {leading.map((label) => (
+              <th key={label}>{label}</th>
+            ))}
+            {COLUMNS.map((column) => (
+              <th key={column.label}>{column.label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key}>
+              {leading.map((label, index) => (
+                <td key={label}>{row.lead[index]}</td>
+              ))}
+              {COLUMNS.map((column) => (
+                <td key={column.label}>{column.value(row.metrics)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ProgressTables({ data, group }: { data: ProgressResponse; group: ProgressGroup }) {
+  if (data.people.length === 0) {
+    return (
+      <div className="panel empty-state">
+        <i className="bi bi-bar-chart" aria-hidden="true" />
+        No work in these dates.
+      </div>
+    );
+  }
+  const totals = data.people.map((person) => ({
+    key: person.id,
+    lead: [person.name],
+    metrics: person.total,
+  }));
+  const breakdown = data.people
+    .flatMap((person) => person.periods.map((period) => ({ person, period })))
+    .sort((a, b) => b.period.start.localeCompare(a.period.start))
+    .map(({ person, period }) => ({
+      key: `${period.start} ${person.id}`,
+      lead: [periodLabel(period.start, group), person.name],
+      metrics: period,
+    }));
+  return (
+    <>
+      <h5>Totals</h5>
+      <MetricsTable leading={["Person"]} rows={totals} />
+      <h5>By {GROUP_LABELS[group].toLowerCase()}</h5>
+      <MetricsTable leading={[GROUP_LABELS[group], "Person"]} rows={breakdown} />
+    </>
+  );
+}
+
+export function ProgressView({ projectId }: { projectId?: string }) {
+  const [today] = useState(() => new Date());
+  const [period, setPeriod] = useState<Period>("week");
+  const [group, setGroup] = useState<ProgressGroup>("day");
+  const [custom, setCustom] = useState(() => periodRange("month", today));
+  const range = period === "custom" ? custom : periodRange(period, today);
+  const input = { ...range, group, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  const checked = progressQuerySchema.safeParse(input);
+
+  return (
+    <>
+      <div className="progress-controls">
+        <div className="btn-group" role="group" aria-label="Period">
+          {PERIODS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={`btn btn-sm ${value === period ? "btn-primary" : "btn-outline-secondary"}`}
+              aria-pressed={value === period}
+              onClick={() => setPeriod(value)}
+            >
+              {PERIOD_LABELS[value]}
+            </button>
+          ))}
+        </div>
+        {period === "custom"
+          ? (["from", "to"] as const).map((edge) => (
+              <label key={edge}>
+                {edge === "from" ? "From" : "To"}
+                <input
+                  type="date"
+                  className="form-control form-control-sm"
+                  max={isoDate(today)}
+                  value={custom[edge]}
+                  onChange={(event) => setCustom({ ...custom, [edge]: event.target.value })}
+                />
+              </label>
+            ))
+          : null}
+        <label>
+          Group by
+          <select
+            className="form-select form-select-sm"
+            value={group}
+            onChange={(event) =>
+              setGroup(PROGRESS_GROUPS.find((value) => value === event.target.value) ?? "day")
+            }
+          >
+            {PROGRESS_GROUPS.map((value) => (
+              <option key={value} value={value}>
+                {GROUP_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {checked.success ? (
+        <ProgressResults query={checked.data} projectId={projectId} />
+      ) : (
+        <div className="alert alert-warning">
+          Pick a start date on or before the end date, at most {MAX_PROGRESS_DAYS} days apart.
+        </div>
+      )}
+    </>
+  );
+}
+
+function ProgressResults({
+  query,
+  projectId,
+}: {
+  query: Parameters<typeof useProgress>[0];
+  projectId: string | undefined;
+}) {
+  const progress = useProgress(query, projectId);
+  if (progress.isPending) return <p className="muted">Loading progress…</p>;
+  if (progress.isError) {
+    return <div className="alert alert-danger">{errorMessage(progress.error)}</div>;
+  }
+  return <ProgressTables data={progress.data} group={query.group} />;
+}

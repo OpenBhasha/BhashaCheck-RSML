@@ -18,6 +18,8 @@ import {
   fillUnassignedResponseSchema,
   type LoginRequest,
   passwordResetLinkResponseSchema,
+  type ProgressQuery,
+  progressResponseSchema,
   passwordResetLookupResponseSchema,
   type PasswordResetRequest,
   memberCandidatesResponseSchema,
@@ -285,4 +287,13 @@ export const preferencesApi = {
   get: (api: ApiClient) => api.request("GET", "/me/preferences", { schema: preferencesSchema }),
   replace: (api: ApiClient, preferences: Preferences) =>
     api.request("PUT", "/me/preferences", { body: preferences, schema: preferencesSchema }),
+};
+
+export const progressApi = {
+  list: (api: ApiClient, query: ProgressQuery, projectId?: string) => {
+    const base = projectId ? `/projects/${projectId}/progress` : "/progress";
+    return api.request("GET", `${base}?${new URLSearchParams(query).toString()}`, {
+      schema: progressResponseSchema,
+    });
+  },
 };

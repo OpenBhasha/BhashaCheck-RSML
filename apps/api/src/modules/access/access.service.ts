@@ -14,6 +14,7 @@ export type AccountReach = "all" | "some" | "none";
 
 export type AccessService = {
   adminReach: (adminId: string, userId: string) => Promise<AccountReach>;
+  managedProjects: (userId: string) => Promise<string[]>;
   projectAccess: (projectId: string, user: PublicUser) => Promise<ProjectAccess | null>;
   taskAccess: (task: TaskWorkers, user: PublicUser) => Promise<ProjectAccess | null>;
 };
@@ -45,6 +46,10 @@ export function createAccessService({ db }: { db: Db }): AccessService {
 
   return {
     projectAccess,
+    managedProjects: async (userId) =>
+      (await listRolesOfUser(db, userId))
+        .filter((member) => member.roles.includes("admin"))
+        .map((member) => member.projectId),
     adminReach: async (adminId, userId) => {
       const [mine, theirs] = await Promise.all([
         listRolesOfUser(db, adminId),

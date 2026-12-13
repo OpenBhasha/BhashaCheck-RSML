@@ -2,6 +2,7 @@ export * from "./auth";
 export * from "./errors";
 export * from "./meta";
 export * from "./preferences";
+export * from "./progress";
 export * from "./projects";
 export * from "./segments";
 export * from "./speakers";

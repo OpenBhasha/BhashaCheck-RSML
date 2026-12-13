@@ -1399,6 +1399,26 @@ kbd {
   }
 }
 
+.progress-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+}
+.progress-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.progress-controls .form-control,
+.progress-controls .form-select {
+  width: auto;
+}
+
 .editor-bottom {
   border-top: 1px solid var(--line);
   background: var(--card);

@@ -1,8 +1,9 @@
 "use client";
 
+import type { ProgressQuery } from "@bhashacheck/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useApi } from "./api/context";
-import { projectsApi, tagSetsApi, tasksApi, versionsApi } from "./api/endpoints";
+import { progressApi, projectsApi, tagSetsApi, tasksApi, versionsApi } from "./api/endpoints";
 
 export const queryKeys = {
   projects: () => ["projects"] as const,
@@ -71,5 +72,14 @@ export function useVersions(taskId: string) {
   return useQuery({
     queryKey: queryKeys.versions(taskId),
     queryFn: () => versionsApi.list(api, taskId),
+  });
+}
+
+export function useProgress(query: ProgressQuery, projectId?: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["progress", projectId ?? "all", query],
+    queryFn: () => progressApi.list(api, query, projectId),
+    staleTime: 0,
   });
 }

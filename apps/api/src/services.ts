@@ -20,6 +20,7 @@ import {
   createPreferencesService,
   type PreferencesService,
 } from "./modules/preferences/preferences.service";
+import { createProgressService, type ProgressService } from "./modules/progress/progress.service";
 import { createProjectsService, type ProjectsService } from "./modules/projects/projects.service";
 import {
   createRevisionsService,
@@ -53,6 +54,7 @@ export type Services = {
   auth: AuthService;
   preferences: PreferencesService;
   access: AccessService;
+  progress: ProgressService;
   tasks: TasksService;
   projects: ProjectsService;
   revisions: RevisionsService;
@@ -133,6 +135,7 @@ export function createServices({
     auth: createAuthService({ users, sessions, passwords, tokens }),
     preferences: createPreferencesService({ db }),
     access,
+    progress: createProgressService({ db, access }),
     tasks,
     projects,
     revisions,

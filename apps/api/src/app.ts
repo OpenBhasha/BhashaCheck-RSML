@@ -18,6 +18,7 @@ import { authRoutes } from "./modules/auth/auth.routes";
 import { editorRoutes } from "./modules/editor/editor.routes";
 import { metaRoutes } from "./modules/meta/meta.routes";
 import { preferencesRoutes } from "./modules/preferences/preferences.routes";
+import { progressRoutes, projectProgressRoutes } from "./modules/progress/progress.routes";
 import { projectRoutes } from "./modules/projects/projects.routes";
 import { revisionRoutes } from "./modules/revisions/revisions.routes";
 import { segmentRoutes } from "./modules/segments/segments.routes";
@@ -87,6 +88,7 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
     accountAccessRoutes({ accounts: services.accounts, authenticate, config: config.auth }),
   );
   api.use("/users", userAdminRoutes({ users: services.users, authenticate }));
+  api.use("/progress", progressRoutes({ progress: services.progress, authenticate }));
   api.use(
     "/projects",
     projectRoutes({
@@ -95,6 +97,7 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
       nested: [
         projectTaskRoutes({ tasks: services.tasks, transcriptImport: services.transcriptImport }),
         tagSetRoutes({ tagSets: services.tagSets }),
+        projectProgressRoutes({ progress: services.progress }),
       ],
     }),
   );

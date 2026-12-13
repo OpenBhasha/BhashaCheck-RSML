@@ -1,0 +1,1 @@
+export const LONGEST_ACTIVE_GAP_SECONDS = 300;

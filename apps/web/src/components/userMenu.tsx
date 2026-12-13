@@ -37,6 +37,9 @@ export function UserMenu({
             <Link href="/profile" onClick={close}>
               <i className="bi bi-person" aria-hidden="true" /> Your profile
             </Link>
+            <Link href="/progress" onClick={close}>
+              <i className="bi bi-bar-chart" aria-hidden="true" /> Progress
+            </Link>
             {onSignOut ? (
               <button type="button" onClick={onSignOut}>
                 <i className="bi bi-box-arrow-right" aria-hidden="true" /> Sign out

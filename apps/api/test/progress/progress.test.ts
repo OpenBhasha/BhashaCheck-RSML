@@ -1,0 +1,120 @@
+import { progressResponseSchema } from "@bhashacheck/contracts";
+import { eq } from "drizzle-orm";
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+import { segmentRevisions } from "../../src/db/schema";
+import { assignedTask, editorClient } from "../helpers/editor";
+import { useTestApp } from "../helpers/testApp";
+
+const testApp = useTestApp();
+
+const RANGE = { from: "2026-03-01", to: "2026-03-31", group: "day", timeZone: "Asia/Kolkata" };
+
+async function workedTask() {
+  const ctx = testApp();
+  const team = await assignedTask(ctx);
+  const editor = editorClient(ctx, team.annotator.auth, team.task.id);
+  const first = await editor.addSegment({ startMs: 0, endMs: 2000 });
+  const second = await editor.addSegment({ startMs: 2000, endMs: 5000 });
+  await editor.patch(`/segments/${first.id}`, { rsml: "one" }).expect(200);
+  await editor.patch(`/segments/${second.id}`, { rsml: "two" }).expect(200);
+  const rows = await ctx.db
+    .select({ id: segmentRevisions.id })
+    .from(segmentRevisions)
+    .where(eq(segmentRevisions.taskId, team.task.id))
+    .orderBy(segmentRevisions.id);
+  const times = ["04:00:00", "04:01:00", "04:02:00", "04:05:00"];
+  for (const [index, row] of rows.entries()) {
+    await ctx.db
+      .update(segmentRevisions)
+      .set({ editedAt: new Date(`2026-03-10T${times[index] ?? "05:00:00"}Z`) })
+      .where(eq(segmentRevisions.id, row.id));
+  }
+  return { ...team, editor };
+}
+
+function read(auth: string, path = "/api/v1/progress", query: object = RANGE) {
+  return request(testApp().app).get(path).query(query).set("Authorization", auth);
+}
+
+async function people(auth: string, path?: string, query?: object) {
+  const res = await read(auth, path, query).expect(200);
+  return progressResponseSchema.parse(res.body).people;
+}
+
+describe("progress", () => {
+  it("totals a person's active time, segments and speech for the period", async () => {
+    const { annotator } = await workedTask();
+
+    const [person] = await people(annotator.auth);
+
+    expect(person?.id).toBe(annotator.user.id);
+    expect(person?.total).toMatchObject({
+      activeMs: 300_000,
+      tasks: 1,
+      segments: 2,
+      speechMs: 5000,
+      submitted: 0,
+    });
+    expect(person?.periods.map((period) => period.start)).toEqual(["2026-03-10"]);
+  });
+
+  it("starts weeks on Monday and months on the first", async () => {
+    const { annotator } = await workedTask();
+
+    const [week] = await people(annotator.auth, undefined, { ...RANGE, group: "week" });
+    const [month] = await people(annotator.auth, undefined, { ...RANGE, group: "month" });
+
+    expect(week?.periods[0]?.start).toBe("2026-03-09");
+    expect(month?.periods[0]?.start).toBe("2026-03-01");
+  });
+
+  it("leaves out work outside the dates", async () => {
+    const { annotator } = await workedTask();
+
+    expect(await people(annotator.auth, undefined, { ...RANGE, from: "2026-03-11" })).toEqual([]);
+  });
+
+  it("shows admins of the project everyone, and others only themselves", async () => {
+    const { project, admin, reviewer, superAdmin, annotator } = await workedTask();
+    const path = `/api/v1/projects/${project.id}/progress`;
+
+    for (const auth of [admin.auth, superAdmin.auth]) {
+      expect((await people(auth, path)).map((person) => person.id)).toEqual([annotator.user.id]);
+      expect((await people(auth)).map((person) => person.id)).toContain(annotator.user.id);
+    }
+    expect(await people(reviewer.auth, path)).toEqual([]);
+    expect(await people(reviewer.auth)).toEqual([]);
+  });
+
+  it("keeps another project's admin from seeing the work", async () => {
+    const { project, annotator } = await workedTask();
+    const other = await assignedTask(testApp());
+
+    const seen = await people(other.admin.auth);
+    expect(seen.map((person) => person.id)).not.toContain(annotator.user.id);
+    await read(other.admin.auth, `/api/v1/projects/${project.id}/progress`).expect(404);
+  });
+
+  it("counts a handed-in task as submitted", async () => {
+    const { annotator, editor } = await workedTask();
+    await editor.post("/submit").expect(200);
+    const today = new Date().toISOString().slice(0, 10);
+
+    const [person] = await people(annotator.auth, undefined, {
+      from: today,
+      to: today,
+      group: "day",
+      timeZone: "UTC",
+    });
+
+    expect(person?.total.submitted).toBe(1);
+  });
+
+  it("rejects a backwards range and an unknown time zone", async () => {
+    const { annotator } = await workedTask();
+
+    await read(annotator.auth, undefined, { ...RANGE, from: "2026-04-01" }).expect(400);
+    await read(annotator.auth, undefined, { ...RANGE, timeZone: "Mars/Olympus" }).expect(400);
+  });
+});

@@ -1,6 +1,6 @@
 # BhashaCheck API
 
-REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 66 operations with request and response schemas).
+REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 68 operations with request and response schemas).
 
 - **Base URL:** `http://localhost:4000/api/v1` locally.
 - **Format:** JSON in and out, camelCase fields, UUID ids (speaker ids are small integers). Times inside audio are integer milliseconds; timestamps are ISO 8601.
@@ -234,6 +234,15 @@ All of these need Worker. A completed task returns 409. The worker's first edit 
 | GET    | `/tasks/{taskId}/versions/{number}`              | Viewer                               | `{version, download: {url, expiresAt}}`  |
 | POST   | `/tasks/{taskId}/transcript-import`              | Admin, or annotator in transcription | `{text, fileName?, replaceExisting}`     |
 | GET    | `/tasks/{taskId}/export`                         | Viewer                               | Current transcript, `.rsml` attachment   |
+
+### Progress
+
+| Method | Path                             | Who      | Notes                                |
+| ------ | -------------------------------- | -------- | ------------------------------------ |
+| GET    | `/progress`                      | Approved | `?from=&to=&group=&timeZone=`        |
+| GET    | `/projects/{projectId}/progress` | Member   | Same query and response; one project |
+
+`from` and `to` are inclusive `YYYY-MM-DD` dates in `timeZone` (an IANA name), at most 366 days apart; `group` is `day`, `week` (Monday first) or `month`. The response is `{people: [{id, name, total, periods: [{start, ...}]}]}` with `activeMs`, `tasks`, `audioMs`, `segments`, `speechMs` and `submitted`. The super admin sees everyone; a project admin sees everyone in the projects they run and their own work elsewhere; everyone else sees only themselves.
 
 ## Not implemented
 

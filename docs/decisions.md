@@ -212,6 +212,12 @@ Format for new entries:
 
 ## Decided
 
+### D-085 — Progress per person
+
+- Date: 2026-12-13 · Status: decided (owner: a Progress menu item and project tab; active time, segments, audio, speech and task counts; a period picker and day, week or month grouping; project admins limited to their own projects; others see only themselves); details proposed
+- Options: count from existing history (chosen), or also record who verified each segment (not chosen).
+- Details (proposed): `GET /progress` and `GET /projects/:projectId/progress`, computed on read from `segment_revisions` and `transcript_versions`; no schema change. Active time is the sum of a person's pauses of up to five minutes between their edits to a task (D-080). Segments, speech, tasks and audio leave out segment creation, so importing a transcript counts as no work; speech and segments count only segments that still exist. Audio is the full length of the tasks worked on. Submitted counts submits and approvals. Dates follow the viewer's time zone.
+
 ### D-084 — The editor needs a big enough window
 
 - Date: 2026-12-13 · Status: decided (owner: show the notice where the bars cover the text boxes); breakpoints proposed
