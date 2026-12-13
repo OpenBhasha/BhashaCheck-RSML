@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { assignableRoleSchema, userRoleSchema, userStatusSchema } from "./users";
 
-export const PROJECT_ACCESS = ["manage", "annotate", "review"] as const;
+export const PROJECT_ACCESS = ["manage", "annotate", "review", "view"] as const;
 export const projectAccessSchema = z.enum(PROJECT_ACCESS);
 export type ProjectAccess = z.infer<typeof projectAccessSchema>;
 

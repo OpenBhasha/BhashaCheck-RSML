@@ -31,6 +31,10 @@ import { createSpeakersService, type SpeakersService } from "./modules/speakers/
 import { createTagSetsService, type TagSetsService } from "./modules/tagSets/tagSets.service";
 import { createTasksService, type TasksService } from "./modules/tasks/tasks.service";
 import {
+  createTaskViewersService,
+  type TaskViewersService,
+} from "./modules/taskViewers/taskViewers.service";
+import {
   createTranscriptImportService,
   type TranscriptImportService,
 } from "./modules/transcriptImport/transcriptImport.service";
@@ -56,6 +60,7 @@ export type Services = {
   access: AccessService;
   progress: ProgressService;
   tasks: TasksService;
+  taskViewers: TaskViewersService;
   projects: ProjectsService;
   revisions: RevisionsService;
   segments: SegmentsService;
@@ -103,7 +108,16 @@ export function createServices({
     waveforms,
     logger,
   });
-  const projects = createProjectsService({ db, access, tasks, transcripts, storage, logger });
+  const taskViewers = createTaskViewersService({ db });
+  const projects = createProjectsService({
+    db,
+    access,
+    tasks,
+    transcripts,
+    taskViewers,
+    storage,
+    logger,
+  });
   const revisions = createRevisionsService({ db });
   const segments = createSegmentsService({ db, tasks, revisions });
   const speakers = createSpeakersService({ db, tasks, segments });
@@ -137,6 +151,7 @@ export function createServices({
     access,
     progress: createProgressService({ db, access }),
     tasks,
+    taskViewers,
     projects,
     revisions,
     segments,

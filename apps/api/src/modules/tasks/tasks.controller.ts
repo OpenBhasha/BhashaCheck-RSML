@@ -12,7 +12,7 @@ import {
 import type { RequestHandler, Response } from "express";
 import { authUser } from "../../http/middleware/auth";
 import { projectScope, taskScope } from "../../http/middleware/scope";
-import { toTaskDto } from "./tasks.dto";
+import { seesActivity, toTaskDto } from "./tasks.dto";
 import type { TaskRecord } from "./tasks.repository";
 import type { TranscriptImportService } from "../transcriptImport/transcriptImport.service";
 import type { TasksService } from "./tasks.service";
@@ -32,8 +32,13 @@ export function createProjectTasksController(
     list: async (req, res) => {
       const scope = projectScope(req);
       const filter = listTasksQuerySchema.parse(req.query);
-      const records = await tasks.list(scope.project.id, scope.access, authUser(req), filter);
-      const body: TasksResponse = { tasks: records.map(toTaskDto) };
+      const user = authUser(req);
+      const records = await tasks.list(scope.project.id, scope.access, user, filter);
+      const body: TasksResponse = {
+        tasks: records.map((record) =>
+          toTaskDto(record, { activity: seesActivity(record, scope.access, user.id) }),
+        ),
+      };
       res.json(body);
     },
 

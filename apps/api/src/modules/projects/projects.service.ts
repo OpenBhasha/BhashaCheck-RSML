@@ -16,6 +16,7 @@ import type { Logger } from "../../lib/logger";
 import type { ObjectStorage } from "../../lib/storage";
 import { type AccessService, accessForMemberRoles } from "../access/access.service";
 import type { TasksService } from "../tasks/tasks.service";
+import type { TaskViewersService } from "../taskViewers/taskViewers.service";
 import type { TranscriptsService } from "../transcripts/transcripts.service";
 import type { PublicUser } from "../users/users.repository";
 import {
@@ -113,6 +114,7 @@ export function createProjectsService({
   access,
   tasks,
   transcripts,
+  taskViewers,
   storage,
   logger,
 }: {
@@ -120,6 +122,7 @@ export function createProjectsService({
   access: AccessService;
   tasks: TasksService;
   transcripts: TranscriptsService;
+  taskViewers: TaskViewersService;
   storage: ObjectStorage;
   logger: Logger;
 }): ProjectsService {
@@ -131,7 +134,7 @@ export function createProjectsService({
     const mine = await listMemberProjects(db, user.id, projectId);
     return mine.map(({ memberRoles, ...project }) => ({
       ...project,
-      access: accessForMemberRoles(memberRoles),
+      access: memberRoles ? accessForMemberRoles(memberRoles) : "view",
     }));
   }
 
@@ -261,6 +264,7 @@ export function createProjectsService({
       assertMayManageMember(actor, member.roles);
       return db.transaction(async (tx) => {
         const unassignedTasks = await tasks.releaseMember(projectId, userId, member.roles, tx);
+        await taskViewers.removeFromProject(tx, projectId, userId);
         await deleteMember(tx, projectId, userId);
         return { unassignedTasks };
       });

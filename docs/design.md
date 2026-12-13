@@ -45,6 +45,8 @@ Inside a project, an annotator account is a member as either an **annotator** or
 | Send a task in verification back to its annotator            | ✓           | own projects |                                       | ✓                                     |
 | See a project                                                | all         | assigned     | member: counts cover only their tasks | member: counts cover only their tasks |
 
+**View-only sharing (D-087).** Project admins and the super admin can share a single task with any approved account. A viewer opens it read only: audio, transcript, RSML download, insights, versions and edits, without anyone's active time. A viewer who isn't a member sees the project with only the shared tasks (`access: "view"`). Removing a member removes their shares in that project.
+
 "Own projects" means the admin is a member of that project. Anything a user can't see returns **404**. A visible task they may not change returns 403 (D-052); an account-status block returns 403. Each stage's submit saves an `.rsml` file to storage (D-057), and anyone who can open a task can also download its current transcript (D-068).
 
 ---
@@ -149,6 +151,9 @@ transcript_versions (D-062) id, task_id → tasks cascade, number int, stage,
                    size_bytes, segment/verified/flagged/speaker counts, created_at
                    unique(task_id, number); restored_from set exactly when event = 'restored'
 
+task_viewers (D-087) (task_id → tasks cascade, user_id → users cascade) pk, added_by → users, added_at
+                   idx(user_id)
+
 segmentation_jobs  id, task_id → tasks cascade, status('queued'|'running'|'succeeded'|'failed'),
                    segments_found null, error null, created_by → users, created_at, finished_at null
                    unique(task_id) where status in ('queued','running')
@@ -236,7 +241,7 @@ Every project in a response carries `access` (`manage` | `annotate` | `review`) 
 
 | Method | Path                                                    | Who               | Notes                                                                                                                                                                                                                                                                                                                   |
 | ------ | ------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/projects/:projectId/tasks?stage=&status=&assigneeId=` | member/SA         | `{tasks}`; annotators and reviewers get only theirs                                                                                                                                                                                                                                                                     |
+| GET    | `/projects/:projectId/tasks?stage=&status=&assigneeId=` | member/SA         | `{tasks}`; others than admins get their own and shared tasks                                                                                                                                                                                                                                                            |
 | POST   | `/projects/:projectId/task-uploads`                     | admin/SA          | `{fileName, contentType, sizeBytes}` → 201 `{uploadUrl, storageKey, headers, expiresAt}`; 413 over `MAX_AUDIO_BYTES`                                                                                                                                                                                                    |
 | POST   | `/projects/:projectId/tasks`                            | admin/SA          | `{storageKey, originalName, name?, transcript?: {fileName, text}}` → probes the object → 201 `{task, transcript?: {segmentsImported, warnings}}`; with a transcript, the task, its segments and v1 `imported` are created in one transaction (D-064); 415 not audio; 422 foreign/missing key or no cues; 409 key reused |
 | GET    | `/tasks/:taskId`                                        | can open          | editor aggregate (D-053): `{task, project: {id, name, access, defaultCodeMixLanguage, defaultDialect, defaultAccent, defaultDomain, tagOverrides}, defaults, audio: {url, expiresAt, peaksUrl}, speakers, segments, canEdit}`                                                                                           |
@@ -249,6 +254,8 @@ Every project in a response carries `access` (`manage` | `annotate` | `review`) 
 | POST   | `/tasks/:taskId/submit`                                 | worker/admin/SA   | `{message?}`; transcription → verification, or verification → `completed`; commits a version (D-062)                                                                                                                                                                                                                    |
 | POST   | `/tasks/:taskId/send-back`                              | reviewer/admin/SA | `{message?}`; verification → transcription, assigned to the same annotator; commits a version (D-062)                                                                                                                                                                                                                   |
 | POST   | `/tasks/:taskId/reopen`                                 | admin/SA          | `completed` → verification `assigned`, same reviewer                                                                                                                                                                                                                                                                    |
+
+`GET/POST /tasks/:taskId/viewers`, `GET /tasks/:taskId/viewer-candidates` and `DELETE /tasks/:taskId/viewers/:userId` (admin/SA) manage view-only sharing (D-087).
 
 A task response carries `{id, projectId, name, stage, status, assignee: {id, name} | null, reviewer: {id, name} | null, audio: {originalName, mimeType, sizeBytes, durationMs}, metadata: {key: value}, scores: {key: {mean, min, max}}, progress: {segments, transcribed, verified, flagged, speakers, segmentMs, verifiedMs, verifiedRawMs, activeMs, activeByPerson: [{id, name, activeMs}], words, verifiedWords, comparedSegments, segmentWer, comparedMinutes, minuteWer, wordsDelta}, createdAt, updatedAt, completedAt}`.
 

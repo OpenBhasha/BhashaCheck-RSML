@@ -7,6 +7,7 @@ import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { errorMessage } from "@/components/forms";
 import { LoadingScreen } from "@/components/navigation";
+import { ShareTaskModal } from "@/components/shareTaskModal";
 import { TaskInfoModal } from "@/components/taskInfoModal";
 import { TaskStageBadges } from "@/components/taskStatus";
 import { useToast } from "@/components/toasts";
@@ -245,6 +246,8 @@ function ManagedTaskTable({
   onSort,
   onInfo,
 }: TableProps & { project: Project }) {
+  const [shareId, setShareId] = useState<string | null>(null);
+  const shared = tasks.find((task) => task.id === shareId);
   const api = useApi();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -315,6 +318,15 @@ function ManagedTaskTable({
                 <td>
                   <div className="row-actions">
                     <InfoButton task={task} onInfo={onInfo} />
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      title="Share for viewing"
+                      aria-label={`Share ${taskTitle(task)}`}
+                      onClick={() => setShareId(task.id)}
+                    >
+                      <i className="bi bi-person-plus" />
+                    </button>
                     {task.status === "completed" ? (
                       <button
                         type="button"
@@ -350,11 +362,18 @@ function ManagedTaskTable({
           })}
         </tbody>
       </table>
+      {shared ? <ShareTaskModal task={shared} onClose={() => setShareId(null)} /> : null}
     </div>
   );
 }
 
-function AssignedTaskTable({ tasks, view, onSort, onInfo }: TableProps) {
+function AssignedTaskTable({
+  tasks,
+  view,
+  onSort,
+  onInfo,
+  userId,
+}: TableProps & { userId: string | undefined }) {
   return (
     <div className="panel-table">
       <table className="table">
@@ -371,9 +390,18 @@ function AssignedTaskTable({ tasks, view, onSort, onInfo }: TableProps) {
               <td>
                 <div className="row-actions">
                   <InfoButton task={task} onInfo={onInfo} />
-                  <Link href={`/tasks/${task.id}`} className="btn btn-sm btn-primary">
-                    Open
-                  </Link>
+                  {task.assignee?.id === userId || task.reviewer?.id === userId ? (
+                    <Link href={`/tasks/${task.id}`} className="btn btn-sm btn-primary">
+                      Open
+                    </Link>
+                  ) : (
+                    <Link
+                      href={`/tasks/${task.id}`}
+                      className="btn btn-sm btn-outline-secondary text-nowrap"
+                    >
+                      View only
+                    </Link>
+                  )}
                 </div>
               </td>
             </tr>
@@ -393,10 +421,10 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
   const onInfo = (task: Task) => setInfoId(task.id);
   const manage = project.access === "manage";
   const { session } = useSession();
-  const next =
-    session.status === "signedIn"
-      ? taskToContinue(tasks, { projectId: project.id, userId: session.user.id, manage })
-      : undefined;
+  const userId = session.status === "signedIn" ? session.user.id : undefined;
+  const next = userId
+    ? taskToContinue(tasks, { projectId: project.id, userId, manage })
+    : undefined;
   const shown = applyTaskView(tasks, view);
   const show = (next: TaskView) => {
     setView(next);
@@ -439,7 +467,7 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
       ) : manage ? (
         <ManagedTaskTable project={project} {...table} />
       ) : (
-        <AssignedTaskTable {...table} />
+        <AssignedTaskTable {...table} userId={userId} />
       )}
       {info ? <TaskInfoModal task={info} onClose={() => setInfoId(null)} /> : null}
     </>

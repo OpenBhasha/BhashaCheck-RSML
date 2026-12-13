@@ -96,7 +96,7 @@ export default function ProjectsPage() {
       <div className="page-head">
         <div>
           <h2>Projects</h2>
-          <p>{isSuperAdmin ? "Every project in BhashaCheck." : "Projects you're a member of."}</p>
+          <p>{isSuperAdmin ? "Every project in BhashaCheck." : "Projects you can open."}</p>
         </div>
         {isSuperAdmin && !creating ? (
           <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>

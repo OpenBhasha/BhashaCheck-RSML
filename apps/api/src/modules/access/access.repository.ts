@@ -1,7 +1,7 @@
 import type { MemberRole } from "@bhashacheck/contracts";
 import { and, eq } from "drizzle-orm";
 import type { Executor } from "../../db/client";
-import { projectMembers } from "../../db/schema";
+import { projectMembers, tasks, taskViewers } from "../../db/schema";
 
 export async function findMemberRoles(
   executor: Executor,
@@ -23,4 +23,25 @@ export async function listRolesOfUser(
     .select({ projectId: projectMembers.projectId, roles: projectMembers.roles })
     .from(projectMembers)
     .where(eq(projectMembers.userId, userId));
+}
+
+export async function isTaskViewer(
+  executor: Executor,
+  taskId: string,
+  userId: string,
+): Promise<boolean> {
+  const [viewer] = await executor
+    .select({ taskId: taskViewers.taskId })
+    .from(taskViewers)
+    .where(and(eq(taskViewers.taskId, taskId), eq(taskViewers.userId, userId)));
+  return viewer !== undefined;
+}
+
+export async function listSharedProjectIds(executor: Executor, userId: string): Promise<string[]> {
+  const rows = await executor
+    .selectDistinct({ projectId: tasks.projectId })
+    .from(taskViewers)
+    .innerJoin(tasks, eq(tasks.id, taskViewers.taskId))
+    .where(eq(taskViewers.userId, userId));
+  return rows.map((row) => row.projectId);
 }

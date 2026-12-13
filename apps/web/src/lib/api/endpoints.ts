@@ -39,6 +39,9 @@ import {
   splitSegmentResponseSchema,
   taskDetailResponseSchema,
   taskResponseSchema,
+  taskViewerCandidatesResponseSchema,
+  taskViewerResponseSchema,
+  taskViewersResponseSchema,
   tasksResponseSchema,
   type TaskStatus,
   type TaskUploadRequest,
@@ -190,6 +193,22 @@ export const tasksApi = {
     }),
   reopen: (api: ApiClient, taskId: string) =>
     api.request("POST", `/tasks/${taskId}/reopen`, { schema: taskResponseSchema }),
+};
+
+export const taskViewersApi = {
+  list: (api: ApiClient, taskId: string) =>
+    api.request("GET", `/tasks/${taskId}/viewers`, { schema: taskViewersResponseSchema }),
+  candidates: (api: ApiClient, taskId: string) =>
+    api.request("GET", `/tasks/${taskId}/viewer-candidates`, {
+      schema: taskViewerCandidatesResponseSchema,
+    }),
+  add: (api: ApiClient, taskId: string, userId: string) =>
+    api.request("POST", `/tasks/${taskId}/viewers`, {
+      body: { userId },
+      schema: taskViewerResponseSchema,
+    }),
+  remove: (api: ApiClient, taskId: string, userId: string) =>
+    api.send("DELETE", `/tasks/${taskId}/viewers/${userId}`),
 };
 
 export const versionsApi = {

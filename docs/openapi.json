@@ -37,6 +37,9 @@
       "name": "Tasks"
     },
     {
+      "name": "Sharing"
+    },
+    {
       "name": "Progress"
     },
     {
@@ -2344,7 +2347,7 @@
                           },
                           "access": {
                             "type": "string",
-                            "enum": ["manage", "annotate", "review"]
+                            "enum": ["manage", "annotate", "review", "view"]
                           },
                           "taskCounts": {
                             "type": "object",
@@ -2510,7 +2513,7 @@
                         },
                         "access": {
                           "type": "string",
-                          "enum": ["manage", "annotate", "review"]
+                          "enum": ["manage", "annotate", "review", "view"]
                         },
                         "taskCounts": {
                           "type": "object",
@@ -2636,7 +2639,7 @@
       "get": {
         "tags": ["Projects"],
         "summary": "One project",
-        "description": "**Who:** Project member or super admin.",
+        "description": "**Who:** Project member, someone with a shared task in it, or super admin.",
         "operationId": "getProjectsProjectId",
         "parameters": [
           {
@@ -2685,7 +2688,7 @@
                         },
                         "access": {
                           "type": "string",
-                          "enum": ["manage", "annotate", "review"]
+                          "enum": ["manage", "annotate", "review", "view"]
                         },
                         "taskCounts": {
                           "type": "object",
@@ -2931,7 +2934,7 @@
                         },
                         "access": {
                           "type": "string",
-                          "enum": ["manage", "annotate", "review"]
+                          "enum": ["manage", "annotate", "review", "view"]
                         },
                         "taskCounts": {
                           "type": "object",
@@ -3771,7 +3774,7 @@
       "get": {
         "tags": ["Tag sets"],
         "summary": "Effective tag sets",
-        "description": "**Who:** Project member or super admin.",
+        "description": "**Who:** Project member, someone with a shared task in it, or super admin.",
         "operationId": "getProjectsProjectIdTagSets",
         "parameters": [
           {
@@ -4621,7 +4624,7 @@
       "get": {
         "tags": ["Tasks"],
         "summary": "List tasks; annotators and reviewers get only their own",
-        "description": "**Who:** Project member or super admin.",
+        "description": "**Who:** Project member, someone with a shared task in it, or super admin.",
         "operationId": "getProjectsProjectIdTasks",
         "parameters": [
           {
@@ -5654,7 +5657,7 @@
       "get": {
         "tags": ["Tasks"],
         "summary": "Everything the editor needs",
-        "description": "**Who:** Project admin, super admin, the task's annotator or its reviewer.",
+        "description": "**Who:** Project admin, super admin, the task's annotator, its reviewer or a viewer it was shared with.",
         "operationId": "getTasksTaskId",
         "parameters": [
           {
@@ -5998,7 +6001,7 @@
                         },
                         "access": {
                           "type": "string",
-                          "enum": ["manage", "annotate", "review"]
+                          "enum": ["manage", "annotate", "review", "view"]
                         },
                         "defaultCodeMixLanguage": {
                           "type": ["string", "null"]
@@ -6698,7 +6701,7 @@
       "get": {
         "tags": ["Tasks"],
         "summary": "Fresh signed audio and waveform links",
-        "description": "**Who:** Project admin, super admin, the task's annotator or its reviewer.",
+        "description": "**Who:** Project admin, super admin, the task's annotator, its reviewer or a viewer it was shared with.",
         "operationId": "getTasksTaskIdAudio",
         "parameters": [
           {
@@ -7197,6 +7200,448 @@
           },
           "409": {
             "description": "CONFLICT: the current state does not allow this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{taskId}/viewers": {
+      "get": {
+        "tags": ["Sharing"],
+        "summary": "People the task is shared with",
+        "description": "**Who:** Project admin or super admin.",
+        "operationId": "getTasksTaskIdViewers",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "viewers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "user": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "email": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": ["super_admin", "admin", "annotator"]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": ["pending", "approved", "rejected", "deactivated"]
+                              }
+                            },
+                            "required": ["id", "name", "email", "role", "status"],
+                            "additionalProperties": false
+                          },
+                          "addedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": ["user", "addedAt"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["viewers"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION: malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: account status, or you can see this but may not change it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: missing, or not visible to you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Sharing"],
+        "summary": "Give someone view-only access to the task",
+        "description": "**Who:** Project admin or super admin.",
+        "operationId": "postTasksTaskIdViewers",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": ["userId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "viewer": {
+                      "type": "object",
+                      "properties": {
+                        "user": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": "string"
+                            },
+                            "role": {
+                              "type": "string",
+                              "enum": ["super_admin", "admin", "annotator"]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": ["pending", "approved", "rejected", "deactivated"]
+                            }
+                          },
+                          "required": ["id", "name", "email", "role", "status"],
+                          "additionalProperties": false
+                        },
+                        "addedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": ["user", "addedAt"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["viewer"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION: malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: account status, or you can see this but may not change it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: missing, or not visible to you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFLICT: the current state does not allow this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "RULE_VIOLATION",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{taskId}/viewer-candidates": {
+      "get": {
+        "tags": ["Sharing"],
+        "summary": "Approved accounts the task can be shared with",
+        "description": "**Who:** Project admin or super admin.",
+        "operationId": "getTasksTaskIdViewerCandidates",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "users": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": ["super_admin", "admin", "annotator"]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": ["pending", "approved", "rejected", "deactivated"]
+                          }
+                        },
+                        "required": ["id", "name", "email", "role", "status"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["users"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION: malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: account status, or you can see this but may not change it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: missing, or not visible to you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{taskId}/viewers/{userId}": {
+      "delete": {
+        "tags": ["Sharing"],
+        "summary": "Take view-only access away",
+        "description": "**Who:** Project admin or super admin.",
+        "operationId": "deleteTasksTaskIdViewersUserId",
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "VALIDATION: malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED: missing, invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN: account status, or you can see this but may not change it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND: missing, or not visible to you",
             "content": {
               "application/json": {
                 "schema": {
@@ -11626,7 +12071,7 @@
       "get": {
         "tags": ["History"],
         "summary": "Task-wide edit activity, 50 per page, newest first",
-        "description": "**Who:** Project admin, super admin, the task's annotator or its reviewer.",
+        "description": "**Who:** Project admin, super admin, the task's annotator, its reviewer or a viewer it was shared with.",
         "operationId": "getTasksTaskIdRevisions",
         "parameters": [
           {
@@ -11828,7 +12273,7 @@
       "get": {
         "tags": ["History"],
         "summary": "One segment's edits, newest first",
-        "description": "**Who:** Project admin, super admin, the task's annotator or its reviewer.",
+        "description": "**Who:** Project admin, super admin, the task's annotator, its reviewer or a viewer it was shared with.",
         "operationId": "getTasksTaskIdSegmentsSegmentIdRevisions",
         "parameters": [
           {
@@ -12183,7 +12628,7 @@
       "get": {
         "tags": ["History"],
         "summary": "Download the current transcript as an .rsml file",
-        "description": "**Who:** Project admin, super admin, the task's annotator or its reviewer.",
+        "description": "**Who:** Project admin, super admin, the task's annotator, its reviewer or a viewer it was shared with.",
         "operationId": "getTasksTaskIdExport",
         "parameters": [
           {
@@ -12254,7 +12699,7 @@
       "get": {
         "tags": ["History"],
         "summary": "RSML versions, newest first",
-        "description": "**Who:** Project admin, super admin, the task's annotator or its reviewer.",
+        "description": "**Who:** Project admin, super admin, the task's annotator, its reviewer or a viewer it was shared with.",
         "operationId": "getTasksTaskIdVersions",
         "parameters": [
           {
@@ -12503,7 +12948,7 @@
       "get": {
         "tags": ["History"],
         "summary": "One version with a signed download link",
-        "description": "**Who:** Project admin, super admin, the task's annotator or its reviewer.",
+        "description": "**Who:** Project admin, super admin, the task's annotator, its reviewer or a viewer it was shared with.",
         "operationId": "getTasksTaskIdVersionsNumber",
         "parameters": [
           {

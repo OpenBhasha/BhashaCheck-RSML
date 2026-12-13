@@ -8,6 +8,7 @@ export * from "./segments";
 export * from "./speakers";
 export * from "./tagSets";
 export * from "./tasks";
+export * from "./taskViewers";
 export * from "./transcripts";
 export * from "./users";
 export * from "./version";

@@ -9,7 +9,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { passwordResets } from "../../src/db/schema";
 import { bearer, createAccount, refreshCookie, signIn } from "../helpers/auth";
-import { insertMember, insertProject } from "../helpers/factories";
+import { insertMember, insertProject, insertTask } from "../helpers/factories";
 import { projectWithTeam } from "../helpers/scenario";
 import { type TestApp, useTestApp } from "../helpers/testApp";
 
@@ -82,6 +82,29 @@ describe("password reset links", () => {
     await reset(ctx, older).expect(404);
     await reset(ctx, expired).expect(404);
     await reset(ctx, newer).expect(200);
+  });
+
+  it("doesn't let shared tasks widen or create a project admin's reach", async () => {
+    const ctx = testApp();
+    const { superAdmin, admin, project, annotator } = await projectWithTeam(ctx);
+    const stranger = await createAccount(ctx, { role: "annotator" });
+    const mine = await insertTask(ctx.db, {
+      projectId: project.id,
+      createdBy: superAdmin.user.id,
+    });
+    const elsewhere = await insertProject(ctx.db, superAdmin.user.id, { name: "Elsewhere" });
+    const theirs = await insertTask(ctx.db, {
+      projectId: elsewhere.id,
+      createdBy: superAdmin.user.id,
+    });
+    const share = (taskId: string, userId: string) =>
+      post(ctx, `/tasks/${taskId}/viewers`, superAdmin.auth).send({ userId }).expect(201);
+
+    await share(mine.id, stranger.id);
+    await post(ctx, `/users/${stranger.id}/password-reset`, admin.auth).expect(404);
+
+    await share(theirs.id, annotator.user.id);
+    await post(ctx, `/users/${annotator.user.id}/password-reset`, admin.auth).expect(403);
   });
 
   it("limits a project admin to people who are only in their projects", async () => {

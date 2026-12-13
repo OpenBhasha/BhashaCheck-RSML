@@ -15,6 +15,8 @@ export const queryKeys = {
   tagSets: (projectId: string) => ["projects", projectId, "tag-sets"] as const,
   task: (taskId: string) => ["tasks", taskId] as const,
   versions: (taskId: string) => ["tasks", taskId, "versions"] as const,
+  viewers: (taskId: string) => ["tasks", taskId, "viewers"] as const,
+  viewerCandidates: (taskId: string) => ["tasks", taskId, "viewers", "candidates"] as const,
   preferences: () => ["preferences"] as const,
 };
 

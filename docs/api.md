@@ -1,6 +1,6 @@
 # BhashaCheck API
 
-REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 69 operations with request and response schemas).
+REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 73 operations with request and response schemas).
 
 - **Base URL:** `http://localhost:4000/api/v1` locally.
 - **Format:** JSON in and out, camelCase fields, UUID ids (speaker ids are small integers). Times inside audio are integer milliseconds; timestamps are ISO 8601.
@@ -61,7 +61,7 @@ Download links (`audio.url`, `audio.peaksUrl`, version downloads) are signed and
 
 ## Roles and permissions
 
-An account has one **type** (`super_admin`, `admin`, `annotator`) and one **status** (`pending`, `approved`, `rejected`, `deactivated`). Inside a project, a member has a **member role** (`admin`, `annotator`, `reviewer`). Project and task rights come from the member role, except for the super admin.
+An account has one **type** (`super_admin`, `admin`, `annotator`) and one **status** (`pending`, `approved`, `rejected`, `deactivated`). Inside a project, a member has a **member role** (`admin`, `annotator`, `reviewer`). Project and task rights come from the member role, except for the super admin. Separately, a single task can be shared with any approved account for viewing only (D-087).
 
 | Status                    | Allowed                                               |
 | ------------------------- | ----------------------------------------------------- |
@@ -83,6 +83,9 @@ An account has one **type** (`super_admin`, `admin`, `annotator`) and one **stat
 | Edit, start, submit during verification      | yes         | yes           | read only          | reviewing |
 | Send back to annotator                       | yes         | yes           |                    | reviewing |
 | Import a transcript                          | yes         | yes           | transcription only |           |
+| Share a task for viewing                     | yes         | yes           |                    |           |
+
+A **viewer** of a shared task, member or not, can open it, play the audio, read and download the transcript and see its versions and edits, but changes nothing and doesn't see anyone's active time. A viewer who isn't a member sees the project with only the shared tasks. Removing a member also removes what was shared with them in that project.
 
 An annotator account can hold the `annotator` role, the `reviewer` role or both in a project, and may annotate and review the same task.
 
@@ -190,7 +193,7 @@ A task moves through two stages, `transcription` then `verification`, with statu
 
 | Method | Path                                                     | Who             | Notes                                               |
 | ------ | -------------------------------------------------------- | --------------- | --------------------------------------------------- |
-| GET    | `/projects/{projectId}/tasks?stage=&status=&assigneeId=` | Member          | Annotators and reviewers get only theirs            |
+| GET    | `/projects/{projectId}/tasks?stage=&status=&assigneeId=` | Member          | Others get only their own and shared tasks          |
 | POST   | `/projects/{projectId}/task-uploads`                     | Admin           | Signed upload URL                                   |
 | POST   | `/projects/{projectId}/tasks`                            | Admin           | Create from an upload                               |
 | GET    | `/tasks/{taskId}`                                        | Viewer          | Task, project, audio, speakers, segments, `canEdit` |
@@ -203,6 +206,10 @@ A task moves through two stages, `transcription` then `verification`, with statu
 | POST   | `/tasks/{taskId}/submit`                                 | Worker          | `{message?}`; next stage, or `completed`            |
 | POST   | `/tasks/{taskId}/send-back`                              | Reviewer, Admin | `{message?}`; back to transcription                 |
 | POST   | `/tasks/{taskId}/reopen`                                 | Admin           | `completed` → verification                          |
+| GET    | `/tasks/{taskId}/viewers`                                | Admin           | `{viewers: [{user, addedAt}]}`                      |
+| GET    | `/tasks/{taskId}/viewer-candidates`                      | Admin           | `{users}` the task can be shared with               |
+| POST   | `/tasks/{taskId}/viewers`                                | Admin           | `{userId}` → 201 `{viewer}`                         |
+| DELETE | `/tasks/{taskId}/viewers/{userId}`                       | Admin           | 204                                                 |
 
 Each task carries `metadata`, the string pairs from the `[metadata]` section of its transcript file. It is set when a task is created with a transcript, and replaced when an admin imports a file that has the section. It can be edited with `PUT /tasks/{taskId}/metadata`. Each task also carries `scores`: the mean, min and max of every numeric value on its segments' metadata lines. `progress` counts its segments (transcribed, verified, flagged) and speakers, and gives speech, verified and active time in milliseconds, plus word counts, average segment and minute WER against the imported text and words Δ.
 

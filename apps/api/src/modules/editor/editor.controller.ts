@@ -11,7 +11,7 @@ import { taskScope } from "../../http/middleware/scope";
 import { tagDefaultsOf } from "../../lib/tagDefaults";
 import { toSegmentDto } from "../segments/segments.dto";
 import { toSpeakerDto } from "../speakers/speakers.dto";
-import { toTaskDto } from "../tasks/tasks.dto";
+import { seesActivity, toTaskDto } from "../tasks/tasks.dto";
 import type { AudioLinks } from "../tasks/tasks.service";
 import type { EditorService } from "./editor.service";
 
@@ -36,7 +36,9 @@ export function createEditorController(editor: EditorService): EditorController 
       });
       const { task } = workspace;
       const body: TaskDetailResponse = {
-        task: toTaskDto(task),
+        task: toTaskDto(task, {
+          activity: seesActivity(task, workspace.access, authUser(req).id),
+        }),
         project: {
           id: task.projectId,
           name: task.projectName,

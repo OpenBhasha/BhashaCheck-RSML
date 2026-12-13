@@ -212,6 +212,13 @@ Format for new entries:
 
 ## Decided
 
+### D-087 — View-only sharing of single tasks
+
+- Date: 2026-12-13 · Status: decided (owner: single tasks, approved accounts only, read and download; granted by admins and the super admin); details proposed
+- Options: a project viewer role, single tasks (chosen), or both; a public link (not chosen).
+- Decision: a `task_viewers` table (migration 0015); `GET/POST /tasks/:taskId/viewers`, `GET …/viewer-candidates` and `DELETE …/viewers/:userId`; a fourth project access level, `view`. Viewers play audio, read and download the transcript and see versions and edits, and change nothing.
+- Details (proposed): viewers don't see anyone's active time or the Progress tab. Removing a project member removes their shares there. Shares don't give a project admin password-reset or view-as reach over anyone, and a share from a project they don't run narrows it (D-081, D-082). One task is shared at a time.
+
 ### D-086 — Default dialect, accent and domain, per project and task
 
 - Date: 2026-12-13 · Status: decided (owner: as in editor.richspeech.org; task with project fallback; set by whoever can edit the task)

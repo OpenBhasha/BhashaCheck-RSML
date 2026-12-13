@@ -5,6 +5,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { LONGEST_ACTIVE_GAP_SECONDS } from "../../lib/activeTime";
 import type { Executor, Tx } from "../../db/client";
 import { single } from "../../db/rows";
+import { sharedWith } from "../../db/sharedTasks";
 import { projects, segmentRevisions, segments, tasks, users } from "../../db/schema";
 
 export type NewTask = typeof tasks.$inferInsert;
@@ -50,7 +51,7 @@ export type TaskFilter = {
   status?: TaskStatus | undefined;
   assigneeId?: string | undefined;
   reviewerId?: string | undefined;
-  workerId?: string | undefined;
+  visibleTo?: { userId: string; ownWork: boolean } | undefined;
 };
 
 const assignee = alias(users, "assignee");
@@ -198,9 +199,12 @@ export async function listTaskRecords(
   if (filter.status) conditions.push(eq(tasks.status, filter.status));
   if (filter.assigneeId) conditions.push(eq(tasks.assigneeId, filter.assigneeId));
   if (filter.reviewerId) conditions.push(eq(tasks.reviewerId, filter.reviewerId));
-  if (filter.workerId) {
+  if (filter.visibleTo) {
+    const { userId, ownWork } = filter.visibleTo;
     conditions.push(
-      sql`(${tasks.assigneeId} = ${filter.workerId} or ${tasks.reviewerId} = ${filter.workerId})`,
+      ownWork
+        ? sql`(${tasks.assigneeId} = ${userId} or ${tasks.reviewerId} = ${userId} or ${sharedWith(userId)})`
+        : sharedWith(userId),
     );
   }
   return selectRecords(executor)

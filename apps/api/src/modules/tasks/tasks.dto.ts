@@ -1,11 +1,20 @@
-import type { Task } from "@bhashacheck/contracts";
+import type { ProjectAccess, Task } from "@bhashacheck/contracts";
 import type { TaskRecord } from "./tasks.repository";
 
 function person(id: string | null, name: string | null): Task["assignee"] {
   return id && name ? { id, name } : null;
 }
 
-export function toTaskDto(record: TaskRecord): Task {
+function withoutActivity(progress: Task["progress"]): Task["progress"] {
+  return { ...progress, activeMs: 0, activeByPerson: [] };
+}
+
+export function seesActivity(record: TaskRecord, access: ProjectAccess, userId: string): boolean {
+  if (access === "manage") return true;
+  return access !== "view" && (record.assigneeId === userId || record.reviewerId === userId);
+}
+
+export function toTaskDto(record: TaskRecord, { activity = true } = {}): Task {
   return {
     id: record.id,
     projectId: record.projectId,
@@ -16,7 +25,7 @@ export function toTaskDto(record: TaskRecord): Task {
     reviewer: person(record.reviewerId, record.reviewerName),
     metadata: record.metadata,
     scores: record.scores,
-    progress: record.progress,
+    progress: activity ? record.progress : withoutActivity(record.progress),
     audio: {
       originalName: record.audioOriginalName,
       mimeType: record.audioMimeType,

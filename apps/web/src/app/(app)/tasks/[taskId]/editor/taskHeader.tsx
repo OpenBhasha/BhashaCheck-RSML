@@ -1,6 +1,7 @@
 import type { TaskDetailResponse } from "@bhashacheck/contracts";
 import Link from "next/link";
 import { useState } from "react";
+import { ShareTaskModal } from "@/components/shareTaskModal";
 import { TaskStageBadges } from "@/components/taskStatus";
 import { taskTitle } from "@/lib/taskText";
 import { CommitModal, type CommitPrompt } from "./commitModal";
@@ -80,6 +81,7 @@ export function TaskHeader({
   const { task, project } = detail;
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Action | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   async function run(action: Action, message?: string): Promise<void> {
     setPending(null);
@@ -105,6 +107,7 @@ export function TaskHeader({
         </div>
       </div>
       <TaskStageBadges task={task} />
+      {project.access === "view" ? <span className="status-badge">View only</span> : null}
       <div className="task-head-people">
         <div>Annotator: {task.assignee?.name ?? "not assigned"}</div>
         <div>Reviewer: {task.reviewer?.name ?? "not assigned"}</div>
@@ -144,6 +147,16 @@ export function TaskHeader({
         >
           <i className="bi bi-gear" aria-hidden="true" />
         </button>
+        {project.access === "manage" ? (
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-secondary"
+            title="Share this task for viewing"
+            onClick={() => setSharing(true)}
+          >
+            <i className="bi bi-person-plus" aria-hidden="true" /> Share
+          </button>
+        ) : null}
         {availableActions(detail, userId).map((action) => (
           <button
             key={action.transition}
@@ -156,6 +169,7 @@ export function TaskHeader({
           </button>
         ))}
       </div>
+      {sharing ? <ShareTaskModal task={task} onClose={() => setSharing(false)} /> : null}
       {pending?.commit ? (
         <CommitModal
           prompt={pending.commit}

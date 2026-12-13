@@ -153,7 +153,8 @@ function storedKeys(files: TaskFiles): string[] {
 }
 
 function visibleTo(access: ProjectAccess, user: PublicUser, filter: ListTasksQuery): TaskFilter {
-  return access === "manage" ? filter : { ...filter, workerId: user.id };
+  if (access === "manage") return filter;
+  return { ...filter, visibleTo: { userId: user.id, ownWork: access !== "view" } };
 }
 
 export function createTasksService({

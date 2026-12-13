@@ -30,6 +30,7 @@ import {
   projectTaskRoutes,
   taskRoutes,
 } from "./modules/tasks/tasks.routes";
+import { taskViewerRoutes } from "./modules/taskViewers/taskViewers.routes";
 import {
   TRANSCRIPT_IMPORT_PATH,
   transcriptImportBody,
@@ -108,6 +109,7 @@ export function createApp({ config, db, logger, services }: AppDeps): Express {
       editSessions: services.editSessions,
       authenticate,
       nested: [
+        taskViewerRoutes({ taskViewers: services.taskViewers }),
         editorRoutes({ editor: services.editor }),
         workflowRoutes({ workflow: services.workflow }),
         speakerRoutes({ speakers: services.speakers, editSessions: services.editSessions }),

@@ -1,8 +1,21 @@
 import type { TagDefaultKey } from "@bhashacheck/contracts";
 import type { AssignableRole, MemberRole, TaskCounts } from "@bhashacheck/contracts";
-import { and, asc, desc, eq, getTableColumns, notExists, or, type SQL, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  notExists,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { Executor } from "../../db/client";
 import { single } from "../../db/rows";
+import { sharedWith } from "../../db/sharedTasks";
 import { projectMembers, projects, tasks, users } from "../../db/schema";
 
 export type ProjectRow = typeof projects.$inferSelect;
@@ -11,7 +24,7 @@ export type ProjectPatch = Partial<
   Pick<NewProject, "name" | "description" | "defaultCodeMixLanguage" | TagDefaultKey>
 >;
 export type ProjectWithCounts = ProjectRow & { taskCounts: TaskCounts };
-export type MemberProject = ProjectWithCounts & { memberRoles: MemberRole[] };
+export type MemberProject = ProjectWithCounts & { memberRoles: MemberRole[] | null };
 
 export type MemberRecord = {
   user: {
@@ -79,10 +92,17 @@ export async function listMemberProjects(
     eq(tasks.projectId, projects.id),
     or(
       sql`'admin' = any(${projectMembers.roles})`,
-      eq(tasks.assigneeId, userId),
-      eq(tasks.reviewerId, userId),
+      and(
+        isNotNull(projectMembers.userId),
+        or(eq(tasks.assigneeId, userId), eq(tasks.reviewerId, userId)),
+      ),
+      sharedWith(userId),
     ),
   );
+  const sharedProjects = executor
+    .select({ id: tasks.projectId })
+    .from(tasks)
+    .where(sharedWith(userId));
   const rows = await executor
     .select({
       project: getTableColumns(projects),
@@ -90,12 +110,17 @@ export async function listMemberProjects(
       memberRoles: projectMembers.roles,
     })
     .from(projects)
-    .innerJoin(
+    .leftJoin(
       projectMembers,
       and(eq(projectMembers.projectId, projects.id), eq(projectMembers.userId, userId)),
     )
     .leftJoin(tasks, visibleTasks)
-    .where(onlyProject(projectId))
+    .where(
+      and(
+        onlyProject(projectId),
+        or(isNotNull(projectMembers.userId), inArray(projects.id, sharedProjects)),
+      ),
+    )
     .groupBy(projects.id, projectMembers.roles)
     .orderBy(desc(projects.updatedAt));
   return rows.map((row) => ({

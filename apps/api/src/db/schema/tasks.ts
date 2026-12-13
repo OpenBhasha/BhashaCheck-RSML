@@ -8,6 +8,7 @@ import {
   json,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -76,5 +77,25 @@ export const tasks = pgTable(
     check("tasks_audio_duration_positive", sql`${t.audioDurationMs} > 0`),
     check("tasks_audio_size_positive", sql`${t.audioSizeBytes} > 0`),
     check("tasks_next_speaker_id_positive", sql`${t.nextSpeakerId} >= 1`),
+  ],
+);
+
+export const taskViewers = pgTable(
+  "task_viewers",
+  {
+    taskId: uuid()
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    addedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    addedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.taskId, t.userId] }),
+    index("task_viewers_user_idx").on(t.userId),
   ],
 );
