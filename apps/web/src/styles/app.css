@@ -164,6 +164,37 @@ h3 {
   color: var(--accent-ink);
 }
 
+.user-chip .bi {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .app-header {
+    padding: 8px 12px;
+  }
+  .app-header .tagline,
+  .app-header .app-version {
+    display: none;
+  }
+  .header-right {
+    gap: 6px;
+  }
+  .user-chip .bi {
+    display: block;
+    font-size: 18px;
+    padding: 0 6px;
+  }
+  .user-chip span {
+    display: none;
+  }
+}
+
+@media (max-width: 419px) {
+  .app-header .brand > div {
+    display: none;
+  }
+}
+
 .icon-btn {
   border: none;
   background: transparent;

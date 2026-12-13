@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export function Brand() {
   return (
-    <Link href="/" className="brand">
+    <Link href="/" className="brand" aria-label="BhashaCheck home">
       <i className="bi bi-soundwave" aria-hidden="true" />
       <div>
         <strong>BhashaCheck</strong>

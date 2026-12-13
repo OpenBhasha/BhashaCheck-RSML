@@ -37,7 +37,10 @@ export function AppHeader({ user }: { user: User }) {
           {user.role === "super_admin" ? <NavLink href="/admin/users" label="Users" /> : null}
         </nav>
         <Link href="/profile" className="user-chip" title="Your profile">
-          {user.name} · {ROLE_LABELS[user.role]}
+          <i className="bi bi-person-circle" aria-hidden="true" />
+          <span>
+            {user.name} · {ROLE_LABELS[user.role]}
+          </span>
         </Link>
         {viewing ? null : (
           <button
