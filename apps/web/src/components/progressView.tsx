@@ -25,9 +25,9 @@ import { errorMessage } from "./forms";
 const COLUMNS: { label: string; value: (metrics: ProgressMetrics) => string }[] = [
   { label: "Active time", value: (metrics) => formatDuration(metrics.activeMs) },
   { label: "Tasks", value: (metrics) => metrics.tasks.toLocaleString() },
-  { label: "Audio", value: (metrics) => formatDuration(metrics.audioMs) },
+  { label: "Verified audio", value: (metrics) => formatDuration(metrics.audioMs) },
   { label: "Segments", value: (metrics) => metrics.segments.toLocaleString() },
-  { label: "Speech", value: (metrics) => formatDuration(metrics.speechMs) },
+  { label: "Verified speech", value: (metrics) => formatDuration(metrics.speechMs) },
   { label: "Submitted", value: (metrics) => metrics.submitted.toLocaleString() },
 ];
 

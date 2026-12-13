@@ -30,7 +30,7 @@ async function workedTask() {
       .set({ editedAt: new Date(`2026-03-10T${times[index] ?? "05:00:00"}Z`) })
       .where(eq(segmentRevisions.id, row.id));
   }
-  return { ...team, editor };
+  return { ...team, editor, first, second };
 }
 
 function read(auth: string, path = "/api/v1/progress", query: object = RANGE) {
@@ -43,7 +43,7 @@ async function people(auth: string, path?: string, query?: object) {
 }
 
 describe("progress", () => {
-  it("totals a person's active time, segments and speech for the period", async () => {
+  it("totals a person's active time, tasks and segments for the period", async () => {
     const { annotator } = await workedTask();
 
     const [person] = await people(annotator.auth);
@@ -53,10 +53,23 @@ describe("progress", () => {
       activeMs: 300_000,
       tasks: 1,
       segments: 2,
-      speechMs: 5000,
+      audioMs: 0,
+      speechMs: 0,
       submitted: 0,
     });
     expect(person?.periods.map((period) => period.start)).toEqual(["2026-03-10"]);
+  });
+
+  it("counts verified segments only, with the silence before them at the start", async () => {
+    const { annotator, editor, first, second } = await workedTask();
+    await editor.patch(`/segments/${first.id}`, { startMs: 500, verified: true }).expect(200);
+
+    const [partly] = await people(annotator.auth);
+    expect(partly?.total).toMatchObject({ audioMs: 2000, speechMs: 1500 });
+
+    await editor.patch(`/segments/${second.id}`, { verified: true }).expect(200);
+    const [all] = await people(annotator.auth);
+    expect(all?.total).toMatchObject({ audioMs: 5000, speechMs: 4500 });
   });
 
   it("starts weeks on Monday and months on the first", async () => {

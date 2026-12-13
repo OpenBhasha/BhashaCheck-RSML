@@ -51,7 +51,7 @@ Inside a project, an annotator account is a member as either an **annotator** or
 
 **Devices (D-083).** The task editor needs a physical keyboard; phones and other touch devices without one see a "Use a larger screen" notice there, and every other page works on any device. The editor shows it too when the window is too small for the text boxes (D-084).
 
-**Progress (D-085).** A Progress page and a project tab show active time, tasks, audio, segments, speech and submissions per person, for a chosen period grouped by day, week or month. Admins see the people in their projects; everyone else sees only their own.
+**Progress (D-085).** A Progress page and a project tab show active time, tasks, verified audio, segments, verified speech and submissions per person, for a chosen period grouped by day, week or month. Admins see the people in their projects; everyone else sees only their own.
 
 **Account help (D-081, D-082).** The super admin, or a project admin for annotator accounts whose every project that admin runs, can create a password reset link (one hour, one use; a newer link replaces it) and can view the app as that user. Viewing is read only.
 

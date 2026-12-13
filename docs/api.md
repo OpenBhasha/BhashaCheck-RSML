@@ -242,7 +242,7 @@ All of these need Worker. A completed task returns 409. The worker's first edit 
 | GET    | `/progress`                      | Approved | `?from=&to=&group=&timeZone=`        |
 | GET    | `/projects/{projectId}/progress` | Member   | Same query and response; one project |
 
-`from` and `to` are optional inclusive `YYYY-MM-DD` dates in `timeZone` (an IANA name), at most 366 days apart when both are given; leave them out for all time. `group` is `day`, `week` (Monday first) or `month`. The response is `{people: [{id, name, total, periods: [{start, ...}]}]}` with `activeMs`, `tasks`, `audioMs`, `segments`, `speechMs` and `submitted`. The super admin sees everyone; a project admin sees everyone in the projects they run and their own work elsewhere; everyone else sees only themselves.
+`from` and `to` are optional inclusive `YYYY-MM-DD` dates in `timeZone` (an IANA name), at most 366 days apart when both are given; leave them out for all time. `group` is `day`, `week` (Monday first) or `month`. The response is `{people: [{id, name, total, periods: [{start, ...}]}]}` with `activeMs`, `tasks`, `audioMs`, `segments`, `speechMs` and `submitted`. `audioMs` and `speechMs` count verified work only. The super admin sees everyone; a project admin sees everyone in the projects they run and their own work elsewhere; everyone else sees only themselves.
 
 ## Not implemented
 

@@ -47,7 +47,6 @@ export async function listProgress(
     with edit as (
       select ${segmentRevisions.editedBy} as person, bucket, ${segmentRevisions.taskId} as task_id,
         ${segmentRevisions.segmentId} as segment_id, ${segmentRevisions.action} as action,
-        ${tasks.audioDurationMs} as audio_ms,
         extract(epoch from ${editedAt} - lag(${editedAt}) over (
           partition by bucket, ${segmentRevisions.editedBy}, ${segmentRevisions.taskId}
           order by ${editedAt}, ${segmentRevisions.id}
@@ -60,20 +59,38 @@ export async function listProgress(
         and ${visible(reach, sql`${segmentRevisions.editedBy}`)}
     ), slice as (
       select person, case when bucket then period end as start, task_id, segment_id, action,
-        audio_ms, gap, bucket, period
+        gap, bucket, period
       from edit
     ), active as (
       select person, start, round(coalesce(sum(gap) filter (
         where gap <= ${LONGEST_ACTIVE_GAP_SECONDS}), 0) * 1000) as ms
       from slice group by person, start
     ), worked as (
-      select person, start, count(*) as tasks, sum(audio_ms) as audio_ms
-      from (select distinct person, start, task_id, audio_ms from slice where action <> 'create') as t
-      group by person, start
+      select person, start, count(distinct task_id) as tasks
+      from slice where action <> 'create' group by person, start
+    ), cue as (
+      select ${segments.id} as id, ${segments.startMs} as start_ms, ${segments.endMs} as end_ms,
+        ${segments.verified} as verified,
+        coalesce(max(${segments.endMs}) over (
+          partition by ${segments.taskId} order by ${segments.startMs}, ${segments.endMs}
+          rows between unbounded preceding and 1 preceding
+        ), 0) as reach,
+        min(${segments.startMs}) filter (where not ${segments.verified}) over (
+          partition by ${segments.taskId}
+        ) as unverified_from
+      from ${segments}
+      where ${segments.taskId} in (select task_id from slice)
     ), changed as (
-      select t.person, t.start, count(*) as segments, sum(s.end_ms - s.start_ms) as speech_ms
+      select t.person, t.start, count(*) as segments,
+        sum(cue.end_ms - cue.start_ms) filter (where cue.verified) as speech_ms,
+        sum(case
+          when not cue.verified then 0
+          when cue.unverified_from is null or cue.start_ms < cue.unverified_from
+            then greatest(0, cue.end_ms - cue.reach)
+          else cue.end_ms - cue.start_ms
+        end) as audio_ms
       from (select distinct person, start, segment_id from slice where action <> 'create') as t
-      join ${segments} as s on s.id = t.segment_id
+      join cue on cue.id = t.segment_id
       group by t.person, t.start
     ), handed as (
       select ${transcriptVersions.authorId} as person,
@@ -91,7 +108,7 @@ export async function listProgress(
     select ${users.id} as id, ${users.name} as name, keys.start::text as start,
       coalesce(active.ms, 0)::float8 as "activeMs",
       coalesce(worked.tasks, 0)::int as tasks,
-      coalesce(worked.audio_ms, 0)::float8 as "audioMs",
+      coalesce(changed.audio_ms, 0)::float8 as "audioMs",
       coalesce(changed.segments, 0)::int as segments,
       coalesce(changed.speech_ms, 0)::float8 as "speechMs",
       coalesce(handed.submitted, 0)::int as submitted
