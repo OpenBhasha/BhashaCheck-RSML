@@ -25,9 +25,11 @@ function visible(reach: ProgressReach, actor: SQL): SQL {
   return conditions.length ? sql.join(conditions, sql` and `) : sql`true`;
 }
 
-function within(range: ProgressQuery, moment: SQL): SQL {
-  return sql`${moment} >= (${range.from}::date)::timestamp at time zone ${range.timeZone}
-    and ${moment} < (${range.to}::date + 1)::timestamp at time zone ${range.timeZone}`;
+function within({ from, to, timeZone }: ProgressQuery, moment: SQL): SQL {
+  const bounds: SQL[] = [sql`true`];
+  if (from) bounds.push(sql`${moment} >= (${from}::date)::timestamp at time zone ${timeZone}`);
+  if (to) bounds.push(sql`${moment} < (${to}::date + 1)::timestamp at time zone ${timeZone}`);
+  return sql.join(bounds, sql` and `);
 }
 
 function periodOf(range: ProgressQuery, moment: SQL): SQL {

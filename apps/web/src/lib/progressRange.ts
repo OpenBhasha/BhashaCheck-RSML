@@ -1,12 +1,13 @@
 import type { ProgressGroup } from "@bhashacheck/contracts";
 
-export const PERIODS = ["today", "week", "month", "custom"] as const;
+export const PERIODS = ["today", "week", "month", "all", "custom"] as const;
 export type Period = (typeof PERIODS)[number];
 
 export const PERIOD_LABELS: Record<Period, string> = {
   today: "Today",
   week: "This week",
   month: "This month",
+  all: "All time",
   custom: "Custom",
 };
 
@@ -22,7 +23,7 @@ export function isoDate(date: Date): string {
   return `${String(date.getFullYear())}-${month}-${day}`;
 }
 
-export function periodRange(period: Exclude<Period, "custom">, today: Date) {
+export function periodRange(period: "today" | "week" | "month", today: Date) {
   const from = new Date(today);
   if (period === "week") from.setDate(today.getDate() - ((today.getDay() + 6) % 7));
   if (period === "month") from.setDate(1);

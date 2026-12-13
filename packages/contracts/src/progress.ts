@@ -17,19 +17,22 @@ function isTimeZone(value: string): boolean {
 
 export const progressQuerySchema = z
   .object({
-    from: z.iso.date(),
-    to: z.iso.date(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
     group: z.enum(PROGRESS_GROUPS),
     timeZone: z.string().max(60).refine(isTimeZone, "Unknown time zone"),
   })
-  .refine((query) => query.from <= query.to, {
+  .refine((query) => !query.from || !query.to || query.from <= query.to, {
     message: "The start date is after the end date",
     path: ["from"],
   })
-  .refine((query) => (Date.parse(query.to) - Date.parse(query.from)) / DAY_MS < MAX_PROGRESS_DAYS, {
-    message: `Pick at most ${String(MAX_PROGRESS_DAYS)} days`,
-    path: ["to"],
-  });
+  .refine(
+    (query) =>
+      !query.from ||
+      !query.to ||
+      (Date.parse(query.to) - Date.parse(query.from)) / DAY_MS < MAX_PROGRESS_DAYS,
+    { message: `Pick at most ${String(MAX_PROGRESS_DAYS)} days`, path: ["to"] },
+  );
 export type ProgressQuery = z.infer<typeof progressQuerySchema>;
 export type ProgressGroup = ProgressQuery["group"];
 

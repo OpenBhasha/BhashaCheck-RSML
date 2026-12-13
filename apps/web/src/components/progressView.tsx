@@ -101,7 +101,7 @@ export function ProgressView({ projectId }: { projectId?: string }) {
   const [period, setPeriod] = useState<Period>("week");
   const [group, setGroup] = useState<ProgressGroup>("day");
   const [custom, setCustom] = useState(() => periodRange("month", today));
-  const range = period === "custom" ? custom : periodRange(period, today);
+  const range = period === "custom" ? custom : period === "all" ? {} : periodRange(period, today);
   const input = { ...range, group, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
   const checked = progressQuerySchema.safeParse(input);
 

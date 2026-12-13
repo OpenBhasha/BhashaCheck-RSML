@@ -75,6 +75,17 @@ describe("progress", () => {
     expect(await people(annotator.auth, undefined, { ...RANGE, from: "2026-03-11" })).toEqual([]);
   });
 
+  it("counts all work when no dates are given", async () => {
+    const { annotator } = await workedTask();
+
+    const [person] = await people(annotator.auth, undefined, {
+      group: "month",
+      timeZone: "Asia/Kolkata",
+    });
+
+    expect(person?.total.segments).toBe(2);
+  });
+
   it("shows admins of the project everyone, and others only themselves", async () => {
     const { project, admin, reviewer, superAdmin, annotator } = await workedTask();
     const path = `/api/v1/projects/${project.id}/progress`;
