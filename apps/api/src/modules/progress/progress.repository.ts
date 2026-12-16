@@ -10,7 +10,11 @@ export type ProgressReach = {
   managedProjectIds?: string[] | undefined;
 };
 
-export type ProgressRow = ProgressMetrics & { id: string; name: string; start: string | null };
+export type ProgressRow = ProgressMetrics & {
+  id: string | null;
+  name: string | null;
+  start: string | null;
+};
 
 function visible(reach: ProgressReach, actor: SQL): SQL {
   const conditions: SQL[] = [];
@@ -58,9 +62,10 @@ export async function listProgress(
       where ${within(range, editedAt)}
         and ${visible(reach, sql`${segmentRevisions.editedBy}`)}
     ), slice as (
-      select person, case when bucket then period end as start, task_id, segment_id, action,
-        gap, bucket, period
+      select case when not everyone then person end as person,
+        case when bucket then period end as start, task_id, segment_id, action, gap
       from edit
+      cross join (values (true), (false)) as who(everyone)
     ), active as (
       select person, start, round(coalesce(sum(gap) filter (
         where gap <= ${LONGEST_ACTIVE_GAP_SECONDS}), 0) * 1000) as ms
@@ -93,11 +98,12 @@ export async function listProgress(
       join cue on cue.id = t.segment_id
       group by t.person, t.start
     ), handed as (
-      select ${transcriptVersions.authorId} as person,
+      select case when not everyone then ${transcriptVersions.authorId} end as person,
         case when bucket then ${periodOf(range, createdAt)} end as start, count(*) as submitted
       from ${transcriptVersions}
       join ${tasks} on ${tasks.id} = ${transcriptVersions.taskId}
       cross join (values (true), (false)) as split(bucket)
+      cross join (values (true), (false)) as who(everyone)
       where ${transcriptVersions.event} in ('submitted', 'approved')
         and ${within(range, createdAt)}
         and ${visible(reach, sql`${transcriptVersions.authorId}`)}
@@ -113,11 +119,11 @@ export async function listProgress(
       coalesce(changed.speech_ms, 0)::float8 as "speechMs",
       coalesce(handed.submitted, 0)::int as submitted
     from keys
-    join ${users} on ${users.id} = keys.person
-    left join active on active.person = keys.person and active.start is not distinct from keys.start
-    left join worked on worked.person = keys.person and worked.start is not distinct from keys.start
-    left join changed on changed.person = keys.person and changed.start is not distinct from keys.start
-    left join handed on handed.person = keys.person and handed.start is not distinct from keys.start
+    left join ${users} on ${users.id} = keys.person
+    left join active on active.person is not distinct from keys.person and active.start is not distinct from keys.start
+    left join worked on worked.person is not distinct from keys.person and worked.start is not distinct from keys.start
+    left join changed on changed.person is not distinct from keys.person and changed.start is not distinct from keys.start
+    left join handed on handed.person is not distinct from keys.person and handed.start is not distinct from keys.start
     order by ${users.name}, ${users.id}, keys.start desc nulls first
   `);
   return result.rows;

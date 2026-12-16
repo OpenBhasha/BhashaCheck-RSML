@@ -256,6 +256,8 @@ Only the task's assigned annotator can change `verified`, and only its assigned 
 
 `from` and `to` are optional inclusive `YYYY-MM-DD` dates in `timeZone` (an IANA name), at most 366 days apart when both are given; leave them out for all time. `group` is `day`, `week` (Monday first) or `month`. The response is `{people: [{id, name, total, periods: [{start, ...}]}]}` with `activeMs`, `tasks`, `audioMs`, `segments`, `speechMs` and `submitted`. `audioMs` and `speechMs` count verified work only. The super admin sees everyone; a project admin sees everyone in the projects they run and their own work elsewhere; everyone else sees only themselves.
 
+`everyone: {total, periods}` is the aggregate of the work the caller can see. Tasks, segments, audio and speech are counted once however many people worked on them; active time and submissions add up (D-091).
+
 ## Not implemented
 
 The design also describes project export and segmentation jobs. These routes do not exist yet and return 404.

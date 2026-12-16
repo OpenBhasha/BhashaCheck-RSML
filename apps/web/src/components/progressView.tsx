@@ -33,7 +33,9 @@ const COLUMNS: { label: string; value: (metrics: ProgressMetrics) => string }[] 
   { label: "Submitted", value: (metrics) => metrics.submitted.toLocaleString() },
 ];
 
-type Row = { key: string; lead: string[]; metrics: ProgressMetrics };
+const EVERYONE = "Everyone";
+
+type Row = { key: string; lead: string[]; metrics: ProgressMetrics; isTotal?: boolean };
 
 function MetricsTable({ leading, rows }: { leading: string[]; rows: Row[] }) {
   return (
@@ -51,7 +53,7 @@ function MetricsTable({ leading, rows }: { leading: string[]; rows: Row[] }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.key}>
+            <tr key={row.key} className={row.isTotal ? "progress-total" : undefined}>
               {leading.map((label, index) => (
                 <td key={label}>{row.lead[index]}</td>
               ))}
@@ -75,19 +77,29 @@ function ProgressTables({ data, group }: { data: ProgressResponse; group: Progre
       </div>
     );
   }
-  const totals = data.people.map((person) => ({
-    key: person.id,
-    lead: [person.name],
-    metrics: person.total,
-  }));
-  const breakdown = data.people
-    .flatMap((person) => person.periods.map((period) => ({ person, period })))
-    .sort((a, b) => b.period.start.localeCompare(a.period.start))
-    .map(({ person, period }) => ({
-      key: `${period.start} ${person.id}`,
-      lead: [periodLabel(period.start, group), person.name],
-      metrics: period,
-    }));
+  const totals: Row[] = [
+    ...data.people.map((person) => ({
+      key: person.id,
+      lead: [person.name],
+      metrics: person.total,
+    })),
+    { key: "everyone", lead: [EVERYONE], metrics: data.everyone.total, isTotal: true },
+  ];
+  const breakdown = [...data.everyone.periods]
+    .sort((a, b) => b.start.localeCompare(a.start))
+    .flatMap((all): Row[] => {
+      const label = periodLabel(all.start, group);
+      const rows: Row[] = data.people.flatMap((person) =>
+        person.periods
+          .filter((period) => period.start === all.start)
+          .map((period) => ({
+            key: `${all.start} ${person.id}`,
+            lead: [label, person.name],
+            metrics: period,
+          })),
+      );
+      return [...rows, { key: all.start, lead: [label, EVERYONE], metrics: all, isTotal: true }];
+    });
   return (
     <>
       <h5>Totals</h5>

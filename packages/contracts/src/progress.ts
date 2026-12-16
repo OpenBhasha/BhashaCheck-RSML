@@ -48,14 +48,14 @@ export const progressMetricsSchema = z.object({
 });
 export type ProgressMetrics = z.infer<typeof progressMetricsSchema>;
 
+const progressSummarySchema = z.object({
+  total: progressMetricsSchema,
+  periods: z.array(progressMetricsSchema.extend({ start: z.iso.date() })),
+});
+export type ProgressSummary = z.infer<typeof progressSummarySchema>;
+
 export const progressResponseSchema = z.object({
-  people: z.array(
-    z.object({
-      id: z.uuid(),
-      name: z.string(),
-      total: progressMetricsSchema,
-      periods: z.array(progressMetricsSchema.extend({ start: z.iso.date() })),
-    }),
-  ),
+  people: z.array(progressSummarySchema.extend({ id: z.uuid(), name: z.string() })),
+  everyone: progressSummarySchema,
 });
 export type ProgressResponse = z.infer<typeof progressResponseSchema>;

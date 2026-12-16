@@ -7,6 +7,12 @@ Every decision that shapes the system is recorded here, newest first within each
 Format for new entries:
 
 ```md
+### D-091 — Totals on Progress
+
+- Date: 2026-12-16 · Status: decided
+- Decision: Progress shows an Everyone row under the totals and in each period. Work shared by several people (task, segment, audio, speech) is counted once; active time and submissions add up.
+- Consequences: the progress response gains `everyone: {total, periods}`, computed by the server over what the caller can see.
+
 ### D-090 — Stepping through Progress periods
 
 - Date: 2026-12-16 · Status: decided

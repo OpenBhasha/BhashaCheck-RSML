@@ -135,6 +135,29 @@ describe("progress", () => {
     expect(person?.total.submitted).toBe(1);
   });
 
+  it("totals everyone, counting shared work once and adding active time", async () => {
+    const { admin, annotator, reviewer, task, editor, first, second } = await workedTask();
+    for (const { id } of [first, second]) {
+      await editor.patch(`/segments/${id}`, { verified: true }).expect(200);
+    }
+    await editor.post("/submit").expect(200);
+    const asReviewer = editorClient(testApp(), reviewer.auth, task.id);
+    await asReviewer.post("/start").expect(200);
+    for (const { id } of [first, second]) {
+      await asReviewer.editSegment(id, { reviewed: true });
+    }
+
+    const res = await read(admin.auth, undefined, { group: "month", timeZone: "UTC" }).expect(200);
+    const { people: rows, everyone } = progressResponseSchema.parse(res.body);
+    const own = rows.filter((row) => [annotator.user.id, reviewer.user.id].includes(row.id));
+
+    expect(own.map((row) => row.total.segments)).toEqual([2, 2]);
+    expect(everyone.total).toMatchObject({ tasks: 1, segments: 2, audioMs: 5000, submitted: 1 });
+    const summed = rows.reduce((sum, row) => sum + row.total.activeMs, 0);
+    expect(Math.abs(everyone.total.activeMs - summed)).toBeLessThanOrEqual(rows.length);
+    expect(everyone.periods.length).toBeGreaterThan(0);
+  });
+
   it("rejects a backwards range and an unknown time zone", async () => {
     const { annotator } = await workedTask();
 
