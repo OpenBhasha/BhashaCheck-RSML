@@ -96,8 +96,12 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
   const inReview = task.stage === "verification";
   const reviewStarted = task.status === "in_progress" || task.status === "completed";
   const showReviewed = inReview && reviewStarted && (isReviewer || project.access === "manage");
-  const verifiedLocked = inReview && project.access !== "manage";
-  const marks = useMemo(() => ({ showReviewed, verifiedLocked }), [showReviewed, verifiedLocked]);
+  const verifiedLocked = task.assignee?.id !== userId;
+  const reviewedLocked = !isReviewer;
+  const marks = useMemo(
+    () => ({ showReviewed, verifiedLocked, reviewedLocked }),
+    [showReviewed, verifiedLocked, reviewedLocked],
+  );
   const canImport = !readOnly && (project.access === "manage" || task.stage === "transcription");
   const durationMs = task.audio.durationMs;
   const toast = useToast();
@@ -334,7 +338,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       verifyAndNext: () => {
         const active = segments.find((segment) => segment.id === activeId);
         const mark = showReviewed && isReviewer ? "reviewed" : "verified";
-        const locked = readOnly || (mark === "verified" && verifiedLocked);
+        const locked = readOnly || (mark === "verified" ? verifiedLocked : reviewedLocked);
         if (active && !active[mark] && !locked) autosave.edit(active.id, { [mark]: true });
         navigation.stepSegment(1);
       },

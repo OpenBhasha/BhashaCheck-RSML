@@ -18,8 +18,10 @@ function cue(index: number, start: number, end: number, verified: 0 | 1, flagged
 
 async function importedTask(ctx: TestApp, text: string) {
   const team = await assignedTask(ctx);
-  const client = editorClient(ctx, team.admin.auth, team.task.id);
-  await client.post("/transcript-import", { text }).expect(200);
+  const client = editorClient(ctx, team.annotator.auth, team.task.id);
+  await editorClient(ctx, team.admin.auth, team.task.id)
+    .post("/transcript-import", { text })
+    .expect(200);
   return { ...team, client };
 }
 

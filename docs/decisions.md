@@ -10,8 +10,8 @@ Format for new entries:
 ### D-089 — Reviewer's tick on every segment
 
 - Date: 2026-12-16 · Status: decided
-- Decision: each segment has a second tick, `reviewed`, for the reviewer. It appears once the reviewer has started the task, next to the annotator's `verified` box, which is locked during verification for everyone but project admins. Every segment must be reviewed before the task can be approved; sending back needs none. A change to a segment's times, text or speaker by anyone but the reviewer clears its tick.
-- Consequences: `segments.reviewed` column; `reviewed` is not written into RSML files, so an import or a restored version starts unreviewed. Splits and merges by the reviewer keep the ticks of the segments they came from.
+- Decision: each segment has a second tick, `reviewed`, for the reviewer. It appears once the reviewer has started the task, next to the annotator's `verified` box. Only the assigned annotator can change `verified` and only the assigned reviewer can change `reviewed`; project and super admins see both but can't tick either unless they hold that assignment. Every segment must be reviewed before the task can be approved; sending back needs none. A change to a segment's times, text or speaker by anyone but the reviewer clears its tick.
+- Consequences: `segments.reviewed` column; `reviewed` is not written into RSML files, so an import or a restored version starts unreviewed. Splits and merges by the reviewer keep the ticks of the segments they came from. Tasks approved before this decision had every segment marked reviewed by a one-off migration (`0018_review_approved_tasks`), since the reviewer had approved the whole task.
 
 ### D-NNN — Title
 

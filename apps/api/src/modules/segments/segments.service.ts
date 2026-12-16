@@ -117,9 +117,18 @@ function isReviewer(task: LockedTask, editor: PublicUser): boolean {
   return task.reviewerId === editor.id;
 }
 
-function assertMayMarkVerified(scope: TaskScope, task: LockedTask): void {
-  if (task.stage === "verification" && scope.access !== "manage") {
-    throw new ForbiddenError("Only project admins can change the annotator's ticks in review");
+function assertMayMarkVerified(task: LockedTask, editor: PublicUser): void {
+  if (task.assigneeId !== editor.id) {
+    throw new ForbiddenError("Only the assigned annotator can change the verified box");
+  }
+}
+
+function assertMayMarkReviewed(task: LockedTask, editor: PublicUser): void {
+  if (task.stage !== "verification") {
+    throw new RuleViolationError("Segments can only be reviewed during verification");
+  }
+  if (!isReviewer(task, editor)) {
+    throw new ForbiddenError("Only the assigned reviewer can change the reviewed box");
   }
 }
 
@@ -209,10 +218,8 @@ export function createSegmentsService({
           const current = await requireSegment(tx, locked.id, segmentId);
           const next = applyPatch(snapshotOf(current), patch, locked.audioDurationMs);
           if (sameSnapshot(snapshotOf(current), next)) return current;
-          if (next.verified !== current.verified) assertMayMarkVerified(scope, locked);
-          if (next.reviewed !== current.reviewed && locked.stage !== "verification") {
-            throw new RuleViolationError("Segments can only be reviewed during verification");
-          }
+          if (next.verified !== current.verified) assertMayMarkVerified(locked, editor);
+          if (next.reviewed !== current.reviewed) assertMayMarkReviewed(locked, editor);
           const outdated =
             patch.reviewed === undefined &&
             !isReviewer(locked, editor) &&
@@ -298,7 +305,7 @@ export function createSegmentsService({
 
     verifyAll: (scope, editor, verified) =>
       tasks.edit(scope, editor, async (tx, locked) => {
-        assertMayMarkVerified(scope, locked);
+        assertMayMarkVerified(locked, editor);
         const targets = await findSegmentsWithVerified(tx, locked.id, !verified);
         return changeMany(tx, locked.id, editor.id, targets, { verified });
       }),

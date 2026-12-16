@@ -19,8 +19,10 @@ function cue(index: number, verified: 0 | 1, text: string) {
 
 async function importedTask(ctx: TestApp, text: string) {
   const team = await assignedTask(ctx);
-  const client = editorClient(ctx, team.admin.auth, team.task.id);
-  await client.post("/transcript-import", { text }).expect(200);
+  const client = editorClient(ctx, team.annotator.auth, team.task.id);
+  await editorClient(ctx, team.admin.auth, team.task.id)
+    .post("/transcript-import", { text })
+    .expect(200);
   return { ...team, client };
 }
 
@@ -92,8 +94,10 @@ describe("word counts and segment WER", () => {
       at(3, "01:05", "six seven"),
     ].join("\n");
     const team = await assignedTask(testApp(), { audioDurationMs: 120_000 });
-    const client = editorClient(testApp(), team.admin.auth, team.task.id);
-    await client.post("/transcript-import", { text }).expect(200);
+    const client = editorClient(testApp(), team.annotator.auth, team.task.id);
+    await editorClient(testApp(), team.admin.auth, team.task.id)
+      .post("/transcript-import", { text })
+      .expect(200);
     const [first, second, third] = (await client.detail()).segments;
 
     await client.editSegment(first!.id, { verified: true });

@@ -15,7 +15,11 @@ import { TimeField } from "./timeField";
 import type { RowActivation } from "./useRowActivation";
 import type { RsmlSettings } from "./useRsmlEditor";
 
-export type SegmentMarks = { showReviewed: boolean; verifiedLocked: boolean };
+export type SegmentMarks = {
+  showReviewed: boolean;
+  verifiedLocked: boolean;
+  reviewedLocked: boolean;
+};
 
 export type RowHandlers = {
   select: (segmentId: string, options?: { seek?: boolean; focus?: boolean }) => void;
@@ -147,19 +151,28 @@ export const SegmentRow = memo(function SegmentRow({
             type="checkbox"
             className="seg-check"
             title={
-              marks.verifiedLocked ? "Verified by the annotator" : "Mark this segment verified"
+              marks.verifiedLocked
+                ? "Only the assigned annotator can change this"
+                : "Mark this segment verified"
             }
             checked={segment.verified}
             disabled={readOnly || marks.verifiedLocked}
             onChange={(event) => handlers.edit(id, { verified: event.target.checked })}
           />
           {marks.showReviewed ? (
-            <label className="seg-review" title="Mark this segment reviewed">
+            <label
+              className="seg-review"
+              title={
+                marks.reviewedLocked
+                  ? "Only the assigned reviewer can change this"
+                  : "Mark this segment reviewed"
+              }
+            >
               <input
                 type="checkbox"
                 className="seg-check"
                 checked={segment.reviewed}
-                disabled={readOnly}
+                disabled={readOnly || marks.reviewedLocked}
                 onChange={(event) => handlers.edit(id, { reviewed: event.target.checked })}
               />
               Reviewed

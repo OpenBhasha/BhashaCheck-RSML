@@ -39,7 +39,8 @@ async function importedTask(ctx: TestApp) {
   const admin = editorClient(ctx, team.admin.auth, team.task.id);
   await admin.post("/transcript-import", { text: TRANSCRIPT }).expect(200);
   const exported = async () => (await admin.get("/export").expect(200)).text;
-  return { ...team, client: admin, exported };
+  const client = editorClient(ctx, team.annotator.auth, team.task.id);
+  return { ...team, client, exported };
 }
 
 function putMetadata(ctx: TestApp, auth: string, taskId: string, metadata: object) {

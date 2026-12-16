@@ -233,7 +233,7 @@ All of these need Worker. A completed task returns 409. The worker's first edit 
 | POST   | `/tasks/{taskId}/segments/{segmentId}/split`           | `{atMs}` → `{updated, created}`                                             |
 | POST   | `/tasks/{taskId}/segments/verify-all`                  | `{verified}` → `{updated}`                                                  |
 
-During verification, only project admins can change `verified`; the reviewer ticks `reviewed` instead, which is refused (422) during transcription. A change to a segment's times, text or speaker by anyone but the reviewer clears `reviewed`. Approving a task is refused (422) until every segment is reviewed; sending it back is not (D-089). `reviewed` is not written into RSML files.
+Only the task's assigned annotator can change `verified`, and only its assigned reviewer can change `reviewed`; anyone else, admins included, gets 403. `reviewed` is refused (422) during transcription. A change to a segment's times, text or speaker by anyone but the reviewer clears `reviewed`. Approving a task is refused (422) until every segment is reviewed; sending it back is not (D-089). `reviewed` is not written into RSML files.
 
 ### History and import
 

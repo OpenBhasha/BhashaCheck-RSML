@@ -33,13 +33,24 @@ describe("reviewer ticks", () => {
   });
 
   it("lets the reviewer tick their own box but not the annotator's", async () => {
-    const { reviewer, admin, segment } = await inReview();
+    const { reviewer, segment } = await inReview();
 
     const ticked = await reviewer.editSegment(segment.id, { reviewed: true });
     expect([ticked.verified, ticked.reviewed]).toEqual([true, true]);
     await reviewer.patch(`/segments/${segment.id}`, { verified: false }).expect(403);
     await reviewer.post("/segments/verify-all", { verified: false }).expect(403);
-    await admin.patch(`/segments/${segment.id}`, { verified: false }).expect(200);
+  });
+
+  it("lets nobody else tick either box, admins included", async () => {
+    const { annotator, reviewer, admin, segment } = await inReview();
+
+    await admin.patch(`/segments/${segment.id}`, { verified: false }).expect(403);
+    await admin.patch(`/segments/${segment.id}`, { reviewed: true }).expect(403);
+    await admin.post("/segments/verify-all", { verified: false }).expect(403);
+    await annotator.patch(`/segments/${segment.id}`, { reviewed: true }).expect(403);
+    await reviewer.post("/send-back", { message: "" }).expect(200);
+    await admin.patch(`/segments/${segment.id}`, { verified: false }).expect(403);
+    await annotator.patch(`/segments/${segment.id}`, { verified: false }).expect(200);
   });
 
   it("must all be ticked before approving, but not to send back", async () => {
