@@ -18,6 +18,8 @@ import {
   periodLabel,
   periodRange,
   PERIODS,
+  rangeLabel,
+  shiftRange,
 } from "@/lib/progressRange";
 import { useProgress } from "@/lib/queries";
 import { errorMessage } from "./forms";
@@ -101,9 +103,16 @@ export function ProgressView({ projectId }: { projectId?: string }) {
   const [period, setPeriod] = useState<Period>("week");
   const [group, setGroup] = useState<ProgressGroup>("day");
   const [custom, setCustom] = useState(() => periodRange("month", today));
-  const range = period === "custom" ? custom : period === "all" ? {} : periodRange(period, today);
+  const [offset, setOffset] = useState(0);
+  const range =
+    period === "custom" ? custom : period === "all" ? null : periodRange(period, today, offset);
   const input = { ...range, group, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
   const checked = progressQuerySchema.safeParse(input);
+
+  function step(direction: -1 | 1): void {
+    if (period === "custom") setCustom(shiftRange(custom, direction, today));
+    else setOffset(offset + direction);
+  }
 
   return (
     <>
@@ -115,12 +124,39 @@ export function ProgressView({ projectId }: { projectId?: string }) {
               type="button"
               className={`btn btn-sm ${value === period ? "btn-primary" : "btn-outline-secondary"}`}
               aria-pressed={value === period}
-              onClick={() => setPeriod(value)}
+              onClick={() => {
+                setPeriod(value);
+                setOffset(0);
+              }}
             >
               {PERIOD_LABELS[value]}
             </button>
           ))}
         </div>
+        {range && checked.success ? (
+          <div className="period-nav">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary"
+              title="Previous period"
+              aria-label="Previous period"
+              onClick={() => step(-1)}
+            >
+              <i className="bi bi-chevron-left" />
+            </button>
+            <span aria-live="polite">{rangeLabel(range)}</span>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary"
+              title="Next period"
+              aria-label="Next period"
+              disabled={range.to >= isoDate(today)}
+              onClick={() => step(1)}
+            >
+              <i className="bi bi-chevron-right" />
+            </button>
+          </div>
+        ) : null}
         {period === "custom"
           ? (["from", "to"] as const).map((edge) => (
               <label key={edge}>

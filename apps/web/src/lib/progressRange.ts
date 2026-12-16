@@ -23,11 +23,51 @@ export function isoDate(date: Date): string {
   return `${String(date.getFullYear())}-${month}-${day}`;
 }
 
-export function periodRange(period: "today" | "week" | "month", today: Date) {
-  const from = new Date(today);
-  if (period === "week") from.setDate(today.getDate() - ((today.getDay() + 6) % 7));
-  if (period === "month") from.setDate(1);
-  return { from: isoDate(from), to: isoDate(today) };
+export type DateRange = { from: string; to: string };
+
+const DAY_MS = 86_400_000;
+
+function addDays(date: Date, days: number): Date {
+  const next = new Date(date);
+  next.setDate(date.getDate() + days);
+  return next;
+}
+
+function parseDate(iso: string): Date {
+  return new Date(`${iso}T00:00:00`);
+}
+
+export function periodRange(
+  period: "today" | "week" | "month",
+  today: Date,
+  offset = 0,
+): DateRange {
+  let from = addDays(today, offset);
+  let to = from;
+  if (period === "week") {
+    from = addDays(today, 7 * offset - ((today.getDay() + 6) % 7));
+    to = addDays(from, 6);
+  }
+  if (period === "month") {
+    from = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+    to = new Date(today.getFullYear(), today.getMonth() + offset + 1, 0);
+  }
+  return { from: isoDate(from), to: isoDate(to > today ? today : to) };
+}
+
+export function shiftRange(range: DateRange, direction: -1 | 1, today: Date): DateRange {
+  const from = parseDate(range.from);
+  const to = parseDate(range.to);
+  const length = Math.round((to.getTime() - from.getTime()) / DAY_MS) + 1;
+  const shifted = addDays(to, direction * length);
+  const end = shifted > today ? today : shifted;
+  return { from: isoDate(addDays(end, 1 - length)), to: isoDate(end) };
+}
+
+export function rangeLabel({ from, to }: DateRange): string {
+  return from === to
+    ? periodLabel(from, "day")
+    : `${periodLabel(from, "day")} – ${periodLabel(to, "day")}`;
 }
 
 export function periodLabel(start: string, group: ProgressGroup): string {

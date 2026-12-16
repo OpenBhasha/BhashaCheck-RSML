@@ -7,6 +7,11 @@ Every decision that shapes the system is recorded here, newest first within each
 Format for new entries:
 
 ```md
+### D-090 — Stepping through Progress periods
+
+- Date: 2026-12-16 · Status: decided
+- Decision: arrows on Progress move the chosen period back or forward by its own length: a day, a calendar week, a calendar month, or the span of a custom range. They never pass today. All time has none.
+
 ### D-089 — Reviewer's tick on every segment
 
 - Date: 2026-12-16 · Status: decided
