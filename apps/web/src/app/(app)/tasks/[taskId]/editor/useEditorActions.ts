@@ -135,6 +135,7 @@ export function useEditorActions(taskId: string, autosave: Autosave): EditorActi
         await attempt(async () => {
           await speakersApi.remove(api, taskId, speakerId);
           updateCache(dropSpeaker(speakerId));
+          await refreshTask();
         });
       },
 
@@ -142,6 +143,7 @@ export function useEditorActions(taskId: string, autosave: Autosave): EditorActi
         await attempt(async () => {
           const { updated } = await speakersApi.fillUnassigned(api, taskId, speakerId);
           updateCache(patchAllSegments((segment) => segment.speakerId === null, { speakerId }));
+          await refreshTask();
           toast(
             updated
               ? `Assigned Speaker ${speakerId} to ${updated} unassigned segment${updated === 1 ? "" : "s"}.`

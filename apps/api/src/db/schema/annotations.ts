@@ -51,6 +51,7 @@ export const segments = pgTable(
     rsml: text().notNull().default(""),
     speakerId: integer(),
     verified: boolean().notNull().default(false),
+    reviewed: boolean().notNull().default(false),
     flagged: boolean().notNull().default(false),
     note: text().notNull().default(""),
     attributes: json().$type<Record<string, string>>().default({}),

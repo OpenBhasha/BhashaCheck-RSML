@@ -219,19 +219,21 @@ Each task carries `metadata`, the string pairs from the `[metadata]` section of 
 
 All of these need Worker. A completed task returns 409. The worker's first edit moves an `assigned` task to `in_progress`.
 
-| Method | Path                                                   | Body → response                                                   |
-| ------ | ------------------------------------------------------ | ----------------------------------------------------------------- |
-| PUT    | `/tasks/{taskId}/metadata`                             | `{metadata}` → `{task}`; replaces all the pairs                   |
-| POST   | `/tasks/{taskId}/speakers`                             | `{gender, language}` → 201 `{speaker}`                            |
-| PATCH  | `/tasks/{taskId}/speakers/{speakerId}`                 | `{gender?, language?}`                                            |
-| DELETE | `/tasks/{taskId}/speakers/{speakerId}`                 | `{unassignedSegments}`; speaker 1 cannot be deleted               |
-| POST   | `/tasks/{taskId}/speakers/{speakerId}/fill-unassigned` | `{updated}`                                                       |
-| POST   | `/tasks/{taskId}/segments`                             | `{startMs, endMs, speakerId?}` → 201 `{segment}`                  |
-| PATCH  | `/tasks/{taskId}/segments/{segmentId}`                 | any of `startMs, endMs, rsml, speakerId, verified, flagged, note` |
-| DELETE | `/tasks/{taskId}/segments/{segmentId}`                 | 204                                                               |
-| POST   | `/tasks/{taskId}/segments/{segmentId}/merge-next`      | `{segment, removedId}`                                            |
-| POST   | `/tasks/{taskId}/segments/{segmentId}/split`           | `{atMs}` → `{updated, created}`                                   |
-| POST   | `/tasks/{taskId}/segments/verify-all`                  | `{verified}` → `{updated}`                                        |
+| Method | Path                                                   | Body → response                                                             |
+| ------ | ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| PUT    | `/tasks/{taskId}/metadata`                             | `{metadata}` → `{task}`; replaces all the pairs                             |
+| POST   | `/tasks/{taskId}/speakers`                             | `{gender, language}` → 201 `{speaker}`                                      |
+| PATCH  | `/tasks/{taskId}/speakers/{speakerId}`                 | `{gender?, language?}`                                                      |
+| DELETE | `/tasks/{taskId}/speakers/{speakerId}`                 | `{unassignedSegments}`; speaker 1 cannot be deleted                         |
+| POST   | `/tasks/{taskId}/speakers/{speakerId}/fill-unassigned` | `{updated}`                                                                 |
+| POST   | `/tasks/{taskId}/segments`                             | `{startMs, endMs, speakerId?}` → 201 `{segment}`                            |
+| PATCH  | `/tasks/{taskId}/segments/{segmentId}`                 | any of `startMs, endMs, rsml, speakerId, verified, reviewed, flagged, note` |
+| DELETE | `/tasks/{taskId}/segments/{segmentId}`                 | 204                                                                         |
+| POST   | `/tasks/{taskId}/segments/{segmentId}/merge-next`      | `{segment, removedId}`                                                      |
+| POST   | `/tasks/{taskId}/segments/{segmentId}/split`           | `{atMs}` → `{updated, created}`                                             |
+| POST   | `/tasks/{taskId}/segments/verify-all`                  | `{verified}` → `{updated}`                                                  |
+
+During verification, only project admins can change `verified`; the reviewer ticks `reviewed` instead, which is refused (422) during transcription. A change to a segment's times, text or speaker by anyone but the reviewer clears `reviewed`. Approving a task is refused (422) until every segment is reviewed; sending it back is not (D-089). `reviewed` is not written into RSML files.
 
 ### History and import
 

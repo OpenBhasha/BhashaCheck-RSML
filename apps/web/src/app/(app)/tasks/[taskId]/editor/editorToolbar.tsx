@@ -1,3 +1,4 @@
+import type { SegmentMarks } from "./segmentRow";
 import type { Preferences, Segment } from "@bhashacheck/contracts";
 import type { IssueHits } from "@/lib/rsml";
 import type { SaveState } from "./useAutosave";
@@ -70,6 +71,7 @@ function IssueButton({
 export function EditorStatus({
   segments,
   readOnly,
+  marks,
   flaggedOnly,
   saveState,
   issues,
@@ -79,6 +81,7 @@ export function EditorStatus({
 }: {
   segments: readonly Segment[];
   readOnly: boolean;
+  marks: SegmentMarks;
   flaggedOnly: boolean;
   saveState: SaveState;
   issues: IssueHits | null;
@@ -103,7 +106,7 @@ export function EditorStatus({
           }}
           type="checkbox"
           checked={total > 0 && verified === total}
-          disabled={readOnly || total === 0}
+          disabled={readOnly || marks.verifiedLocked || total === 0}
           onChange={(event) => onVerifyAll(event.target.checked)}
         />
         <span>
@@ -113,6 +116,11 @@ export function EditorStatus({
           verified
         </span>
       </label>
+      {marks.showReviewed ? (
+        <span className="seg-count">
+          {segments.filter((segment) => segment.reviewed).length} / {total} reviewed
+        </span>
+      ) : null}
       <button
         type="button"
         className={`flagged-btn${flagged ? " has-flagged" : ""}`}

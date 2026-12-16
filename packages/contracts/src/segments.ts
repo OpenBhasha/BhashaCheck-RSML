@@ -13,6 +13,7 @@ export const segmentSnapshotSchema = z.object({
   rsml: z.string(),
   speakerId: speakerIdSchema.nullable(),
   verified: z.boolean(),
+  reviewed: z.boolean().default(false),
   flagged: z.boolean(),
   note: z.string(),
 });
@@ -40,6 +41,7 @@ export const updateSegmentRequestSchema = z
     rsml: z.string().max(MAX_RSML_LENGTH).optional(),
     speakerId: speakerIdSchema.nullable().optional(),
     verified: z.boolean().optional(),
+    reviewed: z.boolean().optional(),
     flagged: z.boolean().optional(),
     note: z.string().max(MAX_NOTE_LENGTH).optional(),
   })

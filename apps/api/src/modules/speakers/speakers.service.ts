@@ -74,13 +74,7 @@ export function createSpeakersService({
       }
       return tasks.edit(scope, editor, async (tx, locked) => {
         await requireSpeaker(tx, locked.id, speakerId);
-        const unassigned = await segments.reassignSpeaker(
-          tx,
-          locked.id,
-          editor.id,
-          speakerId,
-          null,
-        );
+        const unassigned = await segments.reassignSpeaker(tx, locked, editor.id, speakerId, null);
         await deleteSpeaker(tx, locked.id, speakerId);
         return unassigned;
       });
@@ -89,7 +83,7 @@ export function createSpeakersService({
     fillUnassigned: (scope, editor, speakerId) =>
       tasks.edit(scope, editor, async (tx, locked) => {
         await requireSpeaker(tx, locked.id, speakerId);
-        return segments.reassignSpeaker(tx, locked.id, editor.id, null, speakerId);
+        return segments.reassignSpeaker(tx, locked, editor.id, null, speakerId);
       }),
 
     replaceRoster: async (tx, taskId, roster) => {

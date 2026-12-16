@@ -138,7 +138,7 @@ tasks              id, project_id → projects cascade, name,
 speakers           (task_id → tasks cascade, id int) pk, gender('male'|'female'|'other'|'unspecified'), language null
 
 segments           id, task_id → tasks cascade, start_ms, end_ms, rsml text '', speaker_id int null,
-                   verified bool, flagged bool, note text '', attributes json null '{}' (D-071), updated_by → users, updated_at
+                   verified bool, reviewed bool (D-089), flagged bool, note text '', attributes json null '{}' (D-071), updated_by → users, updated_at
                    fk(task_id, speaker_id) → speakers(task_id, id) no action (D-041)
                    check(start_ms >= 0 and end_ms - start_ms >= 20)    idx(task_id, start_ms, id)
 
@@ -293,7 +293,7 @@ Speakers, segments and revisions ✅ implemented (D-053). Import, export, insigh
 Segment rules are unchanged from v1:
 
 - **Add:** the default speaker is 1 if it exists; times are clamped to the duration.
-- **Merge:** texts are joined with a space; the speaker falls back to the next segment's; `verified` resets; `flagged` is OR'ed; notes are joined with `" / "`.
+- **Merge:** texts are joined with a space; the speaker falls back to the next segment's; `verified` resets (kept when the reviewer merges two verified segments); `flagged` is OR'ed; notes are joined with `" / "`.
 - **Split:** requires `start+20 < at < end-20`; the text stays on the first half.
 
 ### Meta

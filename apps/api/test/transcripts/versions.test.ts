@@ -103,10 +103,12 @@ describe("transcript versions", () => {
       parentSha256: v1?.sha256,
     });
 
-    await asAnnotator.editSegment(first.id, { flagged: false });
+    await asAnnotator.editSegment(first.id, { flagged: false, verified: true });
     await act(ctx.app, annotator.auth, task.id, "submit").expect(200);
     const asReviewer = editorClient(ctx, reviewer.auth, task.id);
-    await asReviewer.editSegment(first.id, { verified: true });
+    for (const { id } of (await asReviewer.detail()).segments) {
+      await asReviewer.editSegment(id, { reviewed: true });
+    }
     await act(ctx.app, reviewer.auth, task.id, "submit").expect(200);
 
     const history = await versionsOf(ctx, annotator.auth, task.id);

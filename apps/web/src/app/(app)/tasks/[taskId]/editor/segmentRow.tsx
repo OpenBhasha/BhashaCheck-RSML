@@ -15,6 +15,8 @@ import { TimeField } from "./timeField";
 import type { RowActivation } from "./useRowActivation";
 import type { RsmlSettings } from "./useRsmlEditor";
 
+export type SegmentMarks = { showReviewed: boolean; verifiedLocked: boolean };
+
 export type RowHandlers = {
   select: (segmentId: string, options?: { seek?: boolean; focus?: boolean }) => void;
   edit: (segmentId: string, patch: UpdateSegmentRequest, debounce?: boolean) => void;
@@ -75,6 +77,7 @@ export const SegmentRow = memo(function SegmentRow({
   isActive,
   isLive,
   readOnly,
+  marks,
   speakers,
   rsmlSettings,
   playhead,
@@ -87,6 +90,7 @@ export const SegmentRow = memo(function SegmentRow({
   isActive: boolean;
   isLive: boolean;
   readOnly: boolean;
+  marks: SegmentMarks;
   speakers: readonly Speaker[];
   rsmlSettings: RsmlSettings;
   playhead: PlayheadStore;
@@ -142,11 +146,25 @@ export const SegmentRow = memo(function SegmentRow({
           <input
             type="checkbox"
             className="seg-check"
-            title="Mark this segment verified"
+            title={
+              marks.verifiedLocked ? "Verified by the annotator" : "Mark this segment verified"
+            }
             checked={segment.verified}
-            disabled={readOnly}
+            disabled={readOnly || marks.verifiedLocked}
             onChange={(event) => handlers.edit(id, { verified: event.target.checked })}
           />
+          {marks.showReviewed ? (
+            <label className="seg-review" title="Mark this segment reviewed">
+              <input
+                type="checkbox"
+                className="seg-check"
+                checked={segment.reviewed}
+                disabled={readOnly}
+                onChange={(event) => handlers.edit(id, { reviewed: event.target.checked })}
+              />
+              Reviewed
+            </label>
+          ) : null}
           <span className="seg-idx">{index + 1}</span>
           <select
             className="seg-speaker"

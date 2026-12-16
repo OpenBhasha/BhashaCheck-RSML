@@ -92,6 +92,12 @@ function segmentAt(segments: readonly Segment[], timeMs: number): Segment | unde
 export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; userId: string }) {
   const { task, segments, speakers, project, defaults } = detail;
   const readOnly = !detail.canEdit;
+  const isReviewer = task.reviewer?.id === userId;
+  const inReview = task.stage === "verification";
+  const reviewStarted = task.status === "in_progress" || task.status === "completed";
+  const showReviewed = inReview && reviewStarted && (isReviewer || project.access === "manage");
+  const verifiedLocked = inReview && project.access !== "manage";
+  const marks = useMemo(() => ({ showReviewed, verifiedLocked }), [showReviewed, verifiedLocked]);
   const canImport = !readOnly && (project.access === "manage" || task.stage === "transcription");
   const durationMs = task.audio.durationMs;
   const toast = useToast();
@@ -327,7 +333,9 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       stepSpeed,
       verifyAndNext: () => {
         const active = segments.find((segment) => segment.id === activeId);
-        if (active && !active.verified && !readOnly) autosave.edit(active.id, { verified: true });
+        const mark = showReviewed && isReviewer ? "reviewed" : "verified";
+        const locked = readOnly || (mark === "verified" && verifiedLocked);
+        if (active && !active[mark] && !locked) autosave.edit(active.id, { [mark]: true });
         navigation.stepSegment(1);
       },
       stepSegment: navigation.stepSegment,
@@ -401,6 +409,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         live={live}
         register={register}
         readOnly={readOnly}
+        marks={marks}
         flaggedOnly={flaggedOnly}
         playhead={playhead}
         handlers={handlers}
@@ -435,6 +444,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
           <EditorStatus
             segments={segments}
             readOnly={readOnly}
+            marks={marks}
             flaggedOnly={flaggedOnly}
             saveState={autosave.state}
             issues={issues}

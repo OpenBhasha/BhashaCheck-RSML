@@ -10,7 +10,7 @@ export type SegmentWrite = Partial<SegmentSnapshot> &
 export type WordStats = Pick<SegmentRow, "words" | "draftWords" | "wordErrors">;
 export type NewSegment = Pick<SegmentRow, "taskId" | "startMs" | "endMs" | "updatedBy"> & {
   speakerId: number | null | "default";
-};
+} & Partial<Pick<SegmentRow, "verified" | "reviewed">>;
 
 const inOrder = [asc(segments.startMs), asc(segments.id)];
 
@@ -29,6 +29,7 @@ export function snapshotOf(row: SegmentRow): SegmentSnapshot {
     rsml: row.rsml,
     speakerId: row.speakerId,
     verified: row.verified,
+    reviewed: row.reviewed,
     flagged: row.flagged,
     note: row.note,
   };
@@ -155,6 +156,10 @@ export function spanning(startMs: number, endMs: number): SQL[] {
 
 export async function deleteTaskSegments(tx: Tx, taskId: string): Promise<SegmentRow[]> {
   return tx.delete(segments).where(inTask(taskId)).returning();
+}
+
+export async function countUnreviewed(executor: Executor, taskId: string): Promise<number> {
+  return executor.$count(segments, inTask(taskId, eq(segments.reviewed, false)));
 }
 
 export async function countSegments(executor: Executor, taskId: string): Promise<number> {

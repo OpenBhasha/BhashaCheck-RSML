@@ -195,6 +195,14 @@ export function createWorkflowService({
     if ((step.stage && task.stage !== step.stage) || !step.statuses.includes(task.status)) {
       throw new ConflictError(`This task is ${describe(task)}, so it can't be ${step.verb}`);
     }
+    if (step === SUBMIT && task.stage === "verification") {
+      const left = await segments.countUnreviewed(tx, task.id);
+      if (left > 0) {
+        throw new RuleViolationError(
+          `Tick every segment as reviewed before approving: ${left} left`,
+        );
+      }
+    }
     const next = step.next(task);
     await tasks.transition(
       tx,

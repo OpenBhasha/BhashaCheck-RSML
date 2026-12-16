@@ -7,6 +7,12 @@ Every decision that shapes the system is recorded here, newest first within each
 Format for new entries:
 
 ```md
+### D-089 — Reviewer's tick on every segment
+
+- Date: 2026-12-16 · Status: decided
+- Decision: each segment has a second tick, `reviewed`, for the reviewer. It appears once the reviewer has started the task, next to the annotator's `verified` box, which is locked during verification for everyone but project admins. Every segment must be reviewed before the task can be approved; sending back needs none. A change to a segment's times, text or speaker by anyone but the reviewer clears its tick.
+- Consequences: `segments.reviewed` column; `reviewed` is not written into RSML files, so an import or a restored version starts unreviewed. Splits and merges by the reviewer keep the ticks of the segments they came from.
+
 ### D-NNN — Title
 
 - Date: YYYY-MM-DD · Status: decided | proposed | open | superseded by D-NNN

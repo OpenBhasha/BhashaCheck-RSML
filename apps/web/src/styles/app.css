@@ -1224,6 +1224,13 @@ kbd {
   cursor: pointer;
   accent-color: var(--ok);
 }
+.seg-review {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
 .seg-verified-label {
   font-size: 10px;
   font-weight: 700;

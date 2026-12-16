@@ -1,7 +1,7 @@
 import type { Segment, Speaker } from "@bhashacheck/contracts";
 import type { ReactNode, RefObject } from "react";
 import type { PlayheadStore } from "./playhead";
-import { type RowHandlers, SegmentRow } from "./segmentRow";
+import { type RowHandlers, type SegmentMarks, SegmentRow } from "./segmentRow";
 import type { RowActivation } from "./useRowActivation";
 import type { RsmlSettings } from "./useRsmlEditor";
 
@@ -14,6 +14,7 @@ export function SegmentList({
   live,
   register,
   readOnly,
+  marks,
   flaggedOnly,
   playhead,
   handlers,
@@ -28,6 +29,7 @@ export function SegmentList({
   live: ReadonlySet<string>;
   register: RowActivation["register"];
   readOnly: boolean;
+  marks: SegmentMarks;
   flaggedOnly: boolean;
   playhead: PlayheadStore;
   handlers: RowHandlers;
@@ -72,6 +74,7 @@ export function SegmentList({
             isActive={segment.id === activeId}
             isLive={live.has(segment.id) || segment.id === activeId}
             readOnly={readOnly}
+            marks={marks}
             speakers={speakers}
             rsmlSettings={rsmlSettings}
             playhead={playhead}

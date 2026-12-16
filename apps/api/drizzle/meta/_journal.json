@@ -120,6 +120,13 @@
       "when": 1797156827635,
       "tag": "0016_project_viewers",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797415926638,
+      "tag": "0017_segment_reviewed",
+      "breakpoints": true
     }
   ]
 }

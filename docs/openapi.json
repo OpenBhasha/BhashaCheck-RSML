@@ -6156,6 +6156,10 @@
                           "verified": {
                             "type": "boolean"
                           },
+                          "reviewed": {
+                            "default": false,
+                            "type": "boolean"
+                          },
                           "flagged": {
                             "type": "boolean"
                           },
@@ -6179,6 +6183,7 @@
                           "rsml",
                           "speakerId",
                           "verified",
+                          "reviewed",
                           "flagged",
                           "note",
                           "id",
@@ -11524,6 +11529,10 @@
                         "verified": {
                           "type": "boolean"
                         },
+                        "reviewed": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "flagged": {
                           "type": "boolean"
                         },
@@ -11547,6 +11556,7 @@
                         "rsml",
                         "speakerId",
                         "verified",
+                        "reviewed",
                         "flagged",
                         "note",
                         "id",
@@ -11792,6 +11802,9 @@
                   "verified": {
                     "type": "boolean"
                   },
+                  "reviewed": {
+                    "type": "boolean"
+                  },
                   "flagged": {
                     "type": "boolean"
                   },
@@ -11843,6 +11856,10 @@
                         "verified": {
                           "type": "boolean"
                         },
+                        "reviewed": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "flagged": {
                           "type": "boolean"
                         },
@@ -11866,6 +11883,7 @@
                         "rsml",
                         "speakerId",
                         "verified",
+                        "reviewed",
                         "flagged",
                         "note",
                         "id",
@@ -12089,6 +12107,10 @@
                         "verified": {
                           "type": "boolean"
                         },
+                        "reviewed": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "flagged": {
                           "type": "boolean"
                         },
@@ -12112,6 +12134,7 @@
                         "rsml",
                         "speakerId",
                         "verified",
+                        "reviewed",
                         "flagged",
                         "note",
                         "id",
@@ -12277,6 +12300,10 @@
                         "verified": {
                           "type": "boolean"
                         },
+                        "reviewed": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "flagged": {
                           "type": "boolean"
                         },
@@ -12300,6 +12327,7 @@
                         "rsml",
                         "speakerId",
                         "verified",
+                        "reviewed",
                         "flagged",
                         "note",
                         "id",
@@ -12338,6 +12366,10 @@
                         "verified": {
                           "type": "boolean"
                         },
+                        "reviewed": {
+                          "default": false,
+                          "type": "boolean"
+                        },
                         "flagged": {
                           "type": "boolean"
                         },
@@ -12361,6 +12393,7 @@
                         "rsml",
                         "speakerId",
                         "verified",
+                        "reviewed",
                         "flagged",
                         "note",
                         "id",
@@ -12523,6 +12556,10 @@
                                   "verified": {
                                     "type": "boolean"
                                   },
+                                  "reviewed": {
+                                    "default": false,
+                                    "type": "boolean"
+                                  },
                                   "flagged": {
                                     "type": "boolean"
                                   },
@@ -12536,6 +12573,7 @@
                                   "rsml",
                                   "speakerId",
                                   "verified",
+                                  "reviewed",
                                   "flagged",
                                   "note"
                                 ],
@@ -12726,6 +12764,10 @@
                                   "verified": {
                                     "type": "boolean"
                                   },
+                                  "reviewed": {
+                                    "default": false,
+                                    "type": "boolean"
+                                  },
                                   "flagged": {
                                     "type": "boolean"
                                   },
@@ -12739,6 +12781,7 @@
                                   "rsml",
                                   "speakerId",
                                   "verified",
+                                  "reviewed",
                                   "flagged",
                                   "note"
                                 ],

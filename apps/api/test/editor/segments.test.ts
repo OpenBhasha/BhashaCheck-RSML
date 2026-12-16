@@ -272,6 +272,7 @@ describe("who can edit, and when", () => {
     });
     const editor = editorClient(ctx, reviewer.auth, task.id);
     const segment = await editor.addSegment({ startMs: 0, endMs: 1000 });
+    await editor.editSegment(segment.id, { reviewed: true });
     await editor.post("/submit").expect(200);
 
     const blocked = await editor.patch(`/segments/${segment.id}`, { rsml: "late" });

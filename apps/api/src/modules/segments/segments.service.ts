@@ -6,12 +6,14 @@ import type {
 import { compareWithDraft, spokenWords } from "@bhashacheck/rsml-format";
 import type { Db, Executor, Tx } from "../../db/client";
 import { isForeignKeyViolation } from "../../db/errors";
-import { NotFoundError, RuleViolationError } from "../../lib/errors";
+import { ForbiddenError, NotFoundError, RuleViolationError } from "../../lib/errors";
 import type { RevisionEntry, RevisionsService } from "../revisions/revisions.service";
+import type { LockedTask } from "../tasks/tasks.repository";
 import type { TaskScope, TasksService } from "../tasks/tasks.service";
 import type { PublicUser } from "../users/users.repository";
 import {
   countSegments,
+  countUnreviewed,
   deleteSegment,
   deleteTaskSegments,
   fillAttributes,
@@ -36,6 +38,7 @@ import {
   assertMinimumLength,
   assertSplitPoint,
   assertTextLimits,
+  changesContent,
   clampTime,
   fitToAudio,
   mergeSnapshots,
@@ -70,12 +73,13 @@ export type SegmentsService = {
   verifyAll: (scope: TaskScope, editor: PublicUser, verified: boolean) => Promise<number>;
   reassignSpeaker: (
     tx: Tx,
-    taskId: string,
+    task: LockedTask,
     editorId: string,
     from: number | null,
     to: number | null,
   ) => Promise<number>;
   count: (tx: Tx, taskId: string) => Promise<number>;
+  countUnreviewed: (tx: Tx, taskId: string) => Promise<number>;
   taskIdsToRestore: () => Promise<string[]>;
   compareWithDraft: (tx: Tx, taskId: string) => Promise<void>;
   restoreAttributes: (
@@ -107,6 +111,16 @@ async function withSpeakerCheck<T>(work: Promise<T>): Promise<T> {
 
 function updateEntry(row: SegmentRow): RevisionEntry {
   return { segmentId: row.id, action: "update", previous: snapshotOf(row) };
+}
+
+function isReviewer(task: LockedTask, editor: PublicUser): boolean {
+  return task.reviewerId === editor.id;
+}
+
+function assertMayMarkVerified(scope: TaskScope, task: LockedTask): void {
+  if (task.stage === "verification" && scope.access !== "manage") {
+    throw new ForbiddenError("Only project admins can change the annotator's ticks in review");
+  }
 }
 
 export function createSegmentsService({
@@ -195,6 +209,15 @@ export function createSegmentsService({
           const current = await requireSegment(tx, locked.id, segmentId);
           const next = applyPatch(snapshotOf(current), patch, locked.audioDurationMs);
           if (sameSnapshot(snapshotOf(current), next)) return current;
+          if (next.verified !== current.verified) assertMayMarkVerified(scope, locked);
+          if (next.reviewed !== current.reviewed && locked.stage !== "verification") {
+            throw new RuleViolationError("Segments can only be reviewed during verification");
+          }
+          const outdated =
+            patch.reviewed === undefined &&
+            !isReviewer(locked, editor) &&
+            changesContent(snapshotOf(current), next);
+          if (outdated) next.reviewed = false;
           await revisions.record(tx, locked.id, editor.id, [updateEntry(current)]);
           const updated = await updateSegment(tx, locked.id, segmentId, {
             ...next,
@@ -227,8 +250,15 @@ export function createSegmentsService({
           { segmentId: next.id, action: "delete", previous: snapshotOf(next) },
         ]);
         await deleteSegment(tx, locked.id, next.id);
+        const merged = mergeSnapshots(snapshotOf(current), snapshotOf(next));
         const segment = await updateSegment(tx, locked.id, current.id, {
-          ...mergeSnapshots(snapshotOf(current), snapshotOf(next)),
+          ...merged,
+          verified:
+            locked.stage === "verification" &&
+            isReviewer(locked, editor) &&
+            current.verified &&
+            next.verified,
+          reviewed: merged.reviewed && isReviewer(locked, editor),
           attributes: {},
           updatedBy: editor.id,
         });
@@ -240,9 +270,12 @@ export function createSegmentsService({
       tasks.edit(scope, editor, async (tx, locked) => {
         const current = await requireSegment(tx, locked.id, segmentId);
         assertSplitPoint(snapshotOf(current), atMs);
+        const inReview = locked.stage === "verification" && isReviewer(locked, editor);
+        const reviewed = current.reviewed && isReviewer(locked, editor);
         const updated = await updateSegment(tx, locked.id, current.id, {
           endMs: atMs,
-          verified: false,
+          verified: inReview && current.verified,
+          reviewed,
           attributes: {},
           updatedBy: editor.id,
         });
@@ -251,6 +284,8 @@ export function createSegmentsService({
           startMs: atMs,
           endMs: current.endMs,
           speakerId: current.speakerId,
+          verified: inReview && current.verified,
+          reviewed,
           updatedBy: editor.id,
         });
         await revisions.record(tx, locked.id, editor.id, [
@@ -263,16 +298,20 @@ export function createSegmentsService({
 
     verifyAll: (scope, editor, verified) =>
       tasks.edit(scope, editor, async (tx, locked) => {
+        assertMayMarkVerified(scope, locked);
         const targets = await findSegmentsWithVerified(tx, locked.id, !verified);
         return changeMany(tx, locked.id, editor.id, targets, { verified });
       }),
 
-    reassignSpeaker: async (tx, taskId, editorId, from, to) => {
-      const targets = await findSegmentsWithSpeaker(tx, taskId, from);
-      return changeMany(tx, taskId, editorId, targets, { speakerId: to });
+    reassignSpeaker: async (tx, task, editorId, from, to) => {
+      const targets = await findSegmentsWithSpeaker(tx, task.id, from);
+      const stale = task.reviewerId === editorId ? {} : { reviewed: false };
+      return changeMany(tx, task.id, editorId, targets, { speakerId: to, ...stale });
     },
 
     count: countSegments,
+
+    countUnreviewed,
 
     taskIdsToRestore: () => listTaskIdsToRestore(db),
 

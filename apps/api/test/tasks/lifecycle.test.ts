@@ -250,10 +250,10 @@ describe("RSML files", () => {
     expect(transcription).not.toContain("reviewer_id");
 
     const asReviewer = editorClient(ctx, reviewer.auth, task.id);
-    await asReviewer.editSegment(segment.id, { verified: true });
+    await asReviewer.editSegment(segment.id, { reviewed: true });
     await act(ctx, reviewer.auth, task.id, "submit").expect(200);
     const verification = await readTranscript(ctx, project.id, task.id, 2);
-    expect(verification).toContain("primary=1|verified=1|flagged=0|note=two\\nlines");
+    expect(verification).toContain("primary=1|verified=0|flagged=0|note=two\\nlines");
     expect(verification).toContain(
       [
         "[annotation]",

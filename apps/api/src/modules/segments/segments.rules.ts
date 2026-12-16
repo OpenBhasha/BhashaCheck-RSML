@@ -50,6 +50,7 @@ export function applyPatch(
     rsml: patch.rsml ?? current.rsml,
     speakerId: patch.speakerId === undefined ? current.speakerId : patch.speakerId,
     verified: patch.verified ?? current.verified,
+    reviewed: patch.reviewed ?? current.reviewed,
     flagged: patch.flagged ?? current.flagged,
     note: patch.note ?? current.note,
   };
@@ -64,6 +65,7 @@ export function sameSnapshot(a: SegmentSnapshot, b: SegmentSnapshot): boolean {
     a.rsml === b.rsml &&
     a.speakerId === b.speakerId &&
     a.verified === b.verified &&
+    a.reviewed === b.reviewed &&
     a.flagged === b.flagged &&
     a.note === b.note
   );
@@ -83,9 +85,19 @@ export function mergeSnapshots(first: SegmentSnapshot, second: SegmentSnapshot):
     rsml: joinNonEmpty([first.rsml, second.rsml], " "),
     speakerId: first.speakerId ?? second.speakerId,
     verified: false,
+    reviewed: first.reviewed && second.reviewed,
     flagged: first.flagged || second.flagged,
     note: joinNonEmpty([first.note, second.note], " / "),
   };
+}
+
+export function changesContent(before: SegmentSnapshot, after: SegmentSnapshot): boolean {
+  return (
+    before.startMs !== after.startMs ||
+    before.endMs !== after.endMs ||
+    before.rsml !== after.rsml ||
+    before.speakerId !== after.speakerId
+  );
 }
 
 export function assertSplitPoint(segment: SegmentSnapshot, atMs: number): void {

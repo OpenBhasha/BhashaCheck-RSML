@@ -8,7 +8,7 @@ const SHORTCUTS: { keys: string[][]; action: string }[] = [
     action: "Seek 2 seconds back / forward",
   },
   { keys: [["Tab"], ["Shift", "Tab"]], action: "Next / previous segment" },
-  { keys: [["Shift", "Enter"]], action: "Verify segment, move to next" },
+  { keys: [["Shift", "Enter"]], action: "Verify (reviewer: tick reviewed), move to next" },
   { keys: [["Ctrl", "Shift", ">"], ["<"]], action: "Speed up / down" },
   { keys: [["Ctrl", "/"]], action: "Toggle this panel" },
 ];
