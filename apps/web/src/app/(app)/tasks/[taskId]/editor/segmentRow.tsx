@@ -16,6 +16,7 @@ import type { RowActivation } from "./useRowActivation";
 import type { RsmlSettings } from "./useRsmlEditor";
 
 export type SegmentMarks = {
+  working: "verified" | "reviewed";
   showReviewed: boolean;
   verifiedLocked: boolean;
   reviewedLocked: boolean;

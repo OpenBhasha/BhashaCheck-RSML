@@ -99,28 +99,57 @@ export function EditorStatus({
       <span className="seg-count">
         <span>{total}</span> segments
       </span>
-      <label className="verify-toggle">
-        <input
-          ref={(element) => {
-            if (element) element.indeterminate = partlyVerified;
-          }}
-          type="checkbox"
-          checked={total > 0 && verified === total}
-          disabled={readOnly || marks.verifiedLocked || total === 0}
-          onChange={(event) => onVerifyAll(event.target.checked)}
-        />
-        <span>
-          <span>
-            {verified} / {total}
-          </span>{" "}
-          verified
-        </span>
-      </label>
-      {marks.showReviewed ? (
-        <span className="seg-count">
-          {segments.filter((segment) => segment.reviewed).length} / {total} reviewed
-        </span>
-      ) : null}
+      {marks.working === "reviewed" ? (
+        <>
+          {marks.showReviewed ? (
+            <span className="seg-count">
+              {segments.filter((segment) => segment.reviewed).length} / {total} reviewed
+            </span>
+          ) : null}
+          <label className="verify-toggle">
+            <input
+              ref={(element) => {
+                if (element) element.indeterminate = partlyVerified;
+              }}
+              type="checkbox"
+              checked={total > 0 && verified === total}
+              disabled={readOnly || marks.verifiedLocked || total === 0}
+              onChange={(event) => onVerifyAll(event.target.checked)}
+            />
+            <span>
+              <span>
+                {verified} / {total}
+              </span>{" "}
+              verified
+            </span>
+          </label>
+        </>
+      ) : (
+        <>
+          <label className="verify-toggle">
+            <input
+              ref={(element) => {
+                if (element) element.indeterminate = partlyVerified;
+              }}
+              type="checkbox"
+              checked={total > 0 && verified === total}
+              disabled={readOnly || marks.verifiedLocked || total === 0}
+              onChange={(event) => onVerifyAll(event.target.checked)}
+            />
+            <span>
+              <span>
+                {verified} / {total}
+              </span>{" "}
+              verified
+            </span>
+          </label>
+          {marks.showReviewed ? (
+            <span className="seg-count">
+              {segments.filter((segment) => segment.reviewed).length} / {total} reviewed
+            </span>
+          ) : null}
+        </>
+      )}
       <button
         type="button"
         className={`flagged-btn${flagged ? " has-flagged" : ""}`}

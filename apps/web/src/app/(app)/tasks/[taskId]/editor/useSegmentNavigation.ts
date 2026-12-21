@@ -8,12 +8,14 @@ export type EditorSnapshot = {
   flaggedOnly: boolean;
 };
 
+export type SegmentMark = "verified" | "reviewed";
+
 export type SelectOptions = { seek?: boolean; scroll?: boolean; focus?: boolean };
 
 export type SegmentNavigation = {
   select: (segmentId: string, options?: SelectOptions) => void;
   stepSegment: (direction: 1 | -1) => void;
-  jumpToLatest: () => void;
+  jumpToLatest: (mark: SegmentMark) => void;
   followPlayback: (timeMs: number) => void;
 };
 
@@ -111,11 +113,11 @@ export function useSegmentNavigation({
         if (next) select(next, { seek: true, scroll: true, focus: true });
       },
 
-      jumpToLatest: () => {
+      jumpToLatest: (mark) => {
         const { segments } = snapshot.current;
         if (segments.length === 0) return;
-        const lastVerified = segments.findLastIndex((segment) => segment.verified);
-        const target = segments[Math.min(lastVerified + 1, segments.length - 1)];
+        const lastDone = segments.findLastIndex((segment) => segment[mark]);
+        const target = segments[Math.min(lastDone + 1, segments.length - 1)];
         if (target) select(target.id, { seek: true, scroll: true, focus: true });
       },
 

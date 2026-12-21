@@ -35,7 +35,7 @@ import { InsightsModal } from "./insightsModal";
 import { regionLabel } from "./labels";
 import { createPlayheadStore } from "./playhead";
 import { SegmentList } from "./segmentList";
-import type { RowHandlers } from "./segmentRow";
+import type { RowHandlers, SegmentMarks } from "./segmentRow";
 import { ShortcutsModal } from "./shortcutsModal";
 import { SpeakerModal } from "./speakerModal";
 import { SettingsDrawer } from "./settingsDrawer";
@@ -98,9 +98,10 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
   const showReviewed = inReview && reviewStarted && (isReviewer || project.access === "manage");
   const verifiedLocked = task.assignee?.id !== userId;
   const reviewedLocked = !isReviewer;
+  const working: SegmentMarks["working"] = showReviewed && isReviewer ? "reviewed" : "verified";
   const marks = useMemo(
-    () => ({ showReviewed, verifiedLocked, reviewedLocked }),
-    [showReviewed, verifiedLocked, reviewedLocked],
+    () => ({ working, showReviewed, verifiedLocked, reviewedLocked }),
+    [working, showReviewed, verifiedLocked, reviewedLocked],
   );
   const canImport = !readOnly && (project.access === "manage" || task.stage === "transcription");
   const durationMs = task.audio.durationMs;
@@ -337,9 +338,8 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       stepSpeed,
       verifyAndNext: () => {
         const active = segments.find((segment) => segment.id === activeId);
-        const mark = showReviewed && isReviewer ? "reviewed" : "verified";
-        const locked = readOnly || (mark === "verified" ? verifiedLocked : reviewedLocked);
-        if (active && !active[mark] && !locked) autosave.edit(active.id, { [mark]: true });
+        const locked = readOnly || (working === "verified" ? verifiedLocked : reviewedLocked);
+        if (active && !active[working] && !locked) autosave.edit(active.id, { [working]: true });
         navigation.stepSegment(1);
       },
       stepSegment: navigation.stepSegment,
@@ -395,7 +395,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         userId={userId}
         onTransition={actions.transition}
         onOpenHistory={() => setModal({ kind: "history" })}
-        onJumpToLatest={navigation.jumpToLatest}
+        onJumpToLatest={() => navigation.jumpToLatest(working)}
         onOpenSettings={() => setModal({ kind: "settings" })}
         onOpenInfo={() => {
           setModal({ kind: "info" });
