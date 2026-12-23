@@ -1,18 +1,37 @@
-name: Version
+name: Test, version and deploy
 
 on:
   push:
     branches: [main]
-    paths: ["apps/**", "packages/**", "scripts/bump-version.sh", ".github/workflows/version.yml"]
+  pull_request:
   workflow_dispatch:
 
 concurrency:
-  group: version
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  version:
-    if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Start PostgreSQL and S3
+        run: |
+          docker compose up -d --wait
+          curl -s --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:9000
+      - run: pnpm check
+
+  release:
+    needs: checks
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -21,7 +40,44 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
+      - name: Find what changed
+        id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BEFORE" "$AFTER")
+          else
+            files=$(git ls-files)
+          fi
+          app=false
+          web=false
+          if echo "$files" | grep -qE '^(apps|packages)/'; then app=true; fi
+          if echo "$files" | grep -qE '^(apps/web/|packages/|docs/api\.md$|docs/openapi\.json$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.base\.json$)'; then web=true; fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
       - name: Bump the patch version, commit and tag
+        if: ${{ steps.changed.outputs.app == 'true' }}
         env:
           BEFORE: ${{ github.event.before }}
         run: sh scripts/bump-version.sh "$BEFORE"
+      - name: Deploy on Dokploy
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          API_APP: ${{ secrets.DOKPLOY_API_APP_ID }}
+          WEB_APP: ${{ secrets.DOKPLOY_WEB_APP_ID }}
+          WEB_CHANGED: ${{ steps.changed.outputs.web }}
+        run: |
+          if [ -z "$DOKPLOY_URL" ] || [ -z "$DOKPLOY_API_KEY" ] || [ -z "$API_APP" ] || [ -z "$WEB_APP" ]; then
+            echo "::warning::Dokploy secrets are not set, so this run deploys nothing (see docs/deploy.md)."
+            exit 0
+          fi
+          deploy() {
+            curl --fail-with-body -sS -X POST "${DOKPLOY_URL%/}/api/application.deploy" \
+              -H "x-api-key: $DOKPLOY_API_KEY" -H "Content-Type: application/json" \
+              -d "{\"applicationId\":\"$1\"}"
+          }
+          deploy "$API_APP"
+          if [ "$WEB_CHANGED" = "true" ]; then deploy "$WEB_APP"; fi

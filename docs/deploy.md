@@ -135,7 +135,17 @@ Environment variables:
 4. Create a project, add that account as an annotator, upload a recording, and assign it. Sign in as the annotator, open the task and play the audio. If the upload fails at "Uploading", the bucket's CORS rule is missing or names the wrong origin.
 5. **Watch paths:** push a commit that only touches `docs/design.md` and confirm only the API redeploys. Then push one that only touches `apps/web/` and confirm both redeploy.
 
-## 5. Later
+## 5. Deploy after tests (D-101)
+
+`.github/workflows/version.yml` runs the checks on every push to `main`, raises the version, then asks Dokploy to deploy: the API on every push, the web app when its files changed. To switch over:
+
+1. In Dokploy, create an API key (_Profile_ → _API/CLI_).
+2. In GitHub → the repository → _Settings_ → _Secrets and variables_ → _Actions_, add `DOKPLOY_URL` (the panel's address), `DOKPLOY_API_KEY`, `DOKPLOY_API_APP_ID` and `DOKPLOY_WEB_APP_ID`. Each application id is at the end of its page address in Dokploy.
+3. Turn **Auto Deploy** off on both applications.
+
+Until the secrets are set the action deploys nothing, so keep Auto Deploy on until then. Watch paths don't apply to deploys started this way.
+
+## 6. Later
 
 - **ffmpeg:** the API image installs Debian's `ffmpeg` for waveform peaks (D-060); auto-segmentation (slice 6) will use it too. After deploying this change, run `pnpm audio:peaks` once against production to give existing tasks their peaks.
 - **Bulk upload (D-064):** `FFMPEG_CONCURRENCY` (default 2) caps waveform jobs per API process; lower it on a very small VPS.

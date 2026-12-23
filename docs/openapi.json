@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BhashaCheck API",
-    "version": "0.1.0",
+    "version": "1",
     "description": "Generated from the zod schemas in packages/contracts. Cross-field rules (for example 'change at least one field') are enforced by the server but not expressed here. See api.md for the guide."
   },
   "servers": [
@@ -251,6 +251,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -260,7 +263,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -381,6 +385,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -390,7 +397,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -562,6 +570,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -571,7 +582,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -772,6 +784,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -781,7 +796,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -905,6 +921,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -914,7 +933,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -1293,6 +1313,9 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "isRoot": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -1302,7 +1325,8 @@
                           "role",
                           "status",
                           "approvedAt",
-                          "createdAt"
+                          "createdAt",
+                          "isRoot"
                         ],
                         "additionalProperties": false
                       }
@@ -1383,7 +1407,7 @@
                 "properties": {
                   "role": {
                     "type": "string",
-                    "enum": ["admin", "annotator"]
+                    "enum": ["super_admin", "admin", "annotator"]
                   }
                 },
                 "required": ["role"]
@@ -1437,6 +1461,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1446,7 +1473,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -1536,7 +1564,7 @@
                 "properties": {
                   "role": {
                     "type": "string",
-                    "enum": ["admin", "annotator"]
+                    "enum": ["super_admin", "admin", "annotator"]
                   }
                 },
                 "required": ["role"]
@@ -1590,6 +1618,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1599,7 +1630,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -1726,6 +1758,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1735,7 +1770,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -1862,6 +1898,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -1871,7 +1910,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -1998,6 +2038,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -2007,7 +2050,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -2230,6 +2274,9 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "isRoot": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -2239,7 +2286,8 @@
                         "role",
                         "status",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "isRoot"
                       ],
                       "additionalProperties": false
                     }
@@ -2402,6 +2450,18 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "rsmlEnabled": {
+                            "type": "boolean"
+                          },
+                          "annotatorFilters": {
+                            "type": "boolean"
+                          },
+                          "annotatorSorting": {
+                            "type": "boolean"
+                          },
+                          "navigationButtons": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -2415,7 +2475,11 @@
                           "access",
                           "taskCounts",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "rsmlEnabled",
+                          "annotatorFilters",
+                          "annotatorSorting",
+                          "navigationButtons"
                         ],
                         "additionalProperties": false
                       }
@@ -2568,6 +2632,18 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "rsmlEnabled": {
+                          "type": "boolean"
+                        },
+                        "annotatorFilters": {
+                          "type": "boolean"
+                        },
+                        "annotatorSorting": {
+                          "type": "boolean"
+                        },
+                        "navigationButtons": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -2581,7 +2657,11 @@
                         "access",
                         "taskCounts",
                         "createdAt",
-                        "updatedAt"
+                        "updatedAt",
+                        "rsmlEnabled",
+                        "annotatorFilters",
+                        "annotatorSorting",
+                        "navigationButtons"
                       ],
                       "additionalProperties": false
                     }
@@ -2743,6 +2823,18 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "rsmlEnabled": {
+                          "type": "boolean"
+                        },
+                        "annotatorFilters": {
+                          "type": "boolean"
+                        },
+                        "annotatorSorting": {
+                          "type": "boolean"
+                        },
+                        "navigationButtons": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -2756,7 +2848,11 @@
                         "access",
                         "taskCounts",
                         "createdAt",
-                        "updatedAt"
+                        "updatedAt",
+                        "rsmlEnabled",
+                        "annotatorFilters",
+                        "annotatorSorting",
+                        "navigationButtons"
                       ],
                       "additionalProperties": false
                     }
@@ -2892,6 +2988,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "rsmlEnabled": {
+                    "type": "boolean"
+                  },
+                  "annotatorFilters": {
+                    "type": "boolean"
+                  },
+                  "annotatorSorting": {
+                    "type": "boolean"
+                  },
+                  "navigationButtons": {
+                    "type": "boolean"
                   }
                 }
               }
@@ -2989,6 +3097,18 @@
                           "type": "string",
                           "format": "date-time",
                           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "rsmlEnabled": {
+                          "type": "boolean"
+                        },
+                        "annotatorFilters": {
+                          "type": "boolean"
+                        },
+                        "annotatorSorting": {
+                          "type": "boolean"
+                        },
+                        "navigationButtons": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -3002,7 +3122,11 @@
                         "access",
                         "taskCounts",
                         "createdAt",
-                        "updatedAt"
+                        "updatedAt",
+                        "rsmlEnabled",
+                        "annotatorFilters",
+                        "annotatorSorting",
+                        "navigationButtons"
                       ],
                       "additionalProperties": false
                     }
@@ -6053,6 +6177,18 @@
                         },
                         "defaultDomain": {
                           "type": ["string", "null"]
+                        },
+                        "rsmlEnabled": {
+                          "type": "boolean"
+                        },
+                        "annotatorFilters": {
+                          "type": "boolean"
+                        },
+                        "annotatorSorting": {
+                          "type": "boolean"
+                        },
+                        "navigationButtons": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -6063,7 +6199,11 @@
                         "tagOverrides",
                         "defaultDialect",
                         "defaultAccent",
-                        "defaultDomain"
+                        "defaultDomain",
+                        "rsmlEnabled",
+                        "annotatorFilters",
+                        "annotatorSorting",
+                        "navigationButtons"
                       ],
                       "additionalProperties": false
                     },
@@ -8033,7 +8173,7 @@
       "get": {
         "tags": ["Progress"],
         "summary": "Work per person and period",
-        "description": "**Who:** Approved accounts; the super admin sees everyone, project admins their projects and themselves, others only themselves.",
+        "description": "**Who:** Approved accounts; the super admin sees everyone, project admins their projects and themselves, others only themselves. Every visible project member is listed, with zeros if they did no work.",
         "operationId": "getProgress",
         "parameters": [
           {
@@ -8072,6 +8212,15 @@
             "schema": {
               "type": "string",
               "maxLength": 60
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["transcription", "verification"]
             }
           }
         ],
@@ -8394,6 +8543,15 @@
             "schema": {
               "type": "string",
               "maxLength": 60
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["transcription", "verification"]
             }
           }
         ],

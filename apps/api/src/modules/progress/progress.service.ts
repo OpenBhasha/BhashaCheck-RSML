@@ -8,7 +8,13 @@ import type { Db } from "../../db/client";
 import type { AccessService } from "../access/access.service";
 import type { ProjectScope } from "../projects/projects.service";
 import type { PublicUser } from "../users/users.repository";
-import { listProgress, type ProgressRow } from "./progress.repository";
+import {
+  listPeople,
+  listProgress,
+  type ProgressPerson,
+  type ProgressReach,
+  type ProgressRow,
+} from "./progress.repository";
 
 export type ProgressService = {
   overall: (user: PublicUser, query: ProgressQuery) => Promise<ProgressResponse>;
@@ -33,9 +39,11 @@ function add(summary: ProgressSummary, start: string | null, metrics: ProgressMe
   else summary.periods.push({ start, ...metrics });
 }
 
-function summarise(rows: ProgressRow[]): ProgressResponse {
+function summarise(rows: ProgressRow[], members: ProgressPerson[]): ProgressResponse {
   const everyone: ProgressSummary = { total: NOTHING, periods: [] };
-  const people = new Map<string, ProgressResponse["people"][number]>();
+  const people = new Map<string, ProgressResponse["people"][number]>(
+    members.map((member) => [member.id, { ...member, total: NOTHING, periods: [] }]),
+  );
   for (const { id, name, start, ...metrics } of rows) {
     if (id === null || name === null) {
       add(everyone, start, metrics);
@@ -45,7 +53,8 @@ function summarise(rows: ProgressRow[]): ProgressResponse {
     add(person, start, metrics);
     people.set(id, person);
   }
-  return { people: [...people.values()], everyone };
+  const byName = [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return { people: byName, everyone };
 }
 
 export function createProgressService({
@@ -55,13 +64,21 @@ export function createProgressService({
   db: Db;
   access: AccessService;
 }): ProgressService {
+  async function report(reach: ProgressReach, query: ProgressQuery): Promise<ProgressResponse> {
+    const [rows, members] = await Promise.all([
+      listProgress(db, reach, query),
+      listPeople(db, reach, query),
+    ]);
+    return summarise(rows, members);
+  }
+
   return {
     overall: async (user, query) => {
       const reach =
         user.role === "super_admin"
           ? {}
           : { personId: user.id, managedProjectIds: await access.managedProjects(user.id) };
-      return summarise(await listProgress(db, reach, query));
+      return report(reach, query);
     },
 
     forProject: async (scope, user, query) => {
@@ -69,7 +86,7 @@ export function createProgressService({
         projectId: scope.project.id,
         personId: scope.access === "manage" ? undefined : user.id,
       };
-      return summarise(await listProgress(db, reach, query));
+      return report(reach, query);
     },
   };
 }

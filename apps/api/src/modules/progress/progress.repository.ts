@@ -1,7 +1,14 @@
 import type { ProgressMetrics, ProgressQuery } from "@bhashacheck/contracts";
-import { inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { Executor } from "../../db/client";
-import { segmentRevisions, segments, tasks, transcriptVersions, users } from "../../db/schema";
+import {
+  projectMembers,
+  segmentRevisions,
+  segments,
+  tasks,
+  transcriptVersions,
+  users,
+} from "../../db/schema";
 import { LONGEST_ACTIVE_GAP_SECONDS } from "../../lib/activeTime";
 
 export type ProgressReach = {
@@ -40,6 +47,51 @@ function periodOf(range: ProgressQuery, moment: SQL): SQL {
   return sql`date_trunc(${range.group}, ${moment} at time zone ${range.timeZone})::date`;
 }
 
+function inStage({ stage }: ProgressQuery): SQL {
+  if (!stage) return sql`true`;
+  const latest = sql`(
+    select ${transcriptVersions.event} from ${transcriptVersions}
+    where ${transcriptVersions.taskId} = ${segmentRevisions.taskId}
+      and ${transcriptVersions.event} in ('submitted', 'sent_back')
+      and ${transcriptVersions.createdAt} <= ${segmentRevisions.editedAt}
+    order by ${transcriptVersions.createdAt} desc
+    limit 1
+  )`;
+  return stage === "verification"
+    ? sql`${latest} = 'submitted'`
+    : sql`${latest} is distinct from 'submitted'`;
+}
+
+const HANDED_IN = {
+  transcription: sql`('submitted')`,
+  verification: sql`('approved')`,
+};
+
+export type ProgressPerson = { id: string; name: string };
+
+export async function listPeople(
+  executor: Executor,
+  reach: ProgressReach,
+  { stage }: ProgressQuery,
+): Promise<ProgressPerson[]> {
+  const role = stage === "verification" ? "reviewer" : "annotator";
+  const managed = reach.managedProjectIds?.length
+    ? inArray(projectMembers.projectId, reach.managedProjectIds)
+    : undefined;
+  return executor
+    .selectDistinct({ id: users.id, name: users.name })
+    .from(projectMembers)
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(
+      and(
+        eq(users.status, "approved"),
+        reach.projectId ? eq(projectMembers.projectId, reach.projectId) : undefined,
+        reach.personId ? or(eq(users.id, reach.personId), managed) : undefined,
+        stage ? sql`${role} = any(${projectMembers.roles})` : undefined,
+      ),
+    );
+}
+
 export async function listProgress(
   executor: Executor,
   reach: ProgressReach,
@@ -61,6 +113,7 @@ export async function listProgress(
       cross join (values (true), (false)) as split(bucket)
       where ${within(range, editedAt)}
         and ${visible(reach, sql`${segmentRevisions.editedBy}`)}
+        and ${inStage(range)}
     ), slice as (
       select case when not everyone then person end as person,
         case when bucket then period end as start, task_id, segment_id, action, gap
@@ -104,7 +157,7 @@ export async function listProgress(
       join ${tasks} on ${tasks.id} = ${transcriptVersions.taskId}
       cross join (values (true), (false)) as split(bucket)
       cross join (values (true), (false)) as who(everyone)
-      where ${transcriptVersions.event} in ('submitted', 'approved')
+      where ${transcriptVersions.event} in ${range.stage ? HANDED_IN[range.stage] : sql`('submitted', 'approved')`}
         and ${within(range, createdAt)}
         and ${visible(reach, sql`${transcriptVersions.authorId}`)}
       group by 1, 2

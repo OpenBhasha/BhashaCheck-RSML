@@ -85,7 +85,10 @@ describe("progress", () => {
   it("leaves out work outside the dates", async () => {
     const { annotator } = await workedTask();
 
-    expect(await people(annotator.auth, undefined, { ...RANGE, from: "2026-03-11" })).toEqual([]);
+    const [person] = await people(annotator.auth, undefined, { ...RANGE, from: "2026-03-11" });
+
+    expect(person?.total.segments).toBe(0);
+    expect(person?.periods).toEqual([]);
   });
 
   it("counts all work when no dates are given", async () => {
@@ -104,11 +107,33 @@ describe("progress", () => {
     const path = `/api/v1/projects/${project.id}/progress`;
 
     for (const auth of [admin.auth, superAdmin.auth]) {
-      expect((await people(auth, path)).map((person) => person.id)).toEqual([annotator.user.id]);
+      expect((await people(auth, path)).map((person) => person.id)).toEqual(
+        expect.arrayContaining([admin.user.id, annotator.user.id, reviewer.user.id]),
+      );
       expect((await people(auth)).map((person) => person.id)).toContain(annotator.user.id);
     }
-    expect(await people(reviewer.auth, path)).toEqual([]);
-    expect(await people(reviewer.auth)).toEqual([]);
+    for (const own of [await people(reviewer.auth, path), await people(reviewer.auth)]) {
+      expect(own.map((person) => person.id)).toEqual([reviewer.user.id]);
+      expect(own[0]?.total.segments).toBe(0);
+    }
+  });
+
+  it("splits work into annotation and review", async () => {
+    const { project, admin, annotator, reviewer, task, editor, first } = await workedTask();
+    await editor.post("/submit").expect(200);
+    const review = editorClient(testApp(), reviewer.auth, task.id);
+    await review.patch(`/segments/${first.id}`, { reviewed: true }).expect(200);
+    const path = `/api/v1/projects/${project.id}/progress`;
+    const segmentsBy = async (stage: string) =>
+      Object.fromEntries(
+        (await people(admin.auth, path, { group: "day", timeZone: "UTC", stage })).map((person) => [
+          person.id,
+          person.total.segments,
+        ]),
+      );
+
+    expect(await segmentsBy("transcription")).toEqual({ [annotator.user.id]: 2 });
+    expect(await segmentsBy("verification")).toEqual({ [reviewer.user.id]: 1 });
   });
 
   it("keeps another project's admin from seeing the work", async () => {

@@ -2,7 +2,7 @@ import type { UpdateSegmentRequest } from "@bhashacheck/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "@/lib/api/context";
 import { segmentsApi } from "@/lib/api/endpoints";
-import { patchSegment, putSegments, useTaskCache } from "./taskCache";
+import { patchSegment, putSegments, useNoticeAutoStart, useTaskCache } from "./taskCache";
 
 export type SaveState = "saved" | "saving" | "failed";
 
@@ -25,6 +25,7 @@ export function useAutosave({
 }): Autosave {
   const api = useApi();
   const updateCache = useTaskCache(taskId);
+  const noticeAutoStart = useNoticeAutoStart(taskId);
   const pending = useRef(new Map<string, Pending>());
   const queues = useRef(new Map<string, Promise<void>>());
   const versions = useRef(new Map<string, number>());
@@ -45,6 +46,7 @@ export function useAutosave({
         const { segment } = await segmentsApi.update(api, taskId, segmentId, patch);
         if (versions.current.get(segmentId) === version) updateCache(putSegments(segment));
         lastFailed.current = false;
+        void noticeAutoStart();
       } catch (error) {
         lastFailed.current = true;
         onError(error);
@@ -53,7 +55,7 @@ export function useAutosave({
         settle();
       }
     },
-    [api, taskId, updateCache, onError, settle],
+    [api, taskId, updateCache, noticeAutoStart, onError, settle],
   );
 
   const flushSegment = useCallback(

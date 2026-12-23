@@ -318,7 +318,8 @@ export const preferencesApi = {
 export const progressApi = {
   list: (api: ApiClient, query: ProgressQuery, projectId?: string) => {
     const base = projectId ? `/projects/${projectId}/progress` : "/progress";
-    return api.request("GET", `${base}?${new URLSearchParams(query).toString()}`, {
+    const given = Object.entries(query).filter(([, value]) => value !== undefined);
+    return api.request("GET", `${base}?${new URLSearchParams(given).toString()}`, {
       schema: progressResponseSchema,
     });
   },

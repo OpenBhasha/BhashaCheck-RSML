@@ -7,7 +7,10 @@ import type {
 } from "@bhashacheck/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useApi } from "@/lib/api/context";
+import { tasksApi } from "@/lib/api/endpoints";
 import { queryKeys } from "@/lib/queries";
+import { useSession } from "@/lib/session";
 
 export type DetailUpdate = (detail: TaskDetailResponse) => TaskDetailResponse;
 
@@ -89,4 +92,21 @@ export function useTaskCache(taskId: string): (update: DetailUpdate) => void {
     },
     [queryClient, taskId],
   );
+}
+
+export function useNoticeAutoStart(taskId: string): () => Promise<void> {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const updateCache = useTaskCache(taskId);
+  const { session } = useSession();
+  const userId = session.status === "signedIn" ? session.user.id : null;
+  return useCallback(async () => {
+    const task = queryClient.getQueryData<TaskDetailResponse>(queryKeys.task(taskId))?.task;
+    const worker = task?.stage === "verification" ? task.reviewer : task?.assignee;
+    if (task?.status !== "assigned" || worker?.id !== userId) return;
+    const fresh = await tasksApi.get(api, taskId).catch(() => null);
+    if (!fresh) return;
+    updateCache(putTask(fresh.task));
+    await queryClient.invalidateQueries({ queryKey: ["projects"] });
+  }, [api, queryClient, taskId, updateCache, userId]);
 }

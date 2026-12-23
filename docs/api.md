@@ -1,6 +1,6 @@
 # BhashaCheck API
 
-REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 73 operations with request and response schemas).
+REST API for BhashaCheck (`GET /meta` gives the running version). Machine-readable spec: [openapi.json](openapi.json) (OpenAPI 3.1, all 73 operations with request and response schemas).
 
 - **Base URL:** `http://localhost:4000/api/v1` locally.
 - **Format:** JSON in and out, camelCase fields, UUID ids (speaker ids are small integers). Times inside audio are integer milliseconds; timestamps are ISO 8601.
@@ -15,7 +15,7 @@ REST API for BhashaCheck 0.1.0. Machine-readable spec: [openapi.json](openapi.js
 | Refresh token | httpOnly cookie `bhashacheck_refresh` (path `/api/v1/auth`, SameSite=Lax, Secure in production) | 30 days    |
 
 1. `POST /auth/register` creates a `pending` account.
-2. The super admin approves it as `admin` or `annotator`.
+2. A super admin approves it as `super_admin`, `admin` or `annotator`.
 3. `POST /auth/login` returns `{accessToken, user}` and sets the cookie.
 4. When a call returns 401, `POST /auth/refresh` (cookie only) returns a new access token and rotates the cookie. Reusing an old refresh token revokes that whole login.
 5. `POST /auth/logout` revokes the login. An access token already issued keeps working until it expires.
@@ -61,7 +61,7 @@ Download links (`audio.url`, `audio.peaksUrl`, version downloads) are signed and
 
 ## Roles and permissions
 
-An account has one **type** (`super_admin`, `admin`, `annotator`) and one **status** (`pending`, `approved`, `rejected`, `deactivated`). Inside a project, a member has a **member role** (`admin`, `annotator`, `reviewer`, `viewer`). A `viewer` sees every task and changes nothing (D-088). Project and task rights come from the member role, except for the super admin. Separately, a single task can be shared with any approved account for viewing only (D-087).
+An account has one **type** (`super_admin`, `admin`, `annotator`) and one **status** (`pending`, `approved`, `rejected`, `deactivated`). Inside a project, a member has a **member role** (`admin`, `annotator`, `reviewer`, `viewer`). A `viewer` sees every task and changes nothing (D-088). Project and task rights come from the member role, except for super admins, who have every right in every project. One super admin is **root** (`isRoot` on a user): only root can change or deactivate another super admin, and nobody can change root or their own account through `/users` (D-099). Separately, a single task can be shared with any approved account for viewing only (D-087).
 
 | Status                    | Allowed                                               |
 | ------------------------- | ----------------------------------------------------- |
@@ -88,6 +88,8 @@ An account has one **type** (`super_admin`, `admin`, `annotator`) and one **stat
 `POST /tasks/{taskId}/people` takes `{userId, access: "view"}` or `{userId, access: "edit", roles}` per person. `edit` makes them the task's annotator or reviewer (one each), adding them to the project with that role if needed. The whole list is applied, or none of it.
 
 A **viewer** of a shared task, member or not, can open it, play the audio, read and download the transcript and see its versions and edits, but changes nothing and doesn't see anyone's active time. A viewer who isn't a member sees the project with only the shared tasks. Removing a member also removes what was shared with them in that project.
+
+Every admin of a project, and every super admin, can also be assigned as a task's annotator or reviewer (D-098).
 
 An annotator account can hold the `annotator` role, the `reviewer` role or both in a project, and may annotate and review the same task.
 
@@ -150,22 +152,22 @@ Who can call each one: **Public**, **Signed in** (pending or approved), **Approv
 
 ### Users
 
-| Method | Path                             | Who            | Notes                                   |
-| ------ | -------------------------------- | -------------- | --------------------------------------- |
-| GET    | `/users?status=&role=`           | SA             | `{users}`                               |
-| PATCH  | `/users/{userId}`                | SA             | `{role: "admin" \| "annotator"}`        |
-| POST   | `/users/{userId}/approve`        | SA             | `{role}`; from pending or rejected      |
-| POST   | `/users/{userId}/reject`         | SA             | from pending                            |
-| POST   | `/users/{userId}/deactivate`     | SA             | from approved; revokes refresh tokens   |
-| POST   | `/users/{userId}/reactivate`     | SA             | from deactivated                        |
-| POST   | `/users/{userId}/password-reset` | SA, limited PA | `{token, expiresAt}`; one hour, one use |
-| POST   | `/users/{userId}/view-as`        | SA, limited PA | `{accessToken, user}`; read only        |
-| POST   | `/auth/password-reset/lookup`    | link           | `{token}` → `{name, email}`             |
-| POST   | `/auth/password-reset`           | link           | `{token, newPassword}`; signs in        |
+| Method | Path                             | Who            | Notes                                             |
+| ------ | -------------------------------- | -------------- | ------------------------------------------------- |
+| GET    | `/users?status=&role=`           | SA             | `{users}`                                         |
+| PATCH  | `/users/{userId}`                | SA             | `{role: "super_admin" \| "admin" \| "annotator"}` |
+| POST   | `/users/{userId}/approve`        | SA             | `{role}`, as above; pending or rejected           |
+| POST   | `/users/{userId}/reject`         | SA             | from pending                                      |
+| POST   | `/users/{userId}/deactivate`     | SA             | from approved; revokes refresh tokens             |
+| POST   | `/users/{userId}/reactivate`     | SA             | from deactivated                                  |
+| POST   | `/users/{userId}/password-reset` | SA, limited PA | `{token, expiresAt}`; one hour, one use           |
+| POST   | `/users/{userId}/view-as`        | SA, limited PA | `{accessToken, user}`; read only                  |
+| POST   | `/auth/password-reset/lookup`    | link           | `{token}` → `{name, email}`                       |
+| POST   | `/auth/password-reset`           | link           | `{token, newPassword}`; signs in                  |
 
 A project admin is limited to annotator accounts whose every project that admin runs. A `view-as` token allows only GET requests (anything else is 403) and is re-checked on every request.
 
-Super admin accounts are managed through the server environment; actions on them return 409.
+Changing root or yourself returns 409; a super admin other than root changing another super admin gets 403.
 
 ### Projects, members and tag sets
 
@@ -176,7 +178,7 @@ Super admin accounts are managed through the server environment; actions on them
 | GET    | `/projects/{projectId}`                                           | Member   |                                                  |
 | PATCH  | `/projects/{projectId}`                                           | Admin    | `name` and `description` are SA only             |
 | DELETE | `/projects/{projectId}`                                           | SA       | 204; removes tasks and files                     |
-| GET    | `/projects/{projectId}/members`                                   | Admin    | `{members}`                                      |
+| GET    | `/projects/{projectId}/members`                                   | Admin    | `{members}`, including every super admin         |
 | GET    | `/projects/{projectId}/member-candidates?role=`                   | Admin    | `role` optional; `role=admin` is SA only         |
 | POST   | `/projects/{projectId}/members`                                   | Admin    | `{members: [{userId, roles}]}` → 201 `{members}` |
 | PATCH  | `/projects/{projectId}/members/{userId}`                          | Admin    | `{roles}` → `{member, unassignedTasks}`          |
@@ -186,6 +188,8 @@ Super admin accounts are managed through the server environment; actions on them
 | DELETE | `/projects/{projectId}/tag-sets/{category}/entries/{value}`       | Admin    |                                                  |
 | GET    | `/projects/{projectId}/tag-sets/{category}/entries/{value}/usage` | Admin    | `{segments, tasks}`                              |
 | POST   | `/projects/{projectId}/tag-sets/{category}/reset`                 | Admin    |                                                  |
+
+A project has four switches, changed with `PATCH`: `rsmlEnabled`, `annotatorFilters`, `annotatorSorting` and `navigationButtons` (D-092, D-096).
 
 Categories: `hesitations`, `isolatedParalinguistics`, `isolatedOther`, `disfluencySpans`, `paralinguisticSpans`, `prosodySpans`, `entities`, `languages`, `dialects`, `domains`, `accents`.
 
@@ -251,10 +255,10 @@ Only the task's assigned annotator can change `verified`, and only its assigned 
 
 | Method | Path                             | Who      | Notes                                |
 | ------ | -------------------------------- | -------- | ------------------------------------ |
-| GET    | `/progress`                      | Approved | `?from=&to=&group=&timeZone=`        |
+| GET    | `/progress`                      | Approved | `?from=&to=&group=&timeZone=&stage=` |
 | GET    | `/projects/{projectId}/progress` | Member   | Same query and response; one project |
 
-`from` and `to` are optional inclusive `YYYY-MM-DD` dates in `timeZone` (an IANA name), at most 366 days apart when both are given; leave them out for all time. `group` is `day`, `week` (Monday first) or `month`. The response is `{people: [{id, name, total, periods: [{start, ...}]}]}` with `activeMs`, `tasks`, `audioMs`, `segments`, `speechMs` and `submitted`. `audioMs` and `speechMs` count verified work only. The super admin sees everyone; a project admin sees everyone in the projects they run and their own work elsewhere; everyone else sees only themselves.
+`from` and `to` are optional inclusive `YYYY-MM-DD` dates in `timeZone` (an IANA name), at most 366 days apart when both are given; leave them out for all time. `group` is `day`, `week` (Monday first) or `month`. The response is `{people: [{id, name, total, periods: [{start, ...}]}]}` with `activeMs`, `tasks`, `audioMs`, `segments`, `speechMs` and `submitted`. `audioMs` and `speechMs` count verified work only. `stage` is optional: `transcription` counts annotation work only, `verification` review work only. Every approved project member the caller can see is listed, with zeros if they did nothing (with a `stage`, members holding that role). The super admin sees everyone; a project admin sees everyone in the projects they run and their own work elsewhere; everyone else sees only themselves.
 
 `everyone: {total, periods}` is the aggregate of the work the caller can see. Tasks, segments, audio and speech are counted once however many people worked on them; active time and submissions add up (D-091).
 

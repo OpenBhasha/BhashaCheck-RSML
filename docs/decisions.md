@@ -7,6 +7,18 @@ Every decision that shapes the system is recorded here, newest first within each
 Format for new entries:
 
 ```md
+### D-102 — Progress: every member, and annotation or review
+
+- Date: 2026-12-23 · Status: decided
+- Decision: Progress lists every approved project member the viewer may see, with zeros if they did nothing, and a Work drop-down shows all work, annotation only or review only.
+- Consequences: replaces D-085's list of only those with work. `GET /progress` takes `stage=transcription|verification`. An edit's stage is read from the task's submit and send-back history. With a stage chosen, the list holds members with that role, plus anyone else who did such work.
+
+### D-101 — Tests before deploying
+
+- Date: 2026-12-23 · Status: decided
+- Decision: a GitHub Action runs `pnpm check` on every push and pull request, then raises the version and starts the Dokploy deploys through its API.
+- Consequences: each push deploys once, and only if the checks pass, after Auto Deploy is turned off and four secrets are added (docs/deploy.md §5). Automatic segmentation is put off, and the whole-project zip is not needed.
+
 ### D-100 — App version
 
 - Date: 2026-12-23 · Status: decided (owner: versioning with a GitHub Action, shown in the app); details proposed
@@ -98,7 +110,7 @@ Format for new entries:
 
 ### D-034 — Export scope
 
-- Status: open for the whole-project zip (proposed: admins can export a project as a zip of `.rsml` files). Per-task download is decided in D-068.
+- Status: the whole-project zip is not needed (D-101); it was open (proposed: admins can export a project as a zip of `.rsml` files). Per-task download is decided in D-068.
 
 ### D-031 — How the reference spreadsheet's corpus features fit
 

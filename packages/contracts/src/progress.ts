@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { taskStageSchema } from "./tasks";
 
 export const PROGRESS_GROUPS = ["day", "week", "month"] as const;
 export const MAX_PROGRESS_DAYS = 366;
@@ -20,6 +21,7 @@ export const progressQuerySchema = z
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
     group: z.enum(PROGRESS_GROUPS),
+    stage: taskStageSchema.optional(),
     timeZone: z.string().max(60).refine(isTimeZone, "Unknown time zone"),
   })
   .refine((query) => !query.from || !query.to || query.from <= query.to, {

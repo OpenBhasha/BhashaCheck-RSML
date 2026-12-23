@@ -17,6 +17,7 @@ import {
   patchAllSegments,
   putSegments,
   putSpeaker,
+  useNoticeAutoStart,
   useTaskCache,
 } from "./taskCache";
 import type { Autosave } from "./useAutosave";
@@ -52,19 +53,22 @@ export function useEditorActions(taskId: string, autosave: Autosave): EditorActi
   const toast = useToast();
   const queryClient = useQueryClient();
   const updateCache = useTaskCache(taskId);
+  const noticeAutoStart = useNoticeAutoStart(taskId);
   const { flush } = autosave;
 
   const attempt = useCallback(
     async <T>(work: () => Promise<T>): Promise<T | null> => {
       try {
         await flush();
-        return await work();
+        const result = await work();
+        void noticeAutoStart();
+        return result;
       } catch (error) {
         toast(errorMessage(error), "error");
         return null;
       }
     },
-    [flush, toast],
+    [flush, noticeAutoStart, toast],
   );
 
   const refreshTask = useCallback(

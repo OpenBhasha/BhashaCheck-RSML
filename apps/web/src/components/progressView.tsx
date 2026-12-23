@@ -7,6 +7,8 @@ import {
   type ProgressMetrics,
   progressQuerySchema,
   type ProgressResponse,
+  TASK_STAGES,
+  type TaskStage,
 } from "@bhashacheck/contracts";
 import { useState } from "react";
 import { formatDuration } from "@/lib/format";
@@ -35,6 +37,11 @@ const COLUMNS: { label: string; value: (metrics: ProgressMetrics) => string }[] 
 ];
 
 const EVERYONE = "Everyone";
+
+const STAGE_LABELS: Record<TaskStage, string> = {
+  transcription: "Annotation",
+  verification: "Review",
+};
 
 type Row = { key: string; lead: string[]; metrics: ProgressMetrics; isTotal?: boolean };
 
@@ -132,9 +139,15 @@ export function ProgressView({ projectId }: { projectId?: string }) {
   const [group, setGroup] = useState<ProgressGroup>("day");
   const [custom, setCustom] = useState(() => periodRange("month", today));
   const [offset, setOffset] = useState(0);
+  const [stage, setStage] = useState<TaskStage | undefined>(undefined);
   const range =
     period === "custom" ? custom : period === "all" ? null : periodRange(period, today, offset);
-  const input = { ...range, group, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  const input = {
+    ...range,
+    group,
+    stage,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
   const checked = progressQuerySchema.safeParse(input);
 
   function step(direction: -1 | 1): void {
@@ -199,6 +212,23 @@ export function ProgressView({ projectId }: { projectId?: string }) {
               </label>
             ))
           : null}
+        <label>
+          Work
+          <select
+            className="form-select form-select-sm"
+            value={stage ?? ""}
+            onChange={(event) =>
+              setStage(TASK_STAGES.find((value) => value === event.target.value))
+            }
+          >
+            <option value="">All</option>
+            {TASK_STAGES.map((value) => (
+              <option key={value} value={value}>
+                {STAGE_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           Group by
           <select
