@@ -55,7 +55,7 @@ describe("task upload", () => {
       rsmlEnabled: true,
       annotatorFilters: true,
       annotatorSorting: true,
-      annotatorTaskNav: true,
+      navigationButtons: false,
       tagOverrides: {},
     });
 

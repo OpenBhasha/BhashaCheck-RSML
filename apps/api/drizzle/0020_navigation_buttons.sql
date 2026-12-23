@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "navigation_buttons" boolean DEFAULT false NOT NULL;

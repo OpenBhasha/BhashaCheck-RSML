@@ -21,6 +21,11 @@ function isOpenFor(task: Task, userId: string, manage: boolean): boolean {
   );
 }
 
+function awaitsWork(task: Task, userId: string, manage: boolean): boolean {
+  const started = task.status === "assigned" || task.status === "in_progress";
+  return started && (manage || workerOf(task)?.id === userId);
+}
+
 export function neighbourTasks(
   tasks: readonly Task[],
   taskId: string,
@@ -36,7 +41,7 @@ export function neighbourTasks(
   return {
     previous: before.findLast(mine),
     next: after.find(mine),
-    nextOpen: [...after, ...before].find((task) => isOpenFor(task, userId, manage)),
+    nextOpen: [...after, ...before].find((task) => awaitsWork(task, userId, manage)),
   };
 }
 

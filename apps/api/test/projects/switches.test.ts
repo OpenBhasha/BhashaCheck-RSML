@@ -6,28 +6,28 @@ import { useTestApp } from "../helpers/testApp";
 
 const testApp = useTestApp();
 
-const ALL_ON = {
+const DEFAULTS = {
   rsmlEnabled: true,
   annotatorFilters: true,
   annotatorSorting: true,
-  annotatorTaskNav: true,
+  navigationButtons: false,
 };
 
 describe("project switches", () => {
-  it("are all on for a new project and reach the editor once changed", async () => {
+  it("start at their defaults and reach the editor once changed", async () => {
     const ctx = testApp();
     const { project, admin, annotator, task } = await assignedTask(ctx);
     const url = `/api/v1/projects/${project.id}`;
 
     const before = await request(ctx.app).get(url).set("Authorization", annotator.auth);
-    expect(projectResponseSchema.parse(before.body).project).toMatchObject(ALL_ON);
+    expect(projectResponseSchema.parse(before.body).project).toMatchObject(DEFAULTS);
 
     const patched = await request(ctx.app)
       .patch(url)
       .set("Authorization", admin.auth)
-      .send({ rsmlEnabled: false, annotatorTaskNav: false })
+      .send({ rsmlEnabled: false, navigationButtons: true })
       .expect(200);
-    const changed = { ...ALL_ON, rsmlEnabled: false, annotatorTaskNav: false };
+    const changed = { ...DEFAULTS, rsmlEnabled: false, navigationButtons: true };
     expect(projectResponseSchema.parse(patched.body).project).toMatchObject(changed);
 
     const detail = await request(ctx.app)

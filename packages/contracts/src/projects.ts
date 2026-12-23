@@ -54,7 +54,7 @@ export const PROJECT_SWITCHES = [
   "rsmlEnabled",
   "annotatorFilters",
   "annotatorSorting",
-  "annotatorTaskNav",
+  "navigationButtons",
 ] as const;
 export type ProjectSwitch = (typeof PROJECT_SWITCHES)[number];
 
@@ -62,7 +62,7 @@ export const projectSwitchesSchema = z.object({
   rsmlEnabled: z.boolean(),
   annotatorFilters: z.boolean(),
   annotatorSorting: z.boolean(),
-  annotatorTaskNav: z.boolean(),
+  navigationButtons: z.boolean(),
 });
 export type ProjectSwitches = z.infer<typeof projectSwitchesSchema>;
 

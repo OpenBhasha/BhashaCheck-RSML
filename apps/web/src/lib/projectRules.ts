@@ -1,6 +1,6 @@
 import type { ProjectAccess, ProjectSwitches } from "@bhashacheck/contracts";
 
-export type ViewerRules = { filters: boolean; sorting: boolean; taskNav: boolean };
+export type ViewerRules = { filters: boolean; sorting: boolean };
 
 export function viewerRules(
   project: ProjectSwitches & { access: ProjectAccess },
@@ -10,6 +10,5 @@ export function viewerRules(
   return {
     filters: !limited || project.annotatorFilters,
     sorting: !limited || project.annotatorSorting,
-    taskNav: !limited || project.annotatorTaskNav,
   };
 }

@@ -4,7 +4,7 @@ export function projectSwitchesOf({
   rsmlEnabled,
   annotatorFilters,
   annotatorSorting,
-  annotatorTaskNav,
+  navigationButtons,
 }: ProjectSwitches): ProjectSwitches {
-  return { rsmlEnabled, annotatorFilters, annotatorSorting, annotatorTaskNav };
+  return { rsmlEnabled, annotatorFilters, annotatorSorting, navigationButtons };
 }

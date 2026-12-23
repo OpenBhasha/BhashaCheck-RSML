@@ -30,7 +30,7 @@ export const projects = pgTable(
     rsmlEnabled: boolean().notNull().default(true),
     annotatorFilters: boolean().notNull().default(true),
     annotatorSorting: boolean().notNull().default(true),
-    annotatorTaskNav: boolean().notNull().default(true),
+    navigationButtons: boolean().notNull().default(false),
     createdBy: uuid()
       .notNull()
       .references(() => users.id),

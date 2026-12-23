@@ -40,7 +40,7 @@ function TaskNavButtons({ nav }: { nav: TaskNav }) {
         <button
           type="button"
           className="btn btn-sm btn-outline-primary"
-          title="Once every segment is checked, save and open your next task"
+          title="Once every segment is checked, submit this task and open your next one"
           onClick={onSaveAndNext}
         >
           Save &amp; next
@@ -203,17 +203,19 @@ export function TaskHeader({
             <i className="bi bi-person-plus" aria-hidden="true" /> Share
           </button>
         ) : null}
-        {availableActions(detail, userId).map((action) => (
-          <button
-            key={action.transition}
-            type="button"
-            className={`btn btn-sm ${action.primary ? "btn-primary" : "btn-outline-secondary"}`}
-            disabled={busy}
-            onClick={() => choose(action)}
-          >
-            {action.label}
-          </button>
-        ))}
+        {availableActions(detail, userId)
+          .filter((action) => !nav || action.transition !== "submit")
+          .map((action) => (
+            <button
+              key={action.transition}
+              type="button"
+              className={`btn btn-sm ${action.primary ? "btn-primary" : "btn-outline-secondary"}`}
+              disabled={busy}
+              onClick={() => choose(action)}
+            >
+              {action.label}
+            </button>
+          ))}
       </div>
       {sharing ? <ShareTaskModal task={task} onClose={() => setSharing(false)} /> : null}
       {pending?.commit ? (

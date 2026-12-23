@@ -7,6 +7,13 @@ Every decision that shapes the system is recorded here, newest first within each
 Format for new entries:
 
 ```md
+### D-096 — Two sets of task buttons
+
+- Date: 2026-12-23 · Status: decided (replaces the task-button switch in D-092 and the no-submit rule in D-094)
+- Decision: each project shows everyone either Submit for verification / Approve, or Prev / Next / Save & next. In the second, Save & next and Shift+Enter on the last segment submit or approve once every segment is checked, without confirmation, then open the next task. Send back stays. Prev and Next have no shortcuts. In the first, Shift+Enter only verifies and moves to the next segment.
+- Proposed: Submit and Approve is the default. Start task and Reopen stay in both. Only the stage's own worker submits through Save & next, so an admin can't submit for someone else in that mode.
+- Consequences: `projects.navigation_buttons` (default false) replaces `annotator_task_nav`.
+
 ### D-095 — Page controls on tables, and assigning many tasks
 
 - Date: 2026-12-23 · Status: decided (pagination); proposed (bulk assignment)

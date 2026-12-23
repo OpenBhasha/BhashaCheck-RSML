@@ -141,6 +141,20 @@
       "when": 1798006511569,
       "tag": "0019_project_switches",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798007909573,
+      "tag": "0020_navigation_buttons",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798007910190,
+      "tag": "0021_drop_annotator_task_nav",
+      "breakpoints": true
     }
   ]
 }

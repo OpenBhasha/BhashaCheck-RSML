@@ -26,7 +26,6 @@ import { useToast } from "@/components/toasts";
 import { useApi } from "@/lib/api/context";
 import { tasksApi } from "@/lib/api/endpoints";
 import { usePreferences } from "@/lib/preferences";
-import { viewerRules } from "@/lib/projectRules";
 import { languagesOf } from "@/lib/tagSets";
 import { queryKeys, useProjectTasks } from "@/lib/queries";
 import { DownloadRsmlButton } from "./downloadRsmlButton";
@@ -353,7 +352,8 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
           autosave.edit(active.id, { [working]: true });
         }
         const last = segments.findLast((segment) => !flaggedOnly || segment.flagged);
-        if (active && active.id === last?.id && !cannotCheck) void finishTask(active.id);
+        const finishing = project.navigationButtons && !cannotCheck;
+        if (finishing && active && active.id === last?.id) void finishTask(active.id);
         else navigation.stepSegment(1);
       },
       stepSegment: navigation.stepSegment,
@@ -381,9 +381,22 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       toast(`${count} segment${count === 1 ? "" : "s"} still to check.`, "info");
       return;
     }
-    if (!(await autosave.flush())) return;
-    if (neighbours.nextOpen) router.push(`/tasks/${neighbours.nextOpen.id}`);
-    else toast("All checked and saved. You have no other open task.", "success");
+    if (segments.length === 0) {
+      toast("Add a segment before finishing this task.", "info");
+      return;
+    }
+    const nextId = neighbours.nextOpen?.id;
+    if (!(await autosave.flush()) || !(await submitOwnStage())) return;
+    if (nextId) router.push(`/tasks/${nextId}`);
+    else toast("You have no other open task.", "info");
+  }
+
+  async function submitOwnStage(): Promise<boolean> {
+    const worker = inReview ? task.reviewer?.id : task.assignee?.id;
+    if (worker !== userId || task.status === "completed") return true;
+    const fresh = await tasksApi.get(api, task.id);
+    if (fresh.task.status === "assigned" && !(await actions.transition("start"))) return false;
+    return actions.transition("submit");
   }
 
   async function saveDefaults(patch: UpdateTaskDefaultsRequest): Promise<void> {
@@ -427,7 +440,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
         detail={detail}
         userId={userId}
         nav={
-          viewerRules(project, { reviewing: isReviewer }).taskNav
+          project.navigationButtons
             ? {
                 previousId: neighbours.previous?.id,
                 nextId: neighbours.next?.id,
@@ -514,7 +527,9 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
           ) : null}
         </div>
       </div>
-      {modal?.kind === "shortcuts" ? <ShortcutsModal onClose={closeModal} /> : null}
+      {modal?.kind === "shortcuts" ? (
+        <ShortcutsModal navigation={project.navigationButtons} onClose={closeModal} />
+      ) : null}
       {modal?.kind === "info" ? (
         <TaskInfoModal
           task={task}

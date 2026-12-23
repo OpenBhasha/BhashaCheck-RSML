@@ -178,10 +178,18 @@ const SWITCHES: { key: ProjectSwitch; label: string; hint: string }[] = [
     label: "Table sorting for annotators",
     hint: "Off lists their tasks in the order they were added.",
   },
+];
+
+const BUTTON_SETS = [
   {
-    key: "annotatorTaskNav",
-    label: "Previous, Next and Save & next for annotators",
-    hint: "Buttons at the top of a task. Shift+Enter on the last segment still moves on.",
+    navigation: false,
+    label: "Submit, Approve and Send back",
+    hint: "Shift+Enter verifies a segment and moves to the next one.",
+  },
+  {
+    navigation: true,
+    label: "Previous, Next and Save & next",
+    hint: "Save & next, or Shift+Enter on the last segment, submits or approves once every segment is checked, then opens the next task. Reviewers keep Send back.",
   },
 ];
 
@@ -206,9 +214,7 @@ function SwitchesPanel({ project }: { project: Project }) {
   return (
     <section className="panel">
       <h3>Features</h3>
-      <p className="muted small">
-        Admins and reviewers always have filters, sorting and task buttons.
-      </p>
+      <p className="muted small">Admins and reviewers always have filters and sorting.</p>
       {SWITCHES.map(({ key, label, hint }) => (
         <div key={key} className="form-check form-switch mb-2">
           <input
@@ -226,6 +232,25 @@ function SwitchesPanel({ project }: { project: Project }) {
           <div className="small muted">{hint}</div>
         </div>
       ))}
+      <fieldset className="mt-3" disabled={saving}>
+        <legend className="fs-6 fw-semibold">Task buttons, for everyone</legend>
+        {BUTTON_SETS.map(({ navigation, label, hint }) => (
+          <div key={label} className="form-check mb-2">
+            <input
+              id={`buttons-${navigation}`}
+              className="form-check-input"
+              type="radio"
+              name="buttons"
+              checked={project.navigationButtons === navigation}
+              onChange={() => void save("navigationButtons", navigation)}
+            />
+            <label className="form-check-label" htmlFor={`buttons-${navigation}`}>
+              {label}
+            </label>
+            <div className="small muted">{hint}</div>
+          </div>
+        ))}
+      </fieldset>
     </section>
   );
 }
