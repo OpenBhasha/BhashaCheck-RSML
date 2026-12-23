@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { APP_VERSION } from "@/lib/version";
 
 export function UserMenu({
   name,
@@ -45,6 +46,7 @@ export function UserMenu({
                 <i className="bi bi-box-arrow-right" aria-hidden="true" /> Sign out
               </button>
             ) : null}
+            <div className="user-menu-version">BhashaCheck v{APP_VERSION}</div>
           </div>
         </>
       ) : null}

@@ -1,0 +1,26 @@
+name: Version
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/**", "packages/**", "scripts/bump-version.sh", ".github/workflows/version.yml"]
+
+concurrency:
+  group: version
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - name: Bump the patch version, commit and tag
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: sh scripts/bump-version.sh "$BEFORE"
