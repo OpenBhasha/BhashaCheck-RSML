@@ -7,6 +7,11 @@ Every decision that shapes the system is recorded here, newest first within each
 Format for new entries:
 
 ```md
+### D-097 — Editor bar at the top
+
+- Date: 2026-12-23 · Status: decided
+- Decision: the editor's bar (shortcuts, segment counts, save state, view controls, download) sits under the task header, above the segments. The waveform stays at the bottom.
+
 ### D-096 — Two sets of task buttons
 
 - Date: 2026-12-23 · Status: decided (replaces the task-button switch in D-092 and the no-submit rule in D-094)

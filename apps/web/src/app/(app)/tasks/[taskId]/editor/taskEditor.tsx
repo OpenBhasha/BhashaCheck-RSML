@@ -460,6 +460,40 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
             .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.task(task.id) }));
         }}
       />
+      <div className="editor-bar">
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-secondary"
+          title="Keyboard shortcuts (Ctrl+/)"
+          onClick={() => setModal({ kind: "shortcuts" })}
+        >
+          <i className="bi bi-keyboard" /> Shortcuts
+        </button>
+        <EditorStatus
+          segments={segments}
+          readOnly={readOnly}
+          marks={marks}
+          flaggedOnly={flaggedOnly}
+          saveState={autosave.state}
+          issues={project.rsmlEnabled ? issues : null}
+          onVerifyAll={(verified) => void actions.verifyAll(verified)}
+          onToggleFlagged={toggleFlaggedOnly}
+          onJumpToIssue={jumpToIssue}
+        />
+        <span className="flex-spacer" />
+        <ViewControls
+          rsml={project.rsmlEnabled}
+          renderMode={preferences.renderMode}
+          hideDisfluencies={preferences.hideDisfluencies}
+          fontSize={preferences.fontSize}
+          onRenderMode={(renderMode) => updatePreferences({ renderMode })}
+          onHideDisfluencies={(hideDisfluencies) => updatePreferences({ hideDisfluencies })}
+          onFontSize={(fontSize) => updatePreferences({ fontSize })}
+        />
+        {project.rsmlEnabled ? (
+          <DownloadRsmlButton taskId={task.id} taskName={task.name} flush={autosave.flush} />
+        ) : null}
+      </div>
       <SegmentList
         listRef={listRef}
         segments={segments}
@@ -492,40 +526,6 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
           onSpeed={setSpeed}
           onZoom={(zoom) => updatePreferences({ zoom })}
         />
-        <div className="editor-foot">
-          <button
-            type="button"
-            className="btn btn-sm btn-outline-secondary"
-            title="Keyboard shortcuts (Ctrl+/)"
-            onClick={() => setModal({ kind: "shortcuts" })}
-          >
-            <i className="bi bi-keyboard" /> Shortcuts
-          </button>
-          <EditorStatus
-            segments={segments}
-            readOnly={readOnly}
-            marks={marks}
-            flaggedOnly={flaggedOnly}
-            saveState={autosave.state}
-            issues={project.rsmlEnabled ? issues : null}
-            onVerifyAll={(verified) => void actions.verifyAll(verified)}
-            onToggleFlagged={toggleFlaggedOnly}
-            onJumpToIssue={jumpToIssue}
-          />
-          <span className="flex-spacer" />
-          <ViewControls
-            rsml={project.rsmlEnabled}
-            renderMode={preferences.renderMode}
-            hideDisfluencies={preferences.hideDisfluencies}
-            fontSize={preferences.fontSize}
-            onRenderMode={(renderMode) => updatePreferences({ renderMode })}
-            onHideDisfluencies={(hideDisfluencies) => updatePreferences({ hideDisfluencies })}
-            onFontSize={(fontSize) => updatePreferences({ fontSize })}
-          />
-          {project.rsmlEnabled ? (
-            <DownloadRsmlButton taskId={task.id} taskName={task.name} flush={autosave.flush} />
-          ) : null}
-        </div>
       </div>
       {modal?.kind === "shortcuts" ? (
         <ShortcutsModal navigation={project.navigationButtons} onClose={closeModal} />

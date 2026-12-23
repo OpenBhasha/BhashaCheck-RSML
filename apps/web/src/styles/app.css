@@ -1600,13 +1600,14 @@ kbd {
   color: var(--ink);
 }
 
-.editor-foot {
+.editor-bar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 14px;
   padding: 6px 16px;
-  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
 }
 
 .drawer-backdrop {
