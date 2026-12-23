@@ -7,6 +7,29 @@ Every decision that shapes the system is recorded here, newest first within each
 Format for new entries:
 
 ```md
+### D-095 — Page controls on tables, and assigning many tasks
+
+- Date: 2026-12-23 · Status: decided (pagination); proposed (bulk assignment)
+- Decision: the tasks, members, users and progress tables are paginated by our own React control (25 rows by default), with no new dependency. Admins tick tasks and assign an annotator or reviewer to all of them; the web app calls the existing assign endpoints one task at a time and skips tasks past that stage.
+
+### D-094 — Task buttons, Save & next
+
+- Date: 2026-12-23 · Status: decided
+- Decision: a task has Prev, Next and Save & next. Save & next, and Shift+Enter on the last segment, go to the first unchecked segment while any is left; once all are checked they save and open the next open task. Neither submits or approves.
+- Proposed: tasks are walked in the order they were added.
+
+### D-093 — RSML off
+
+- Date: 2026-12-23 · Status: decided
+- Decision: with RSML disabled the editor is a plain transcript box with no preview, tags or RSML tools. Text is shown exactly as stored; nothing is rewritten.
+- Proposed: the Download RSML button is hidden; import and the files saved at each stage are unchanged.
+
+### D-092 — Project feature switches
+
+- Date: 2026-12-23 · Status: decided
+- Decision: each project has switches for RSML, and for annotators' filters, table sorting and task buttons, set on its Settings page by its admins. The annotator switches don't limit reviewers or admins. Stage and status filters are always shown.
+- Consequences: `projects.rsml_enabled`, `annotator_filters`, `annotator_sorting`, `annotator_task_nav` (all default true). Search is kept when filters are hidden. The limits are in the web app only. Someone who is both annotator and reviewer in a project is limited on its task list, but not on a task they review.
+
 ### D-091 — Totals on Progress
 
 - Date: 2026-12-16 · Status: decided

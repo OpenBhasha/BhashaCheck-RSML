@@ -6,6 +6,7 @@ import { useState } from "react";
 import { AccountActions } from "@/components/accountActions";
 import { errorMessage } from "@/components/forms";
 import { LoadingScreen } from "@/components/navigation";
+import { Pagination, usePagination } from "@/components/pagination";
 import { useToast } from "@/components/toasts";
 import type { ApiClient } from "@/lib/api/client";
 import { useApi } from "@/lib/api/context";
@@ -178,6 +179,8 @@ function UsersTable({ filter }: { filter: Filter }) {
     onError: (error) => toast(errorMessage(error), "error"),
   });
 
+  const paging = usePagination(users.data?.users ?? []);
+
   if (users.isPending) return <LoadingScreen label="Loading accounts…" />;
   if (users.isError) return <div className="alert alert-danger">{errorMessage(users.error)}</div>;
   if (users.data.users.length === 0) {
@@ -190,29 +193,32 @@ function UsersTable({ filter }: { filter: Filter }) {
   }
 
   return (
-    <div className="panel-table">
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Person</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>Signed up</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {users.data.users.map((user) => (
-            <UserRow
-              key={user.id}
-              user={user}
-              busy={mutation.isPending && mutation.variables.user.id === user.id}
-              onAction={(target, action) => mutation.mutate({ user: target, action })}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <div className="panel-table">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Person</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Signed up</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {paging.rows.map((user) => (
+              <UserRow
+                key={user.id}
+                user={user}
+                busy={mutation.isPending && mutation.variables.user.id === user.id}
+                onAction={(target, action) => mutation.mutate({ user: target, action })}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pagination paging={paging} />
+    </>
   );
 }
 
@@ -253,7 +259,7 @@ export default function UsersAdminPage() {
           ))}
         </div>
       </div>
-      <UsersTable filter={filter} />
+      <UsersTable key={filter} filter={filter} />
     </div>
   );
 }

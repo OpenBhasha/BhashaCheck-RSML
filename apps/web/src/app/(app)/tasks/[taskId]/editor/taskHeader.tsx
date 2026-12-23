@@ -7,6 +7,49 @@ import { taskTitle } from "@/lib/taskText";
 import { CommitModal, type CommitPrompt } from "./commitModal";
 import type { Transition } from "./useEditorActions";
 
+export type TaskNav = {
+  previousId: string | undefined;
+  nextId: string | undefined;
+  onOpen: (taskId: string) => void;
+  onSaveAndNext: (() => void) | undefined;
+};
+
+function TaskNavButtons({ nav }: { nav: TaskNav }) {
+  const { previousId, nextId, onOpen, onSaveAndNext } = nav;
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-sm btn-outline-secondary"
+        title="Previous task"
+        disabled={!previousId}
+        onClick={() => previousId && onOpen(previousId)}
+      >
+        <i className="bi bi-chevron-left" aria-hidden="true" /> Prev
+      </button>
+      <button
+        type="button"
+        className="btn btn-sm btn-outline-secondary"
+        title="Next task"
+        disabled={!nextId}
+        onClick={() => nextId && onOpen(nextId)}
+      >
+        Next <i className="bi bi-chevron-right" aria-hidden="true" />
+      </button>
+      {onSaveAndNext ? (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-primary"
+          title="Once every segment is checked, save and open your next task"
+          onClick={onSaveAndNext}
+        >
+          Save &amp; next
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 type Action = { transition: Transition; label: string; primary: boolean; commit?: CommitPrompt };
 
 function availableActions(detail: TaskDetailResponse, userId: string): Action[] {
@@ -64,6 +107,7 @@ function availableActions(detail: TaskDetailResponse, userId: string): Action[] 
 export function TaskHeader({
   detail,
   userId,
+  nav,
   onTransition,
   onOpenHistory,
   onOpenInfo,
@@ -72,6 +116,7 @@ export function TaskHeader({
 }: {
   detail: TaskDetailResponse;
   userId: string;
+  nav: TaskNav | null;
   onTransition: (transition: Transition, message?: string) => Promise<boolean>;
   onOpenHistory: () => void;
   onOpenInfo: () => void;
@@ -113,6 +158,7 @@ export function TaskHeader({
         <div>Reviewer: {task.reviewer?.name ?? "not assigned"}</div>
       </div>
       <div className="task-head-actions">
+        {nav ? <TaskNavButtons nav={nav} /> : null}
         <button
           type="button"
           className="btn btn-sm btn-outline-secondary"
@@ -124,7 +170,7 @@ export function TaskHeader({
         <button
           type="button"
           className="btn btn-sm btn-outline-secondary"
-          title="Every saved version of this task's RSML file"
+          title="Every saved version of this task's transcript"
           onClick={onOpenHistory}
         >
           <i className="bi bi-clock-history" aria-hidden="true" /> History

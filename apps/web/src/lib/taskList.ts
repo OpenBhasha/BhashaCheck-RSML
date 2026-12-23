@@ -224,6 +224,16 @@ export function readTaskView(params: URLSearchParams): TaskView {
   };
 }
 
+export function restrictTaskView(
+  view: TaskView,
+  { filters, sorting }: { filters: boolean; sorting: boolean },
+): TaskView {
+  const unfiltered = readTaskView(new URLSearchParams());
+  const { search, stage, status, sort, descending } = view;
+  const kept = filters ? view : { ...unfiltered, search, stage, status, sort, descending };
+  return sorting ? kept : { ...kept, sort: unfiltered.sort, descending: false };
+}
+
 export function taskViewQuery(view: TaskView): string {
   const { sort, descending, metadata, scores, progress, ...filters } = view;
   const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));

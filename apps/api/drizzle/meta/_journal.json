@@ -134,6 +134,13 @@
       "when": 1797416767251,
       "tag": "0018_review_approved_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798006511569,
+      "tag": "0019_project_switches",
+      "breakpoints": true
     }
   ]
 }

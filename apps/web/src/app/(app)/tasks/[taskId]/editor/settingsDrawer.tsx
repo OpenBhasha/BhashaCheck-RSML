@@ -15,6 +15,7 @@ import { ImportButton } from "./transcriptSetup";
 import type { TranscriptImport } from "./useTranscriptImport";
 
 export function SettingsDrawer({
+  rsml,
   projectId,
   canEditTags,
   speakers,
@@ -31,6 +32,7 @@ export function SettingsDrawer({
   onFill,
   onClose,
 }: {
+  rsml: boolean;
   projectId: string;
   canEditTags: boolean;
   speakers: readonly Speaker[];
@@ -73,30 +75,34 @@ export function SettingsDrawer({
               <ImportButton importer={importer} />
             </section>
           ) : null}
-          <section>
-            <h4>Tag defaults</h4>
-            <p className="muted small">
-              For this task. The chosen code is suggested first when tagging. Codes come from the
-              RSML tags below.
-            </p>
-            <TagDefaultSelects
-              value={defaults}
-              inherited={projectDefaults}
-              tagOverrides={tagOverrides}
-              disabled={readOnly}
-              onChange={onDefaults}
-            />
-          </section>
-          <section>
-            <h4>RSML tags</h4>
-            <p className="muted small">
-              The tag vocabulary the RSML editor autocompletes and validates against.
-              {canEditTags
-                ? " Changes apply to every task in this project and reach open editors at once."
-                : " Project admins can change it."}
-            </p>
-            <TagSetsPanel projectId={projectId} editable={canEditTags} />
-          </section>
+          {rsml ? (
+            <>
+              <section>
+                <h4>Tag defaults</h4>
+                <p className="muted small">
+                  For this task. The chosen code is suggested first when tagging. Codes come from
+                  the RSML tags below.
+                </p>
+                <TagDefaultSelects
+                  value={defaults}
+                  inherited={projectDefaults}
+                  tagOverrides={tagOverrides}
+                  disabled={readOnly}
+                  onChange={onDefaults}
+                />
+              </section>
+              <section>
+                <h4>RSML tags</h4>
+                <p className="muted small">
+                  The tag vocabulary the RSML editor autocompletes and validates against.
+                  {canEditTags
+                    ? " Changes apply to every task in this project and reach open editors at once."
+                    : " Project admins can change it."}
+                </p>
+                <TagSetsPanel projectId={projectId} editable={canEditTags} />
+              </section>
+            </>
+          ) : null}
           <section>
             <h4>Speakers</h4>
             <div className="spk-rows">
@@ -153,17 +159,24 @@ export function SettingsDrawer({
               Add speaker
             </button>
           </section>
-          <section>
-            <h4>Insights</h4>
-            <p className="muted small">How often each RSML tag is used in this task.</p>
-            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onInsights}>
-              <i className="bi bi-bar-chart" /> View insights
-            </button>
-          </section>
+          {rsml ? (
+            <section>
+              <h4>Insights</h4>
+              <p className="muted small">How often each RSML tag is used in this task.</p>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={onInsights}
+              >
+                <i className="bi bi-bar-chart" /> View insights
+              </button>
+            </section>
+          ) : null}
           <section>
             <h4>About</h4>
             <p className="muted small">
-              BhashaCheck v{BHASHACHECK_VERSION} · rsml v{RSML_VERSION}
+              BhashaCheck v{BHASHACHECK_VERSION}
+              {rsml ? ` · rsml v${RSML_VERSION}` : ""}
             </p>
           </section>
         </div>

@@ -50,6 +50,22 @@ export type UpdateTaskDefaultsRequest = z.infer<typeof updateTaskDefaultsRequest
 export const taskDefaultsResponseSchema = z.object({ defaults: tagDefaultsSchema });
 export type TaskDefaultsResponse = z.infer<typeof taskDefaultsResponseSchema>;
 
+export const PROJECT_SWITCHES = [
+  "rsmlEnabled",
+  "annotatorFilters",
+  "annotatorSorting",
+  "annotatorTaskNav",
+] as const;
+export type ProjectSwitch = (typeof PROJECT_SWITCHES)[number];
+
+export const projectSwitchesSchema = z.object({
+  rsmlEnabled: z.boolean(),
+  annotatorFilters: z.boolean(),
+  annotatorSorting: z.boolean(),
+  annotatorTaskNav: z.boolean(),
+});
+export type ProjectSwitches = z.infer<typeof projectSwitchesSchema>;
+
 export const tagOverridesSchema = z.record(
   z.string(),
   z.union([z.array(z.string()), z.record(z.string(), z.string())]),
@@ -72,6 +88,7 @@ export const projectSchema = z.object({
   description: z.string(),
   defaultCodeMixLanguage: z.string().nullable(),
   ...tagDefaultsSchema.shape,
+  ...projectSwitchesSchema.shape,
   access: projectAccessSchema,
   taskCounts: taskCountsSchema,
   createdAt: z.iso.datetime(),
@@ -99,6 +116,7 @@ export const updateProjectRequestSchema = z
     description: projectDescriptionSchema.optional(),
     defaultCodeMixLanguage: languageCodeSchema.nullable().optional(),
     ...tagDefaultsPatch,
+    ...projectSwitchesSchema.partial().shape,
   })
   .refine(changesSomething, { message: "Change at least one field" });
 export type UpdateProjectRequest = z.infer<typeof updateProjectRequestSchema>;

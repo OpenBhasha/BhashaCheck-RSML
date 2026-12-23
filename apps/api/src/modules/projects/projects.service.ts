@@ -1,4 +1,11 @@
-import { MEMBER_ROLES, TAG_DEFAULT_KEYS, type TagDefaultKey } from "@bhashacheck/contracts";
+import {
+  MEMBER_ROLES,
+  PROJECT_SWITCHES,
+  type ProjectSwitch,
+  TAG_DEFAULT_KEYS,
+  type TagDefaultKey,
+} from "@bhashacheck/contracts";
+import { projectSwitchesOf } from "../../lib/projectSwitches";
 import { tagDefaultsOf } from "../../lib/tagDefaults";
 import type {
   AddMembersRequest,
@@ -45,7 +52,7 @@ export type ProjectView = ProjectWithCounts & { access: ProjectAccess };
 
 export type EditorSettings = Pick<
   ProjectRow,
-  "defaultCodeMixLanguage" | "tagOverrides" | TagDefaultKey
+  "defaultCodeMixLanguage" | "tagOverrides" | TagDefaultKey | ProjectSwitch
 >;
 
 export type ProjectsService = {
@@ -188,6 +195,7 @@ export function createProjectsService({
         defaultCodeMixLanguage: project.defaultCodeMixLanguage,
         tagOverrides: project.tagOverrides,
         ...tagDefaultsOf(project),
+        ...projectSwitchesOf(project),
       };
     },
 
@@ -214,6 +222,9 @@ export function createProjectsService({
         changes.defaultCodeMixLanguage = patch.defaultCodeMixLanguage;
       }
       for (const key of TAG_DEFAULT_KEYS) {
+        if (patch[key] !== undefined) changes[key] = patch[key];
+      }
+      for (const key of PROJECT_SWITCHES) {
         if (patch[key] !== undefined) changes[key] = patch[key];
       }
       await updateProject(db, scope.project.id, changes);

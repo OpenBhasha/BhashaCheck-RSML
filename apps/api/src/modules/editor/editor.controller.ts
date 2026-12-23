@@ -8,6 +8,7 @@ import {
 import type { RequestHandler } from "express";
 import { authUser, isViewing } from "../../http/middleware/auth";
 import { taskScope } from "../../http/middleware/scope";
+import { projectSwitchesOf } from "../../lib/projectSwitches";
 import { tagDefaultsOf } from "../../lib/tagDefaults";
 import { toSegmentDto } from "../segments/segments.dto";
 import { toSpeakerDto } from "../speakers/speakers.dto";
@@ -46,6 +47,7 @@ export function createEditorController(editor: EditorService): EditorController 
           defaultCodeMixLanguage: workspace.settings.defaultCodeMixLanguage,
           tagOverrides: workspace.settings.tagOverrides,
           ...tagDefaultsOf(workspace.settings),
+          ...projectSwitchesOf(workspace.settings),
         },
         defaults: tagDefaultsOf(task),
         audio: toAudioDto(workspace.audio),

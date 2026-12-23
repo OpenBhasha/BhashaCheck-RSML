@@ -71,6 +71,11 @@ export function useSegmentNavigation({
   const focusEditor = useCallback(
     function focus(segmentId: string, attempt = 0): void {
       const row = findRow(segmentId);
+      const plain = row?.querySelector<HTMLTextAreaElement>(".plain-transcript");
+      if (plain) {
+        plain.focus();
+        return;
+      }
       const editor = row?.querySelector<HTMLElement>('.rsml-host [contenteditable="true"]');
       if (editor) {
         editor.focus();

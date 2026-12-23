@@ -1,6 +1,7 @@
 import { MEMBER_ROLES, type TagOverrides } from "@bhashacheck/contracts";
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   jsonb,
@@ -26,6 +27,10 @@ export const projects = pgTable(
     defaultAccent: text(),
     defaultDomain: text(),
     tagOverrides: jsonb().$type<TagOverrides>().notNull().default({}),
+    rsmlEnabled: boolean().notNull().default(true),
+    annotatorFilters: boolean().notNull().default(true),
+    annotatorSorting: boolean().notNull().default(true),
+    annotatorTaskNav: boolean().notNull().default(true),
     createdBy: uuid()
       .notNull()
       .references(() => users.id),

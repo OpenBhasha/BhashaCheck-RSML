@@ -14,6 +14,7 @@ import {
   PeopleRows,
   type PersonDraft,
 } from "@/components/peopleRows";
+import { Pagination, usePagination } from "@/components/pagination";
 import { useToast } from "@/components/toasts";
 import { useApi } from "@/lib/api/context";
 import { projectsApi } from "@/lib/api/endpoints";
@@ -252,6 +253,8 @@ export default function ProjectMembersPage() {
     onError: (error) => toast(errorMessage(error), "error"),
   });
 
+  const paging = usePagination(members.data?.members ?? []);
+
   if (!project.data) return <LoadingScreen />;
   if (!manage) return <div className="panel empty-state">Only project admins can see members.</div>;
   if (members.isPending) return <LoadingScreen label="Loading members…" />;
@@ -278,7 +281,7 @@ export default function ProjectMembersPage() {
               </tr>
             </thead>
             <tbody>
-              {members.data.members.map((member) => (
+              {paging.rows.map((member) => (
                 <MemberRow
                   key={member.user.id}
                   member={member}
@@ -298,6 +301,7 @@ export default function ProjectMembersPage() {
           </table>
         </div>
       )}
+      <Pagination paging={paging} />
     </>
   );
 }

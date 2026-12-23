@@ -52,6 +52,10 @@ describe("task upload", () => {
       defaultDialect: null,
       defaultAccent: null,
       defaultDomain: null,
+      rsmlEnabled: true,
+      annotatorFilters: true,
+      annotatorSorting: true,
+      annotatorTaskNav: true,
       tagOverrides: {},
     });
 

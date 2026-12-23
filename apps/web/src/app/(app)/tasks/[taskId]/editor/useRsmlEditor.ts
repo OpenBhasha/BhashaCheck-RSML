@@ -5,6 +5,7 @@ import { type CompletionPreferences, preferDefaults } from "@/lib/rsmlDefaults";
 import { accentsOf, vocabularyOf } from "@/lib/tagSets";
 
 export type RsmlSettings = {
+  enabled: boolean;
   tagOverrides: TagOverrides;
   renderMode: Preferences["renderMode"];
   hideDisfluencies: boolean;

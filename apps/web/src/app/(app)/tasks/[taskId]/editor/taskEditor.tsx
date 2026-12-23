@@ -9,6 +9,7 @@ import {
   type UpdateTaskDefaultsRequest,
 } from "@bhashacheck/contracts";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import {
   type CSSProperties,
   useCallback,
@@ -20,13 +21,14 @@ import {
 } from "react";
 import { errorMessage } from "@/components/forms";
 import { TaskInfoModal } from "@/components/taskInfoModal";
-import { rememberTask } from "@/lib/continueTask";
+import { neighbourTasks, rememberTask } from "@/lib/continueTask";
 import { useToast } from "@/components/toasts";
 import { useApi } from "@/lib/api/context";
 import { tasksApi } from "@/lib/api/endpoints";
 import { usePreferences } from "@/lib/preferences";
+import { viewerRules } from "@/lib/projectRules";
 import { languagesOf } from "@/lib/tagSets";
-import { queryKeys } from "@/lib/queries";
+import { queryKeys, useProjectTasks } from "@/lib/queries";
 import { DownloadRsmlButton } from "./downloadRsmlButton";
 import { EditorStatus, ViewControls } from "./editorToolbar";
 import { FlagModal } from "./flagModal";
@@ -108,6 +110,8 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
   const toast = useToast();
   const api = useApi();
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const projectTasks = useProjectTasks(project.id);
   const { preferences, update: updatePreferences } = usePreferences();
   const [playhead] = useState(() => createPlayheadStore(durationMs));
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -261,6 +265,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
 
   const rsmlSettings = useMemo<RsmlSettings>(
     () => ({
+      enabled: project.rsmlEnabled,
       tagOverrides: project.tagOverrides,
       renderMode: preferences.renderMode,
       hideDisfluencies: preferences.hideDisfluencies,
@@ -328,6 +333,12 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
     if (speed !== undefined) updatePreferences({ speed });
   }
 
+  const neighbours = neighbourTasks(projectTasks.data?.tasks ?? [], task.id, {
+    userId,
+    manage: project.access === "manage",
+  });
+  const cannotCheck = readOnly || (working === "verified" ? verifiedLocked : reviewedLocked);
+
   useEditorShortcuts(
     {
       toggleHelp: () => setModal(modal?.kind === "shortcuts" ? null : { kind: "shortcuts" }),
@@ -338,9 +349,12 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       stepSpeed,
       verifyAndNext: () => {
         const active = segments.find((segment) => segment.id === activeId);
-        const locked = readOnly || (working === "verified" ? verifiedLocked : reviewedLocked);
-        if (active && !active[working] && !locked) autosave.edit(active.id, { [working]: true });
-        navigation.stepSegment(1);
+        if (active && !active[working] && !cannotCheck) {
+          autosave.edit(active.id, { [working]: true });
+        }
+        const last = segments.findLast((segment) => !flaggedOnly || segment.flagged);
+        if (active && active.id === last?.id && !cannotCheck) void finishTask(active.id);
+        else navigation.stepSegment(1);
       },
       stepSegment: navigation.stepSegment,
       seek: (direction) => {
@@ -352,6 +366,25 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
     },
     modal !== null,
   );
+
+  async function openTask(taskId: string): Promise<void> {
+    if (await autosave.flush()) router.push(`/tasks/${taskId}`);
+  }
+
+  async function finishTask(justChecked?: string): Promise<void> {
+    const unchecked = segments.filter((segment) => !segment[working] && segment.id !== justChecked);
+    const [first] = unchecked;
+    if (first) {
+      setFlaggedOnly(false);
+      navigation.select(first.id, { seek: true, scroll: true, focus: true });
+      const count = unchecked.length;
+      toast(`${count} segment${count === 1 ? "" : "s"} still to check.`, "info");
+      return;
+    }
+    if (!(await autosave.flush())) return;
+    if (neighbours.nextOpen) router.push(`/tasks/${neighbours.nextOpen.id}`);
+    else toast("All checked and saved. You have no other open task.", "success");
+  }
 
   async function saveDefaults(patch: UpdateTaskDefaultsRequest): Promise<void> {
     try {
@@ -393,6 +426,16 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       <TaskHeader
         detail={detail}
         userId={userId}
+        nav={
+          viewerRules(project, { reviewing: isReviewer }).taskNav
+            ? {
+                previousId: neighbours.previous?.id,
+                nextId: neighbours.next?.id,
+                onOpen: (taskId) => void openTask(taskId),
+                onSaveAndNext: cannotCheck ? undefined : () => void finishTask(),
+              }
+            : null
+        }
         onTransition={actions.transition}
         onOpenHistory={() => setModal({ kind: "history" })}
         onJumpToLatest={() => navigation.jumpToLatest(working)}
@@ -451,13 +494,14 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
             marks={marks}
             flaggedOnly={flaggedOnly}
             saveState={autosave.state}
-            issues={issues}
+            issues={project.rsmlEnabled ? issues : null}
             onVerifyAll={(verified) => void actions.verifyAll(verified)}
             onToggleFlagged={toggleFlaggedOnly}
             onJumpToIssue={jumpToIssue}
           />
           <span className="flex-spacer" />
           <ViewControls
+            rsml={project.rsmlEnabled}
             renderMode={preferences.renderMode}
             hideDisfluencies={preferences.hideDisfluencies}
             fontSize={preferences.fontSize}
@@ -465,7 +509,9 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
             onHideDisfluencies={(hideDisfluencies) => updatePreferences({ hideDisfluencies })}
             onFontSize={(fontSize) => updatePreferences({ fontSize })}
           />
-          <DownloadRsmlButton taskId={task.id} taskName={task.name} flush={autosave.flush} />
+          {project.rsmlEnabled ? (
+            <DownloadRsmlButton taskId={task.id} taskName={task.name} flush={autosave.flush} />
+          ) : null}
         </div>
       </div>
       {modal?.kind === "shortcuts" ? <ShortcutsModal onClose={closeModal} /> : null}
@@ -479,6 +525,7 @@ export function TaskEditor({ detail, userId }: { detail: TaskDetailResponse; use
       {modal?.kind === "history" ? <HistoryDrawer taskId={task.id} onClose={closeModal} /> : null}
       {modal?.kind === "settings" ? (
         <SettingsDrawer
+          rsml={project.rsmlEnabled}
           projectId={project.id}
           canEditTags={project.access === "manage"}
           speakers={speakers}

@@ -182,6 +182,7 @@ export function EditorStatus({
 }
 
 export function ViewControls({
+  rsml,
   renderMode,
   hideDisfluencies,
   fontSize,
@@ -189,6 +190,7 @@ export function ViewControls({
   onHideDisfluencies,
   onFontSize,
 }: {
+  rsml: boolean;
   renderMode: Preferences["renderMode"];
   hideDisfluencies: boolean;
   fontSize: number;
@@ -198,38 +200,42 @@ export function ViewControls({
 }) {
   return (
     <div className="editor-view">
-      <div
-        className="form-check form-switch rsml-display-switch"
-        title="Toggle the RSML preview between normalized and verbatim text, for every segment"
-      >
-        <input
-          className="form-check-input"
-          type="checkbox"
-          role="switch"
-          id="rsml-mode-toggle"
-          checked={renderMode === "normalized"}
-          onChange={(event) => onRenderMode(event.target.checked ? "normalized" : "verbatim")}
-        />
-        <label className="form-check-label rsml-mode-label" htmlFor="rsml-mode-toggle">
-          {renderMode === "normalized" ? "Normalized" : "Verbatim"}
-        </label>
-      </div>
-      <div
-        className="form-check form-switch rsml-display-switch"
-        title="Hide disfluency spans (fillers, repetitions, etc.) in the RSML preview, for every segment"
-      >
-        <input
-          className="form-check-input"
-          type="checkbox"
-          role="switch"
-          id="rsml-hide-disfluencies-toggle"
-          checked={hideDisfluencies}
-          onChange={(event) => onHideDisfluencies(event.target.checked)}
-        />
-        <label className="form-check-label" htmlFor="rsml-hide-disfluencies-toggle">
-          Hide disfluencies
-        </label>
-      </div>
+      {rsml ? (
+        <>
+          <div
+            className="form-check form-switch rsml-display-switch"
+            title="Toggle the RSML preview between normalized and verbatim text, for every segment"
+          >
+            <input
+              className="form-check-input"
+              type="checkbox"
+              role="switch"
+              id="rsml-mode-toggle"
+              checked={renderMode === "normalized"}
+              onChange={(event) => onRenderMode(event.target.checked ? "normalized" : "verbatim")}
+            />
+            <label className="form-check-label rsml-mode-label" htmlFor="rsml-mode-toggle">
+              {renderMode === "normalized" ? "Normalized" : "Verbatim"}
+            </label>
+          </div>
+          <div
+            className="form-check form-switch rsml-display-switch"
+            title="Hide disfluency spans (fillers, repetitions, etc.) in the RSML preview, for every segment"
+          >
+            <input
+              className="form-check-input"
+              type="checkbox"
+              role="switch"
+              id="rsml-hide-disfluencies-toggle"
+              checked={hideDisfluencies}
+              onChange={(event) => onHideDisfluencies(event.target.checked)}
+            />
+            <label className="form-check-label" htmlFor="rsml-hide-disfluencies-toggle">
+              Hide disfluencies
+            </label>
+          </div>
+        </>
+      ) : null}
       <div className="font-size-ctl" title="Segment text size">
         <button
           type="button"

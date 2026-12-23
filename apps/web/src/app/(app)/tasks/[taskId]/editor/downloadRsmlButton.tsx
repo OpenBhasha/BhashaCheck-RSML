@@ -20,7 +20,7 @@ export function DownloadRsmlButton({
 }: {
   taskId: string;
   taskName: string;
-  flush: () => Promise<void>;
+  flush: () => Promise<unknown>;
 }) {
   const api = useApi();
   const toast = useToast();

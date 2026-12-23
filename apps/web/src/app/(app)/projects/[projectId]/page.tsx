@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { errorMessage } from "@/components/forms";
+import { Pagination, usePagination } from "@/components/pagination";
 import { LoadingScreen } from "@/components/navigation";
 import { ShareTaskModal } from "@/components/shareTaskModal";
 import { TaskInfoModal } from "@/components/taskInfoModal";
@@ -16,11 +17,13 @@ import { useApi } from "@/lib/api/context";
 import { tasksApi } from "@/lib/api/endpoints";
 import { taskToContinue } from "@/lib/continueTask";
 import { formatDuration } from "@/lib/format";
+import { viewerRules } from "@/lib/projectRules";
 import { queryKeys, useProject, useProjectMembers, useProjectTasks } from "@/lib/queries";
 import {
   applyTaskView,
   isFiltered,
   readTaskView,
+  restrictTaskView,
   SCORE_COLUMNS,
   TASK_SORTS,
   taskViewQuery,
@@ -29,6 +32,7 @@ import {
 import { useSession } from "@/lib/session";
 import { percent, VERIFICATION_LABELS, verification, werText } from "@/lib/taskProgress";
 import { taskTitle } from "@/lib/taskText";
+import { BulkAssignBar } from "./bulkAssignBar";
 import { ProjectProgress } from "./projectProgress";
 import { TaskToolbar } from "./taskToolbar";
 import { UploadPanel } from "./uploadPanel";
@@ -88,6 +92,8 @@ function PersonSelect({
 
 type TableProps = {
   tasks: Task[];
+  rows: Task[];
+  sortable: boolean;
   view: TaskView;
   onSort: (patch: Pick<TaskView, "sort" | "descending">) => void;
   onInfo: (task: Task) => void;
@@ -97,8 +103,10 @@ function SortHeader({
   label,
   sort,
   view,
+  sortable,
   onSort,
-}: Pick<TableProps, "view" | "onSort"> & { label: string; sort: string }) {
+}: Pick<TableProps, "view" | "sortable" | "onSort"> & { label: string; sort: string }) {
+  if (!sortable) return <th>{label}</th>;
   const active = view.sort === sort;
   const order = view.descending ? "descending" : "ascending";
   return (
@@ -125,24 +133,30 @@ function hasWer(tasks: readonly Task[]): boolean {
   return tasks.some((task) => task.progress.segmentWer !== null);
 }
 
-function TaskHeadings({ tasks, view, onSort }: Pick<TableProps, "tasks" | "view" | "onSort">) {
+function TaskHeadings({
+  tasks,
+  view,
+  sortable,
+  onSort,
+}: Pick<TableProps, "tasks" | "view" | "sortable" | "onSort">) {
+  const shared = { view, sortable, onSort };
   return (
     <>
-      <SortHeader label="Task" sort="title" view={view} onSort={onSort} />
-      <SortHeader label="Duration" sort="duration" view={view} onSort={onSort} />
-      <SortHeader label="Speakers" sort="speakers" view={view} onSort={onSort} />
-      <SortHeader label="Verified" sort="verified" view={view} onSort={onSort} />
-      <SortHeader label="Words" sort="words" view={view} onSort={onSort} />
+      <SortHeader label="Task" sort="title" {...shared} />
+      <SortHeader label="Duration" sort="duration" {...shared} />
+      <SortHeader label="Speakers" sort="speakers" {...shared} />
+      <SortHeader label="Verified" sort="verified" {...shared} />
+      <SortHeader label="Words" sort="words" {...shared} />
       {hasWer(tasks) ? (
         <>
-          <SortHeader label="Avg. Segment WER" sort="wer" view={view} onSort={onSort} />
-          <SortHeader label="Avg. Minute WER" sort="minuteWer" view={view} onSort={onSort} />
+          <SortHeader label="Avg. Segment WER" sort="wer" {...shared} />
+          <SortHeader label="Avg. Minute WER" sort="minuteWer" {...shared} />
         </>
       ) : null}
       {scoreColumns(tasks).map(({ key, label }) => (
-        <SortHeader key={key} label={label} sort={`${key}.mean`} view={view} onSort={onSort} />
+        <SortHeader key={key} label={label} sort={`${key}.mean`} {...shared} />
       ))}
-      <SortHeader label="Stage" sort="status" view={view} onSort={onSort} />
+      <SortHeader label="Stage" sort="status" {...shared} />
     </>
   );
 }
@@ -242,10 +256,13 @@ function TaskCells({
 function ManagedTaskTable({
   project,
   tasks,
+  rows,
   view,
+  sortable,
   onSort,
   onInfo,
 }: TableProps & { project: Project }) {
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [shareId, setShareId] = useState<string | null>(null);
   const shared = tasks.find((task) => task.id === shareId);
   const api = useApi();
@@ -269,22 +286,70 @@ function ManagedTaskTable({
     onError: (error) => toast(errorMessage(error), "error"),
   });
 
+  const selected = tasks.filter((task) => selection.has(task.id));
+  const onPage = rows.filter((task) => selection.has(task.id)).length;
+  const select = (ids: readonly string[], on: boolean) => {
+    const next = new Set(selection);
+    for (const id of ids) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    setSelection(next);
+  };
+
   return (
     <div className="panel-table">
+      {selected.length > 0 ? (
+        <BulkAssignBar
+          projectId={project.id}
+          selected={selected}
+          total={tasks.length}
+          annotators={annotators}
+          reviewers={reviewers}
+          onSelectAll={() => setSelection(new Set(tasks.map((task) => task.id)))}
+          onClear={() => setSelection(new Set())}
+        />
+      ) : null}
       <table className="table">
         <thead>
           <tr>
-            <TaskHeadings tasks={tasks} view={view} onSort={onSort} />
+            <th>
+              <input
+                ref={(element) => {
+                  if (element) element.indeterminate = onPage > 0 && onPage < rows.length;
+                }}
+                type="checkbox"
+                className="form-check-input"
+                aria-label="Select every task on this page"
+                checked={rows.length > 0 && onPage === rows.length}
+                onChange={(event) =>
+                  select(
+                    rows.map((task) => task.id),
+                    event.target.checked,
+                  )
+                }
+              />
+            </th>
+            <TaskHeadings tasks={tasks} view={view} sortable={sortable} onSort={onSort} />
             <th>Annotator</th>
             <th>Reviewer</th>
             <th />
           </tr>
         </thead>
         <tbody>
-          {tasks.map((task) => {
+          {rows.map((task) => {
             const busy = mutation.isPending && mutation.variables.task.id === task.id;
             return (
               <tr key={task.id}>
+                <td>
+                  <input
+                    type="checkbox"
+                    className="form-check-input"
+                    aria-label={`Select ${taskTitle(task)}`}
+                    checked={selection.has(task.id)}
+                    onChange={(event) => select([task.id], event.target.checked)}
+                  />
+                </td>
                 <TaskCells
                   task={task}
                   tasks={tasks}
@@ -369,7 +434,9 @@ function ManagedTaskTable({
 
 function AssignedTaskTable({
   tasks,
+  rows,
   view,
+  sortable,
   onSort,
   onInfo,
   userId,
@@ -379,12 +446,12 @@ function AssignedTaskTable({
       <table className="table">
         <thead>
           <tr>
-            <TaskHeadings tasks={tasks} view={view} onSort={onSort} />
+            <TaskHeadings tasks={tasks} view={view} sortable={sortable} onSort={onSort} />
             <th />
           </tr>
         </thead>
         <tbody>
-          {tasks.map((task) => (
+          {rows.map((task) => (
             <tr key={task.id}>
               <TaskCells task={task} tasks={tasks} sort={view.sort} />
               <td>
@@ -415,7 +482,9 @@ function AssignedTaskTable({
 function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  const [view, setView] = useState(() => readTaskView(params));
+  const [chosenView, setView] = useState(() => readTaskView(params));
+  const rules = viewerRules(project);
+  const view = restrictTaskView(chosenView, rules);
   const [infoId, setInfoId] = useState<string | null>(null);
   const info = tasks.find((task) => task.id === infoId);
   const onInfo = (task: Task) => setInfoId(task.id);
@@ -426,14 +495,23 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
     ? taskToContinue(tasks, { projectId: project.id, userId, manage })
     : undefined;
   const shown = applyTaskView(tasks, view);
+  const paging = usePagination(shown);
   const show = (next: TaskView) => {
     setView(next);
+    paging.setPage(0);
     const query = taskViewQuery(next);
     window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
   };
 
   const onSort = (patch: Pick<TaskView, "sort" | "descending">) => show({ ...view, ...patch });
-  const table = { tasks: shown, view, onSort, onInfo };
+  const table = {
+    tasks: shown,
+    rows: paging.rows,
+    view,
+    sortable: rules.sorting,
+    onSort,
+    onInfo,
+  };
 
   return (
     <>
@@ -442,6 +520,8 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
         tasks={tasks}
         view={view}
         manage={manage}
+        showFilters={rules.filters}
+        showSorting={rules.sorting}
         onChange={(patch) => show({ ...view, ...patch })}
       />
       {isFiltered(view) ? (
@@ -469,6 +549,7 @@ function TaskList({ project, tasks }: { project: Project; tasks: Task[] }) {
       ) : (
         <AssignedTaskTable {...table} userId={userId} />
       )}
+      <Pagination paging={paging} />
       {info ? <TaskInfoModal task={info} onClose={() => setInfoId(null)} /> : null}
     </>
   );

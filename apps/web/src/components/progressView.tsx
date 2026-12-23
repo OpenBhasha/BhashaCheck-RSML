@@ -23,6 +23,7 @@ import {
 } from "@/lib/progressRange";
 import { useProgress } from "@/lib/queries";
 import { errorMessage } from "./forms";
+import { Pagination, usePagination } from "./pagination";
 
 const COLUMNS: { label: string; value: (metrics: ProgressMetrics) => string }[] = [
   { label: "Active time", value: (metrics) => formatDuration(metrics.activeMs) },
@@ -37,33 +38,45 @@ const EVERYONE = "Everyone";
 
 type Row = { key: string; lead: string[]; metrics: ProgressMetrics; isTotal?: boolean };
 
-function MetricsTable({ leading, rows }: { leading: string[]; rows: Row[] }) {
+function MetricsTable({
+  leading,
+  rows,
+  footer = [],
+}: {
+  leading: string[];
+  rows: Row[];
+  footer?: Row[];
+}) {
+  const paging = usePagination(rows);
   return (
-    <div className="panel-table mb-3">
-      <table className="table">
-        <thead>
-          <tr>
-            {leading.map((label) => (
-              <th key={label}>{label}</th>
-            ))}
-            {COLUMNS.map((column) => (
-              <th key={column.label}>{column.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.key} className={row.isTotal ? "progress-total" : undefined}>
-              {leading.map((label, index) => (
-                <td key={label}>{row.lead[index]}</td>
+    <div className="mb-3">
+      <div className="panel-table">
+        <table className="table">
+          <thead>
+            <tr>
+              {leading.map((label) => (
+                <th key={label}>{label}</th>
               ))}
               {COLUMNS.map((column) => (
-                <td key={column.label}>{column.value(row.metrics)}</td>
+                <th key={column.label}>{column.label}</th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {[...paging.rows, ...footer].map((row) => (
+              <tr key={row.key} className={row.isTotal ? "progress-total" : undefined}>
+                {leading.map((label, index) => (
+                  <td key={label}>{row.lead[index]}</td>
+                ))}
+                {COLUMNS.map((column) => (
+                  <td key={column.label}>{column.value(row.metrics)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Pagination paging={paging} />
     </div>
   );
 }
@@ -77,14 +90,17 @@ function ProgressTables({ data, group }: { data: ProgressResponse; group: Progre
       </div>
     );
   }
-  const totals: Row[] = [
-    ...data.people.map((person) => ({
-      key: person.id,
-      lead: [person.name],
-      metrics: person.total,
-    })),
-    { key: "everyone", lead: [EVERYONE], metrics: data.everyone.total, isTotal: true },
-  ];
+  const totals: Row[] = data.people.map((person) => ({
+    key: person.id,
+    lead: [person.name],
+    metrics: person.total,
+  }));
+  const everyone = {
+    key: "everyone",
+    lead: [EVERYONE],
+    metrics: data.everyone.total,
+    isTotal: true,
+  };
   const breakdown = [...data.everyone.periods]
     .sort((a, b) => b.start.localeCompare(a.start))
     .flatMap((all): Row[] => {
@@ -103,7 +119,7 @@ function ProgressTables({ data, group }: { data: ProgressResponse; group: Progre
   return (
     <>
       <h5>Totals</h5>
-      <MetricsTable leading={["Person"]} rows={totals} />
+      <MetricsTable leading={["Person"]} rows={totals} footer={[everyone]} />
       <h5>By {GROUP_LABELS[group].toLowerCase()}</h5>
       <MetricsTable leading={[GROUP_LABELS[group], "Person"]} rows={breakdown} />
     </>

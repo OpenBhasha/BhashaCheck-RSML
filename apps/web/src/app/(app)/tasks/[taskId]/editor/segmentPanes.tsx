@@ -13,21 +13,39 @@ function panesStyle(height: number | null): CSSProperties | undefined {
   return height === null ? undefined : ({ "--panes-h": `${height}px` } as CSSProperties);
 }
 
-export function SegmentPanes({
-  rsml,
-  live,
-  readOnly,
-  settings,
-  onText,
-  onActivate,
-}: {
+type PanesProps = {
   rsml: string;
   live: boolean;
   readOnly: boolean;
   settings: RsmlSettings;
   onText: (text: string) => void;
   onActivate: () => void;
-}) {
+};
+
+export function SegmentPanes(props: PanesProps) {
+  return props.settings.enabled ? <RsmlPanes {...props} /> : <PlainPane {...props} />;
+}
+
+function PlainPane({ rsml, readOnly, onText, onActivate }: PanesProps) {
+  return (
+    <div className="seg-panes plain">
+      <div className="seg-pane seg-editor">
+        <div className="pane-label">Transcript</div>
+        <textarea
+          className="plain-transcript"
+          aria-label="Transcript"
+          placeholder="(no transcript yet)"
+          value={rsml}
+          readOnly={readOnly}
+          onFocus={onActivate}
+          onChange={(event) => onText(event.target.value)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function RsmlPanes({ rsml, live, readOnly, settings, onText, onActivate }: PanesProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | null>(null);

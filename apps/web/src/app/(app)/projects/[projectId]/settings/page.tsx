@@ -3,6 +3,7 @@
 import {
   languageCodeSchema,
   type Project,
+  type ProjectSwitch,
   projectDescriptionSchema,
   projectNameSchema,
   type TagDefaults,
@@ -161,6 +162,74 @@ function TagDefaultsPanel({ project }: { project: Project }) {
   );
 }
 
+const SWITCHES: { key: ProjectSwitch; label: string; hint: string }[] = [
+  {
+    key: "rsmlEnabled",
+    label: "RSML",
+    hint: "Off shows a plain transcript box: no preview, tags or RSML tools. Existing text is shown as stored.",
+  },
+  {
+    key: "annotatorFilters",
+    label: "Filters for annotators",
+    hint: "Off leaves annotators only search, stage and status.",
+  },
+  {
+    key: "annotatorSorting",
+    label: "Table sorting for annotators",
+    hint: "Off lists their tasks in the order they were added.",
+  },
+  {
+    key: "annotatorTaskNav",
+    label: "Previous, Next and Save & next for annotators",
+    hint: "Buttons at the top of a task. Shift+Enter on the last segment still moves on.",
+  },
+];
+
+function SwitchesPanel({ project }: { project: Project }) {
+  const api = useApi();
+  const toast = useToast();
+  const refresh = useRefreshProject(project.id);
+  const [saving, setSaving] = useState(false);
+
+  async function save(key: ProjectSwitch, on: boolean): Promise<void> {
+    setSaving(true);
+    try {
+      await projectsApi.update(api, project.id, { [key]: on });
+      await refresh();
+      toast("Setting saved.", "success");
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    }
+    setSaving(false);
+  }
+
+  return (
+    <section className="panel">
+      <h3>Features</h3>
+      <p className="muted small">
+        Admins and reviewers always have filters, sorting and task buttons.
+      </p>
+      {SWITCHES.map(({ key, label, hint }) => (
+        <div key={key} className="form-check form-switch mb-2">
+          <input
+            id={key}
+            className="form-check-input"
+            type="checkbox"
+            role="switch"
+            checked={project[key]}
+            disabled={saving}
+            onChange={(event) => void save(key, event.target.checked)}
+          />
+          <label className="form-check-label" htmlFor={key}>
+            {label}
+          </label>
+          <div className="small muted">{hint}</div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function DangerZone({ project }: { project: Project }) {
   const api = useApi();
   const router = useRouter();
@@ -217,16 +286,21 @@ export default function ProjectSettingsPage() {
   return (
     <div className="settings-stack">
       {isSuperAdmin ? <DetailsForm project={project} /> : null}
-      <LanguageForm project={project} />
-      <TagDefaultsPanel project={project} />
-      <section className="panel">
-        <h3>RSML tags</h3>
-        <p className="muted small">
-          The tag vocabulary the RSML editor autocompletes and validates against, for every task in
-          this project. Changes reach open editors straight away.
-        </p>
-        <TagSetsPanel projectId={project.id} editable />
-      </section>
+      <SwitchesPanel project={project} />
+      {project.rsmlEnabled ? (
+        <>
+          <LanguageForm project={project} />
+          <TagDefaultsPanel project={project} />
+          <section className="panel">
+            <h3>RSML tags</h3>
+            <p className="muted small">
+              The tag vocabulary the RSML editor autocompletes and validates against, for every task
+              in this project. Changes reach open editors straight away.
+            </p>
+            <TagSetsPanel projectId={project.id} editable />
+          </section>
+        </>
+      ) : null}
       {isSuperAdmin ? <DangerZone project={project} /> : null}
     </div>
   );

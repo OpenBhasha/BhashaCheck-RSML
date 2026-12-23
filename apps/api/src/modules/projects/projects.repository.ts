@@ -1,4 +1,4 @@
-import type { TagDefaultKey } from "@bhashacheck/contracts";
+import type { ProjectSwitch, TagDefaultKey } from "@bhashacheck/contracts";
 import type { AssignableRole, MemberRole, TaskCounts } from "@bhashacheck/contracts";
 import {
   and,
@@ -22,7 +22,10 @@ import { projectMembers, projects, tasks, users } from "../../db/schema";
 export type ProjectRow = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 export type ProjectPatch = Partial<
-  Pick<NewProject, "name" | "description" | "defaultCodeMixLanguage" | TagDefaultKey>
+  Pick<
+    NewProject,
+    "name" | "description" | "defaultCodeMixLanguage" | TagDefaultKey | ProjectSwitch
+  >
 >;
 export type ProjectWithCounts = ProjectRow & { taskCounts: TaskCounts };
 export type MemberProject = ProjectWithCounts & { memberRoles: MemberRole[] | null };

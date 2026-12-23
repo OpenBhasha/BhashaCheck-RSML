@@ -58,11 +58,15 @@ export function TaskToolbar({
   tasks,
   view,
   manage,
+  showFilters,
+  showSorting,
   onChange,
 }: {
   tasks: readonly Task[];
   view: TaskView;
   manage: boolean;
+  showFilters: boolean;
+  showSorting: boolean;
   onChange: (patch: Partial<TaskView>) => void;
 }) {
   const direction = view.descending ? "Descending" : "Ascending";
@@ -90,108 +94,114 @@ export function TaskToolbar({
         options={TASK_STATUSES.map((status) => [status, TASK_STATUS_LABELS[status]])}
         onChange={(status) => onChange({ status })}
       />
-      <Select
-        label="Duration"
-        all="Any duration"
-        value={view.duration}
-        options={Object.entries(DURATION_FILTERS).map(([key, range]) => [key, range.label])}
-        onChange={(duration) => onChange({ duration })}
-      />
-      {(["minWords", "maxWords"] as const).map((key) => {
-        const label = key === "minWords" ? "Min. words" : "Max. words";
-        return (
-          <input
-            key={key}
-            type="number"
-            min={0}
-            className="form-control form-control-sm word-limit"
-            aria-label={label}
-            placeholder={label}
-            value={view[key]}
-            onChange={(event) => onChange({ [key]: event.target.value })}
-          />
-        );
-      })}
-      {Object.entries(PROGRESS_FILTERS).map(([key, filter]) => (
-        <Select
-          key={key}
-          label={filter.label}
-          all={filter.all}
-          value={view.progress[key] ?? ""}
-          options={Object.entries(filter.options)}
-          onChange={(value) => onChange({ progress: { ...view.progress, [key]: value } })}
-        />
-      ))}
-      {SCORE_COLUMNS.map(({ key, label }) => {
-        const selected = view.scores[key] ?? "";
-        if (!selected && !tasks.some((task) => task.scores[key])) return null;
-        const name = key === "model_agreement" ? "model agreement" : `${label} confidence`;
-        return (
-          <Select
-            key={key}
-            label={name}
-            all={`Any ${name}`}
-            value={selected}
-            options={Object.entries(CONFIDENCE_FILTERS).map(([bucket, range]) => [
-              bucket,
-              `${label} ${range.label}`,
-            ])}
-            onChange={(value) => onChange({ scores: { ...view.scores, [key]: value } })}
-          />
-        );
-      })}
-      {manage ? (
+      {showFilters ? (
         <>
           <Select
-            label="Annotator"
-            all="All annotators"
-            value={view.annotator}
-            options={people(tasks, "assignee")}
-            onChange={(annotator) => onChange({ annotator })}
+            label="Duration"
+            all="Any duration"
+            value={view.duration}
+            options={Object.entries(DURATION_FILTERS).map(([key, range]) => [key, range.label])}
+            onChange={(duration) => onChange({ duration })}
           />
-          <Select
-            label="Reviewer"
-            all="All reviewers"
-            value={view.reviewer}
-            options={people(tasks, "reviewer")}
-            onChange={(reviewer) => onChange({ reviewer })}
-          />
+          {(["minWords", "maxWords"] as const).map((key) => {
+            const label = key === "minWords" ? "Min. words" : "Max. words";
+            return (
+              <input
+                key={key}
+                type="number"
+                min={0}
+                className="form-control form-control-sm word-limit"
+                aria-label={label}
+                placeholder={label}
+                value={view[key]}
+                onChange={(event) => onChange({ [key]: event.target.value })}
+              />
+            );
+          })}
+          {Object.entries(PROGRESS_FILTERS).map(([key, filter]) => (
+            <Select
+              key={key}
+              label={filter.label}
+              all={filter.all}
+              value={view.progress[key] ?? ""}
+              options={Object.entries(filter.options)}
+              onChange={(value) => onChange({ progress: { ...view.progress, [key]: value } })}
+            />
+          ))}
+          {SCORE_COLUMNS.map(({ key, label }) => {
+            const selected = view.scores[key] ?? "";
+            if (!selected && !tasks.some((task) => task.scores[key])) return null;
+            const name = key === "model_agreement" ? "model agreement" : `${label} confidence`;
+            return (
+              <Select
+                key={key}
+                label={name}
+                all={`Any ${name}`}
+                value={selected}
+                options={Object.entries(CONFIDENCE_FILTERS).map(([bucket, range]) => [
+                  bucket,
+                  `${label} ${range.label}`,
+                ])}
+                onChange={(value) => onChange({ scores: { ...view.scores, [key]: value } })}
+              />
+            );
+          })}
+          {manage ? (
+            <>
+              <Select
+                label="Annotator"
+                all="All annotators"
+                value={view.annotator}
+                options={people(tasks, "assignee")}
+                onChange={(annotator) => onChange({ annotator })}
+              />
+              <Select
+                label="Reviewer"
+                all="All reviewers"
+                value={view.reviewer}
+                options={people(tasks, "reviewer")}
+                onChange={(reviewer) => onChange({ reviewer })}
+              />
+            </>
+          ) : null}
+          {METADATA_FILTERS.map(({ key, label, all }) => {
+            const values = metadataValues(tasks, key);
+            const selected = view.metadata[key] ?? "";
+            if (values.length === 0 && !selected) return null;
+            return (
+              <Select
+                key={key}
+                label={label}
+                all={all}
+                value={selected}
+                options={values.map((value) => [value, value])}
+                onChange={(value) => onChange({ metadata: { ...view.metadata, [key]: value } })}
+              />
+            );
+          })}
         </>
       ) : null}
-      {METADATA_FILTERS.map(({ key, label, all }) => {
-        const values = metadataValues(tasks, key);
-        const selected = view.metadata[key] ?? "";
-        if (values.length === 0 && !selected) return null;
-        return (
+      {showSorting ? (
+        <div className="task-sort">
           <Select
-            key={key}
-            label={label}
-            all={all}
-            value={selected}
-            options={values.map((value) => [value, value])}
-            onChange={(value) => onChange({ metadata: { ...view.metadata, [key]: value } })}
+            label="Sort by"
+            value={view.sort}
+            options={Object.entries(TASK_SORTS)
+              .filter(([key, sort]) => key === view.sort || tasks.some(sort.has))
+              .map(([key, sort]) => [key, `Sort: ${sort.label}`])}
+            onChange={(sort) => onChange({ sort })}
           />
-        );
-      })}
-      <div className="task-sort">
-        <Select
-          label="Sort by"
-          value={view.sort}
-          options={Object.entries(TASK_SORTS)
-            .filter(([key, sort]) => key === view.sort || tasks.some(sort.has))
-            .map(([key, sort]) => [key, `Sort: ${sort.label}`])}
-          onChange={(sort) => onChange({ sort })}
-        />
-        <button
-          type="button"
-          className="icon-btn"
-          title={direction}
-          aria-label={`${direction}; reverse the order`}
-          onClick={() => onChange({ descending: !view.descending })}
-        >
-          <i className={view.descending ? "bi bi-sort-down" : "bi bi-sort-up"} />
-        </button>
-      </div>
+          <button
+            type="button"
+            className="icon-btn"
+            title={direction}
+            aria-label={`${direction}; reverse the order`}
+            onClick={() => onChange({ descending: !view.descending })}
+          >
+            <i className={view.descending ? "bi bi-sort-down" : "bi bi-sort-up"} />
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

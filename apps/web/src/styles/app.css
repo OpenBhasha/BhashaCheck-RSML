@@ -1872,6 +1872,7 @@ kbd {
 }
 .task-head-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;
 }
@@ -2401,4 +2402,46 @@ kbd {
   white-space: pre-wrap;
   font-size: 12px;
   margin: 0;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.pager .form-select {
+  width: auto;
+}
+
+.bulk-assign {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bulk-assign .form-select {
+  width: auto;
+}
+
+.seg-panes.plain {
+  grid-template-columns: 1fr;
+}
+
+.plain-transcript {
+  width: 100%;
+  min-height: 96px;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--rsml-font-size);
+  line-height: 1.7;
+  resize: vertical;
 }

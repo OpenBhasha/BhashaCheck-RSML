@@ -8,7 +8,7 @@ export type SaveState = "saved" | "saving" | "failed";
 
 export type Autosave = {
   edit: (segmentId: string, patch: UpdateSegmentRequest, options?: { debounce: boolean }) => void;
-  flush: () => Promise<void>;
+  flush: () => Promise<boolean>;
   state: SaveState;
 };
 
@@ -77,6 +77,7 @@ export function useAutosave({
   const flush = useCallback(async () => {
     await Promise.all([...pending.current.keys()].map(flushSegment));
     await Promise.all(queues.current.values());
+    return !lastFailed.current;
   }, [flushSegment]);
 
   const edit = useCallback(
