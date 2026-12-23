@@ -1,5 +1,4 @@
 import type { Task } from "@bhashacheck/contracts";
-import { verification } from "./taskProgress";
 import { viewedUserId } from "./viewing";
 
 const storageKey = (projectId: string) => `bhashacheck.lastTask.${projectId}`;
@@ -14,11 +13,7 @@ function workerOf(task: Task): Task["assignee"] {
 }
 
 function isOpenFor(task: Task, userId: string, manage: boolean): boolean {
-  return (
-    task.status !== "completed" &&
-    verification(task) !== "done" &&
-    (manage || workerOf(task)?.id === userId)
-  );
+  return task.status !== "completed" && (manage || workerOf(task)?.id === userId);
 }
 
 function awaitsWork(task: Task, userId: string, manage: boolean): boolean {
