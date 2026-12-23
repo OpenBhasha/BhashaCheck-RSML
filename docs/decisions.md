@@ -7,6 +7,12 @@ Every decision that shapes the system is recorded here, newest first within each
 Format for new entries:
 
 ```md
+### D-098 — Admins can annotate and review
+
+- Date: 2026-12-23 · Status: decided
+- Decision: every admin of a project, and every super admin, can be chosen as a task's annotator or reviewer, with no setup. Super admins are listed among every project's members.
+- Consequences: replaces D-078's limit for admin accounts on who can be assigned; their member roles are unchanged. Removing an admin from a project, or dropping the admin role, unassigns their unfinished tasks. Super admins can't be removed. No schema change.
+
 ### D-097 — Editor bar at the top
 
 - Date: 2026-12-23 · Status: decided

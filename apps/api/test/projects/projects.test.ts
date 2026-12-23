@@ -307,13 +307,41 @@ describe("project members", () => {
 
   it("lists members with their roles", async () => {
     const ctx = testApp();
-    const { project, admin, annotator } = await projectWithTeam(ctx);
+    const { project, superAdmin, admin, annotator } = await projectWithTeam(ctx);
     const res = await request(ctx.app)
       .get(`/api/v1/projects/${project.id}/members`)
       .set("Authorization", admin.auth);
     expect(res.status).toBe(200);
     const ids = (res.body as { members: { user: { id: string } }[] }).members.map((m) => m.user.id);
-    expect(ids).toEqual(expect.arrayContaining([admin.user.id, annotator.user.id]));
+    expect(ids).toEqual(
+      expect.arrayContaining([superAdmin.user.id, admin.user.id, annotator.user.id]),
+    );
+  });
+
+  it("refuses to remove a super admin", async () => {
+    const ctx = testApp();
+    const { project, superAdmin } = await projectWithTeam(ctx);
+    const res = await request(ctx.app)
+      .delete(`/api/v1/projects/${project.id}/members/${superAdmin.user.id}`)
+      .set("Authorization", superAdmin.auth);
+    expect(res.status).toBe(422);
+  });
+
+  it("unassigns the tasks of a removed admin", async () => {
+    const ctx = testApp();
+    const { project, superAdmin, admin } = await projectWithTeam(ctx);
+    const task = await insertTask(
+      ctx.db,
+      { projectId: project.id, createdBy: superAdmin.user.id },
+      { status: "assigned", assigneeId: admin.user.id },
+    );
+
+    const res = await request(ctx.app)
+      .delete(`/api/v1/projects/${project.id}/members/${admin.user.id}`)
+      .set("Authorization", superAdmin.auth);
+
+    expect(res.body).toEqual({ unassignedTasks: 1 });
+    expect(await ctx.services.tasks.get(task.id)).toMatchObject({ assigneeId: null });
   });
 
   it("lets a project admin remove only annotators", async () => {

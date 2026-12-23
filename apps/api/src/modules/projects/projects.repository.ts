@@ -160,19 +160,43 @@ export async function deleteProject(executor: Executor, id: string): Promise<voi
   await executor.delete(projects).where(eq(projects.id, id));
 }
 
-const memberColumns = {
-  user: memberUserColumns,
-  roles: projectMembers.roles,
-  addedAt: projectMembers.addedAt,
-};
+function selectMembers(executor: Executor, projectId: string, only?: SQL) {
+  return executor
+    .select({
+      user: memberUserColumns,
+      roles: projectMembers.roles,
+      addedAt: projectMembers.addedAt,
+      joinedAt: users.createdAt,
+    })
+    .from(users)
+    .leftJoin(
+      projectMembers,
+      and(eq(projectMembers.userId, users.id), eq(projectMembers.projectId, projectId)),
+    )
+    .where(
+      and(
+        or(
+          isNotNull(projectMembers.userId),
+          and(eq(users.role, "super_admin"), eq(users.status, "approved")),
+        ),
+        only,
+      ),
+    )
+    .orderBy(sql`${projectMembers.roles} asc nulls first`, asc(users.name));
+}
+
+type SelectedMember = Awaited<ReturnType<typeof selectMembers>>[number];
+
+function toMember({ user, roles, addedAt, joinedAt }: SelectedMember): MemberRecord {
+  return {
+    user,
+    roles: user.role === "super_admin" ? ["admin"] : (roles ?? []),
+    addedAt: addedAt ?? joinedAt,
+  };
+}
 
 export async function listMembers(executor: Executor, projectId: string): Promise<MemberRecord[]> {
-  return executor
-    .select(memberColumns)
-    .from(projectMembers)
-    .innerJoin(users, eq(users.id, projectMembers.userId))
-    .where(eq(projectMembers.projectId, projectId))
-    .orderBy(asc(projectMembers.roles), asc(users.name));
+  return (await selectMembers(executor, projectId)).map(toMember);
 }
 
 export async function findMember(
@@ -180,12 +204,8 @@ export async function findMember(
   projectId: string,
   userId: string,
 ): Promise<MemberRecord | undefined> {
-  const [member] = await executor
-    .select(memberColumns)
-    .from(projectMembers)
-    .innerJoin(users, eq(users.id, projectMembers.userId))
-    .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
-  return member;
+  const [member] = await selectMembers(executor, projectId, eq(users.id, userId));
+  return member && toMember(member);
 }
 
 export async function insertMember(

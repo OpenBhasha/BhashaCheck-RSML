@@ -131,6 +131,7 @@ function MemberAccess({
   busy: boolean;
   onRoles: (member: Member, roles: MemberRole[]) => void;
 }) {
+  if (member.user.role === "super_admin") return "Super admin";
   if (member.roles.includes("admin")) return MEMBER_ROLE_LABELS.admin;
   const works = WORK_ROLES.some((role) => member.roles.includes(role));
   const viewsAll = member.roles.includes("viewer");
@@ -285,7 +286,10 @@ export default function ProjectMembersPage() {
                 <MemberRow
                   key={member.user.id}
                   member={member}
-                  removable={isSuperAdmin || !member.roles.includes("admin")}
+                  removable={
+                    member.user.role !== "super_admin" &&
+                    (isSuperAdmin || !member.roles.includes("admin"))
+                  }
                   managesAccount={
                     member.user.id !== userId && (isSuperAdmin || !member.roles.includes("admin"))
                   }

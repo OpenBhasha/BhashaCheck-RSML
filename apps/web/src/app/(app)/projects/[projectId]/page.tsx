@@ -270,7 +270,9 @@ function ManagedTaskTable({
   const queryClient = useQueryClient();
   const members = useProjectMembers(project.id);
   const withRole = (role: MemberRole) =>
-    (members.data?.members ?? []).filter((member) => member.roles.includes(role));
+    (members.data?.members ?? []).filter(
+      (member) => member.roles.includes(role) || member.roles.includes("admin"),
+    );
   const annotators = withRole("annotator");
   const reviewers = withRole("reviewer");
   const mutation = useMutation({

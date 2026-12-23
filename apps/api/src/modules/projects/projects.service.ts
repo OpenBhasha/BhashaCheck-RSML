@@ -310,6 +310,9 @@ export function createProjectsService({
       const member = await findMember(db, projectId, userId);
       if (!member) throw new NotFoundError("This person isn't a member of the project");
       assertMayManageMember(actor, member.roles);
+      if (member.user.role === "super_admin") {
+        throw new RuleViolationError("Super admins already have access to every project");
+      }
       return db.transaction(async (tx) => {
         const unassignedTasks = await tasks.releaseMember(projectId, userId, member.roles, tx);
         await taskViewers.removeFromProject(tx, projectId, userId);

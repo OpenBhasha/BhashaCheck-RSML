@@ -178,8 +178,11 @@ export function createWorkflowService({
 
   async function assertMember(projectId: string, userId: string, role: TaskRole): Promise<void> {
     const member = await projects.member(projectId, userId);
-    if (!member?.roles.includes(role) || member.user.status !== "approved") {
-      throw new RuleViolationError(`Only approved ${role}s in this project can be assigned`);
+    const eligible = member?.roles.some((held) => held === role || held === "admin");
+    if (!eligible || member?.user.status !== "approved") {
+      throw new RuleViolationError(
+        `Only approved ${role}s and admins of this project can be assigned`,
+      );
     }
   }
 

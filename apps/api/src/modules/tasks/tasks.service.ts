@@ -389,10 +389,11 @@ export function createTasksService({
 
     releaseMember: async (projectId, userId, roles, executor) => {
       let released = 0;
-      if (roles.includes("annotator")) {
+      const admin = roles.includes("admin");
+      if (admin || roles.includes("annotator")) {
         released += await releaseAnnotator(executor, projectId, userId);
       }
-      if (roles.includes("reviewer")) {
+      if (admin || roles.includes("reviewer")) {
         released += await releaseReviewer(executor, projectId, userId);
       }
       return released;

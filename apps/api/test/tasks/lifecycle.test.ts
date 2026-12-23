@@ -46,7 +46,7 @@ describe("assignment", () => {
     const task = await insertTask(ctx.db, { projectId: project.id, createdBy: superAdmin.user.id });
     const outsider = await signedInAccount(ctx, { role: "annotator" });
 
-    for (const userId of [outsider.user.id, admin.user.id, reviewer.user.id]) {
+    for (const userId of [outsider.user.id, reviewer.user.id]) {
       expect((await act(ctx, admin.auth, task.id, "assign", { userId })).status).toBe(422);
     }
     const assigned = await act(ctx, admin.auth, task.id, "assign", { userId: annotator.user.id });
@@ -75,6 +75,19 @@ describe("assignment", () => {
       status: "assigned",
       reviewer: { id: reviewer.user.id },
     });
+  });
+
+  it("lets the project's admins and super admins annotate and review", async () => {
+    const ctx = testApp();
+    const { admin, superAdmin, task } = await assignedTask(ctx, { reviewerId: null });
+
+    for (const person of [admin, superAdmin]) {
+      const userId = person.user.id;
+      for (const action of ["assign", "assign-reviewer"]) {
+        const res = await act(ctx, admin.auth, task.id, action, { userId });
+        expect(res.status).toBe(200);
+      }
+    }
   });
 
   it("lets only project admins assign people", async () => {
