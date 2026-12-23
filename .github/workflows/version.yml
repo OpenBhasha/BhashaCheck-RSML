@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths: ["apps/**", "packages/**", "scripts/bump-version.sh", ".github/workflows/version.yml"]
+  workflow_dispatch:
 
 concurrency:
   group: version
