@@ -1,5 +1,6 @@
 import {
   apiErrorSchema,
+  BHASHACHECK_VERSION,
   RSML_VERSION,
   taskResponseSchema,
   tasksResponseSchema,
@@ -229,7 +230,7 @@ describe("RSML files", () => {
       "",
       "# BhashaCheck config",
       "[versions]",
-      "bhashacheck = 0.1.0",
+      `bhashacheck = ${BHASHACHECK_VERSION}`,
       `rsml = ${RSML_VERSION}`,
       "",
       "[settings]",

@@ -1,12 +1,12 @@
 #!/bin/sh
-# Raises the patch number of APP_VERSION and tags it. Run by .github/workflows/version.yml.
+# Raises the patch number of BHASHACHECK_VERSION and tags it. Run by .github/workflows/version.yml.
 # A push that edits the version file by hand keeps that number and only tags it.
 #
 #   scripts/bump-version.sh [--no-push] [--report] [<sha the push started from>]
 
 set -eu
 
-FILE="apps/web/src/lib/version.ts"
+FILE="packages/contracts/src/version.ts"
 BRANCH="${GITHUB_REF_NAME:-main}"
 PUSH=1
 REPORT=0
@@ -21,7 +21,7 @@ BEFORE="${1:-}"
 
 # MAJOR.MINOR.PATCH out of a copy of version.ts on stdin ("" if there isn't one).
 version_in() {
-  sed -n 's/^export const APP_VERSION = "\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)";$/\1/p'
+  sed -n 's/^export const BHASHACHECK_VERSION = "\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)";$/\1/p'
 }
 
 die() {
@@ -39,7 +39,7 @@ emit() { # emit <version> <sha>
 
 [ -f "$FILE" ] || die "$FILE not found - run this from the repository root"
 current=$(version_in < "$FILE")
-[ -n "$current" ] || die "no APP_VERSION = \"X.Y.Z\" found in $FILE"
+[ -n "$current" ] || die "no BHASHACHECK_VERSION = \"X.Y.Z\" found in $FILE"
 
 if [ "$REPORT" = 1 ]; then
   emit "$current" "$(git rev-parse HEAD)"
@@ -91,7 +91,7 @@ else
   next="$major.$minor.$patch"
 
   tmp=$(mktemp)
-  sed "s/^export const APP_VERSION = \".*\";\$/export const APP_VERSION = \"$next\";/" "$FILE" > "$tmp"
+  sed "s/^export const BHASHACHECK_VERSION = \".*\";\$/export const BHASHACHECK_VERSION = \"$next\";/" "$FILE" > "$tmp"
   cat "$tmp" > "$FILE" # not mv: keep the file's mode
   rm -f "$tmp"
   [ "$(version_in < "$FILE")" = "$next" ] || die "failed to write v$next into $FILE"

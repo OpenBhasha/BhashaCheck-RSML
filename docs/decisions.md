@@ -10,8 +10,8 @@ Format for new entries:
 ### D-100 — App version
 
 - Date: 2026-12-23 · Status: decided (owner: versioning with a GitHub Action, shown in the app); details proposed
-- Decision: `apps/web/src/lib/version.ts` holds the version, shown in the account menu. Every push to `main` that changes `apps/` or `packages/` raises the patch number, commits it as `chore(release): vX.Y.Z` and tags it. Edit the file yourself to set a minor or major version.
-- Consequences: it starts at 1.0.0. Pull before the next push, because the action adds a commit. That commit also triggers Dokploy, so a push deploys twice. The action runs no tests. RSML files don't carry the app version.
+- Decision: `BHASHACHECK_VERSION` in `packages/contracts/src/version.ts` is the one version, shown beside the logo and in the editor's settings. Every push to `main` that changes `apps/` or `packages/` raises the patch number, commits it as `chore(release): vX.Y.Z` and tags it. Edit the file yourself to set a minor or major version.
+- Consequences: it starts at 1.0.0. Pull before the next push, because the action adds a commit. That commit also triggers Dokploy, so a push deploys twice. The action runs no tests. The same number is written into saved RSML files and returned by `/meta`.
 
 ### D-099 — Root super admin, and granting super admin access
 
