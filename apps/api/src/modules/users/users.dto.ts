@@ -8,6 +8,7 @@ export function toUserDto(user: PublicUser): User {
     email: user.email,
     role: user.role,
     status: user.status,
+    isRoot: user.isRoot,
     approvedAt: user.approvedAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
   };

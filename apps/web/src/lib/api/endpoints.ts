@@ -1,7 +1,6 @@
 import {
   audioAccessResponseSchema,
   type AddMembersRequest,
-  type AssignableRole,
   authResponseSchema,
   accessTokenResponseSchema,
   type ChangePasswordRequest,
@@ -61,6 +60,7 @@ import {
   verifyAllResponseSchema,
   versionResponseSchema,
   versionsResponseSchema,
+  type UserRole,
 } from "@bhashacheck/contracts";
 import type { ApiClient } from "./client";
 
@@ -98,7 +98,7 @@ export const usersApi = {
     api.request("GET", status ? `/users?status=${status}` : "/users", {
       schema: usersResponseSchema,
     }),
-  approve: (api: ApiClient, userId: string, role: AssignableRole) =>
+  approve: (api: ApiClient, userId: string, role: UserRole) =>
     api.request("POST", `/users/${userId}/approve`, { body: { role }, schema: userResponseSchema }),
   reject: (api: ApiClient, userId: string) =>
     api.request("POST", `/users/${userId}/reject`, { schema: userResponseSchema }),
@@ -106,7 +106,7 @@ export const usersApi = {
     api.request("POST", `/users/${userId}/deactivate`, { schema: userResponseSchema }),
   reactivate: (api: ApiClient, userId: string) =>
     api.request("POST", `/users/${userId}/reactivate`, { schema: userResponseSchema }),
-  changeRole: (api: ApiClient, userId: string, role: AssignableRole) =>
+  changeRole: (api: ApiClient, userId: string, role: UserRole) =>
     api.request("PATCH", `/users/${userId}`, { body: { role }, schema: userResponseSchema }),
 };
 

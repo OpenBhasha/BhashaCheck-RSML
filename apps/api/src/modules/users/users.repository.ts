@@ -14,6 +14,7 @@ const publicColumns = {
   email: users.email,
   role: users.role,
   status: users.status,
+  isRoot: users.isRoot,
   approvedBy: users.approvedBy,
   approvedAt: users.approvedAt,
   createdAt: users.createdAt,
@@ -92,4 +93,8 @@ export async function updateUser(
 
 export async function superAdminExists(executor: Executor): Promise<boolean> {
   return (await executor.$count(users, eq(users.role, "super_admin"))) > 0;
+}
+
+export async function rootExists(executor: Executor): Promise<boolean> {
+  return (await executor.$count(users, eq(users.isRoot, true))) > 0;
 }

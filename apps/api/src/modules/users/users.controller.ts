@@ -57,28 +57,28 @@ export function createUserAdminController(users: UsersService): UserAdminControl
     approve: async (req, res) => {
       const { userId } = userIdParamsSchema.parse(req.params);
       const { role } = approveUserRequestSchema.parse(req.body);
-      sendUser(res, await users.approve(userId, role, authUser(req).id));
+      sendUser(res, await users.approve(userId, role, authUser(req)));
     },
 
     reject: async (req, res) => {
       const { userId } = userIdParamsSchema.parse(req.params);
-      sendUser(res, await users.reject(userId));
+      sendUser(res, await users.reject(userId, authUser(req)));
     },
 
     deactivate: async (req, res) => {
       const { userId } = userIdParamsSchema.parse(req.params);
-      sendUser(res, await users.deactivate(userId));
+      sendUser(res, await users.deactivate(userId, authUser(req)));
     },
 
     reactivate: async (req, res) => {
       const { userId } = userIdParamsSchema.parse(req.params);
-      sendUser(res, await users.reactivate(userId));
+      sendUser(res, await users.reactivate(userId, authUser(req)));
     },
 
     update: async (req, res) => {
       const { userId } = userIdParamsSchema.parse(req.params);
       const { role } = updateUserRequestSchema.parse(req.body);
-      sendUser(res, await users.changeRole(userId, role));
+      sendUser(res, await users.changeRole(userId, role, authUser(req)));
     },
   };
 }

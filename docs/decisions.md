@@ -7,6 +7,12 @@ Every decision that shapes the system is recorded here, newest first within each
 Format for new entries:
 
 ```md
+### D-099 — Root super admin, and granting super admin access
+
+- Date: 2026-12-23 · Status: decided
+- Decision: any super admin can make a pending or existing account a super admin. The first super admin is root. Only root can change the role of another super admin or deactivate them; nobody can change root, or their own role or status.
+- Consequences: replaces D-038's "the API can never create or change a super admin". `users.is_root` (migration 0022) holds it; the migration marks the earliest approved super admin, and the seed marks one if none is. User objects gain `isRoot`, and `approve` and `PATCH` accept `super_admin`. A demoted super admin keeps their assigned tasks, so an admin may need to reassign those in projects they aren't a member of.
+
 ### D-098 — Admins can annotate and review
 
 - Date: 2026-12-23 · Status: decided
@@ -647,6 +653,8 @@ Format for new entries:
 - Decision: keep one repository. Each Dokploy app watches only its own folder plus shared files (`apps/api/**` or `apps/web/**`, `packages/**`, lockfile and root configs), so unrelated commits don't redeploy it. Keeping one repo preserves the shared `@bhashacheck/contracts` package.
 
 ### D-038 — The super admin is seeded from environment variables
+
+The last rule about the API is replaced by D-099.
 
 - Date: 2026-11-09 · Status: decided
 - Decision: `SUPER_ADMIN_EMAIL` + `SUPER_ADMIN_PASSWORD` (+ optional `SUPER_ADMIN_NAME`) are read at boot, after migrations. If no account has that email, an approved super admin is created. If one exists without the role, it is promoted. The password is **never overwritten** on later boots, so a password changed in the app survives restarts. The API can never create or change a super admin. Without these variables, the server logs a warning when no super admin exists.

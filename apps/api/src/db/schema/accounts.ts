@@ -30,6 +30,7 @@ export const users = pgTable(
     passwordHash: text().notNull(),
     role: userRole().notNull().default("annotator"),
     status: userStatus().notNull().default("pending"),
+    isRoot: boolean().notNull().default(false),
     approvedBy: uuid().references((): AnyPgColumn => users.id),
     approvedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -41,6 +42,13 @@ export const users = pgTable(
   (t) => [
     uniqueIndex("users_email_lower_unique").on(sql`lower(${t.email})`),
     index("users_status_idx").on(t.status),
+    uniqueIndex("users_single_root")
+      .on(t.isRoot)
+      .where(sql`${t.isRoot}`),
+    check(
+      "users_root_is_active_super_admin",
+      sql`not ${t.isRoot} or (${t.role} = 'super_admin' and ${t.status} = 'approved')`,
+    ),
     check("users_name_length", sql`char_length(${t.name}) between 1 and 200`),
   ],
 );

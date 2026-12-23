@@ -35,6 +35,15 @@ describe("super admin seeding", () => {
       .expect(200);
   });
 
+  it("makes only the first seeded super admin the root", async () => {
+    const ctx = testApp();
+    await ctx.services.users.seedSuperAdmin(SEED);
+    await ctx.services.users.seedSuperAdmin({ ...SEED, email: "second@example.com" });
+
+    const admins = await ctx.services.users.list({ role: "super_admin" });
+    expect(admins.filter((user) => user.isRoot).map((user) => user.email)).toEqual([SEED.email]);
+  });
+
   it("promotes an existing account that uses the seed email", async () => {
     const ctx = testApp();
     const existing = await createAccount(ctx, { email: "boss@example.com", status: "pending" });

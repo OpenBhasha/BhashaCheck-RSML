@@ -1,5 +1,4 @@
 import type {
-  AssignableRole,
   ChangePasswordRequest,
   RegisterRequest,
   UserRole,
@@ -8,7 +7,7 @@ import type {
 import type { SuperAdminSeed } from "../../config/env";
 import type { Db, Executor } from "../../db/client";
 import { isUniqueViolation } from "../../db/errors";
-import { ConflictError, NotFoundError, RuleViolationError } from "../../lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, RuleViolationError } from "../../lib/errors";
 import type { PasswordHasher } from "../../lib/passwords";
 import type { Session, SessionService } from "../auth/auth.sessions";
 import {
@@ -19,6 +18,7 @@ import {
   insertUser,
   listUsers,
   type PublicUser,
+  rootExists,
   superAdminExists,
   updateUser,
   type UserPatch,
@@ -43,11 +43,11 @@ export type UsersService = {
     status?: UserStatus | undefined;
     role?: UserRole | undefined;
   }) => Promise<PublicUser[]>;
-  approve: (userId: string, role: AssignableRole, approvedBy: string) => Promise<PublicUser>;
-  reject: (userId: string) => Promise<PublicUser>;
-  deactivate: (userId: string) => Promise<PublicUser>;
-  reactivate: (userId: string) => Promise<PublicUser>;
-  changeRole: (userId: string, role: AssignableRole) => Promise<PublicUser>;
+  approve: (userId: string, role: UserRole, actor: PublicUser) => Promise<PublicUser>;
+  reject: (userId: string, actor: PublicUser) => Promise<PublicUser>;
+  deactivate: (userId: string, actor: PublicUser) => Promise<PublicUser>;
+  reactivate: (userId: string, actor: PublicUser) => Promise<PublicUser>;
+  changeRole: (userId: string, role: UserRole, actor: PublicUser) => Promise<PublicUser>;
   rename: (userId: string, name: string) => Promise<PublicUser>;
   changePassword: (userId: string, input: ChangePasswordRequest) => Promise<Session>;
   setPassword: (userId: string, passwordHash: string, executor: Executor) => Promise<void>;
@@ -64,11 +64,17 @@ export function createUsersService({
   passwords: PasswordHasher;
   sessions: SessionService;
 }): UsersService {
-  async function managedTarget(executor: Executor, userId: string): Promise<PublicUser> {
+  async function managedTarget(
+    executor: Executor,
+    userId: string,
+    actor: PublicUser,
+  ): Promise<PublicUser> {
     const user = await findUserById(executor, userId);
     if (!user) throw new NotFoundError("User not found");
-    if (user.role === "super_admin") {
-      throw new ConflictError("Super admin accounts are managed through the server environment");
+    if (user.id === actor.id) throw new ConflictError("You can't change your own access");
+    if (user.isRoot) throw new ConflictError("The root super admin can't be changed");
+    if (user.role === "super_admin" && !actor.isRoot) {
+      throw new ForbiddenError("Only the root super admin can change another super admin");
     }
     return user;
   }
@@ -76,14 +82,43 @@ export function createUsersService({
   async function transition(
     executor: Executor,
     userId: string,
+    actor: PublicUser,
     action: StatusAction,
     patch: UserPatch = {},
   ): Promise<PublicUser> {
-    const target = await managedTarget(executor, userId);
+    const target = await managedTarget(executor, userId, actor);
     const rule = STATUS_TRANSITIONS[action];
     const updated = await updateUser(executor, userId, { ...patch, status: rule.to }, rule.from);
     if (!updated) throw new ConflictError(`Cannot ${action} an account that is ${target.status}`);
     return updated;
+  }
+
+  async function ensureSuperAdmin({
+    name,
+    email,
+    password,
+  }: SuperAdminSeed): Promise<{ id: string; outcome: SuperAdminSeedOutcome }> {
+    const existing = (await findCredentialsByEmail(db, email))?.user;
+    if (!existing) {
+      const created = await insertUser(db, {
+        name,
+        email,
+        passwordHash: await passwords.hash(password),
+        role: "super_admin",
+        status: "approved",
+        approvedAt: new Date(),
+      });
+      return { id: created.id, outcome: "created" };
+    }
+    if (existing.role === "super_admin" && existing.status === "approved") {
+      return { id: existing.id, outcome: "unchanged" };
+    }
+    await updateUser(db, existing.id, {
+      role: "super_admin",
+      status: "approved",
+      approvedAt: existing.approvedAt ?? new Date(),
+    });
+    return { id: existing.id, outcome: "promoted" };
   }
 
   return {
@@ -105,22 +140,26 @@ export function createUsersService({
 
     list: (filter) => listUsers(db, filter),
 
-    approve: (userId, role, approvedBy) =>
-      transition(db, userId, "approve", { role, approvedBy, approvedAt: new Date() }),
+    approve: (userId, role, actor) =>
+      transition(db, userId, actor, "approve", {
+        role,
+        approvedBy: actor.id,
+        approvedAt: new Date(),
+      }),
 
-    reject: (userId) => transition(db, userId, "reject"),
+    reject: (userId, actor) => transition(db, userId, actor, "reject"),
 
-    deactivate: (userId) =>
+    deactivate: (userId, actor) =>
       db.transaction(async (tx) => {
-        const user = await transition(tx, userId, "deactivate");
+        const user = await transition(tx, userId, actor, "deactivate");
         await sessions.revokeAllForUser(userId, tx);
         return user;
       }),
 
-    reactivate: (userId) => transition(db, userId, "reactivate"),
+    reactivate: (userId, actor) => transition(db, userId, actor, "reactivate"),
 
-    changeRole: async (userId, role) => {
-      await managedTarget(db, userId);
+    changeRole: async (userId, role, actor) => {
+      await managedTarget(db, userId, actor);
       const updated = await updateUser(db, userId, { role });
       if (!updated) throw new NotFoundError("User not found");
       return updated;
@@ -149,26 +188,10 @@ export function createUsersService({
       await updateUser(executor, userId, { passwordHash });
     },
 
-    seedSuperAdmin: async ({ name, email, password }) => {
-      const existing = (await findCredentialsByEmail(db, email))?.user;
-      if (!existing) {
-        await insertUser(db, {
-          name,
-          email,
-          passwordHash: await passwords.hash(password),
-          role: "super_admin",
-          status: "approved",
-          approvedAt: new Date(),
-        });
-        return "created";
-      }
-      if (existing.role === "super_admin" && existing.status === "approved") return "unchanged";
-      await updateUser(db, existing.id, {
-        role: "super_admin",
-        status: "approved",
-        approvedAt: existing.approvedAt ?? new Date(),
-      });
-      return "promoted";
+    seedSuperAdmin: async (seed) => {
+      const { id, outcome } = await ensureSuperAdmin(seed);
+      if (!(await rootExists(db))) await updateUser(db, id, { isRoot: true });
+      return outcome;
     },
 
     hasSuperAdmin: () => superAdminExists(db),

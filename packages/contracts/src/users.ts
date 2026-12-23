@@ -40,6 +40,7 @@ export const userSchema = z.object({
   email: z.string(),
   role: userRoleSchema,
   status: userStatusSchema,
+  isRoot: z.boolean(),
   approvedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
 });
@@ -59,10 +60,10 @@ export const listUsersQuerySchema = z.object({
   role: userRoleSchema.optional(),
 });
 
-export const approveUserRequestSchema = z.object({ role: assignableRoleSchema });
+export const approveUserRequestSchema = z.object({ role: userRoleSchema });
 export type ApproveUserRequest = z.infer<typeof approveUserRequestSchema>;
 
-export const updateUserRequestSchema = z.object({ role: assignableRoleSchema });
+export const updateUserRequestSchema = z.object({ role: userRoleSchema });
 export type UpdateUserRequest = z.infer<typeof updateUserRequestSchema>;
 
 export const updateMeRequestSchema = z.object({ name: userNameSchema });

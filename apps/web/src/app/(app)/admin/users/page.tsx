@@ -1,6 +1,6 @@
 "use client";
 
-import { ASSIGNABLE_ROLES, type AssignableRole, type User } from "@bhashacheck/contracts";
+import { type User, USER_ROLES, type UserRole } from "@bhashacheck/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AccountActions } from "@/components/accountActions";
@@ -17,11 +17,11 @@ import { useSession } from "@/lib/session";
 type Filter = "pending" | "all";
 
 type UserAction =
-  | { kind: "approve"; role: AssignableRole }
+  | { kind: "approve"; role: UserRole }
   | { kind: "reject" }
   | { kind: "deactivate" }
   | { kind: "reactivate" }
-  | { kind: "changeRole"; role: AssignableRole };
+  | { kind: "changeRole"; role: UserRole };
 
 const ACTION_MESSAGES: Record<UserAction["kind"], (user: User) => string> = {
   approve: (user) => `${user.name} can now sign in.`,
@@ -51,8 +51,8 @@ function RoleSelect({
   onChange,
   disabled,
 }: {
-  value: AssignableRole;
-  onChange: (role: AssignableRole) => void;
+  value: UserRole;
+  onChange: (role: UserRole) => void;
   disabled?: boolean;
 }) {
   return (
@@ -62,11 +62,11 @@ function RoleSelect({
       disabled={disabled}
       aria-label="Role"
       onChange={(event) => {
-        const role = ASSIGNABLE_ROLES.find((candidate) => candidate === event.target.value);
+        const role = USER_ROLES.find((candidate) => candidate === event.target.value);
         if (role) onChange(role);
       }}
     >
-      {ASSIGNABLE_ROLES.map((role) => (
+      {USER_ROLES.map((role) => (
         <option key={role} value={role}>
           {ROLE_LABELS[role]}
         </option>
@@ -75,17 +75,31 @@ function RoleSelect({
   );
 }
 
+function confirmsRole(user: User, role: UserRole): boolean {
+  if (role !== "super_admin") return true;
+  return window.confirm(
+    `Make ${user.name} a super admin? They get full access to every project and account, and only the root super admin can take it back.`,
+  );
+}
+
+function manages(viewer: User, user: User): boolean {
+  if (user.isRoot || user.id === viewer.id) return false;
+  return viewer.isRoot || user.role !== "super_admin";
+}
+
 function UserRow({
   user,
+  viewer,
   busy,
   onAction,
 }: {
   user: User;
+  viewer: User;
   busy: boolean;
   onAction: (user: User, action: UserAction) => void;
 }) {
-  const [approveAs, setApproveAs] = useState<AssignableRole>("annotator");
-  const manageable = user.role !== "super_admin";
+  const [approveAs, setApproveAs] = useState<UserRole>("annotator");
+  const manageable = manages(viewer, user);
 
   return (
     <tr>
@@ -93,7 +107,10 @@ function UserRow({
         <div className="fw-semibold">{user.name}</div>
         <div className="small muted">{user.email}</div>
       </td>
-      <td>{ROLE_LABELS[user.role]}</td>
+      <td>
+        {ROLE_LABELS[user.role]}
+        {user.isRoot ? <span className="small muted"> · root</span> : null}
+      </td>
       <td>
         <span className={`status-badge status-${user.status}`}>{STATUS_LABELS[user.status]}</span>
       </td>
@@ -101,7 +118,8 @@ function UserRow({
       <td>
         {manageable ? (
           <div className="row-actions">
-            {user.status === "approved" || user.status === "pending" ? (
+            {user.role !== "super_admin" &&
+            (user.status === "approved" || user.status === "pending") ? (
               <AccountActions user={user} canView={user.status === "approved"} />
             ) : null}
             {user.status === "pending" || user.status === "rejected" ? (
@@ -111,7 +129,11 @@ function UserRow({
                   type="button"
                   className="btn btn-sm btn-primary"
                   disabled={busy}
-                  onClick={() => onAction(user, { kind: "approve", role: approveAs })}
+                  onClick={() => {
+                    if (confirmsRole(user, approveAs)) {
+                      onAction(user, { kind: "approve", role: approveAs });
+                    }
+                  }}
                 >
                   Approve
                 </button>
@@ -127,12 +149,14 @@ function UserRow({
                 Reject
               </button>
             ) : null}
-            {user.status === "approved" && user.role !== "super_admin" ? (
+            {user.status === "approved" ? (
               <>
                 <RoleSelect
                   value={user.role}
                   disabled={busy}
-                  onChange={(role) => onAction(user, { kind: "changeRole", role })}
+                  onChange={(role) => {
+                    if (confirmsRole(user, role)) onAction(user, { kind: "changeRole", role });
+                  }}
                 />
                 <button
                   type="button"
@@ -161,7 +185,7 @@ function UserRow({
   );
 }
 
-function UsersTable({ filter }: { filter: Filter }) {
+function UsersTable({ filter, viewer }: { filter: Filter; viewer: User }) {
   const api = useApi();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -210,6 +234,7 @@ function UsersTable({ filter }: { filter: Filter }) {
               <UserRow
                 key={user.id}
                 user={user}
+                viewer={viewer}
                 busy={mutation.isPending && mutation.variables.user.id === user.id}
                 onAction={(target, action) => mutation.mutate({ user: target, action })}
               />
@@ -259,7 +284,7 @@ export default function UsersAdminPage() {
           ))}
         </div>
       </div>
-      <UsersTable key={filter} filter={filter} />
+      <UsersTable key={filter} filter={filter} viewer={session.user} />
     </div>
   );
 }

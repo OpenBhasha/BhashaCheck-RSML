@@ -110,7 +110,7 @@ Conventions:
 users              id, name, email (unique on lower(email)), password_hash,
                    role user_role('super_admin'|'admin'|'annotator') default 'annotator',
                    status user_status('pending'|'approved'|'rejected'|'deactivated') default 'pending',
-                   approved_by → users null, approved_at null, created_at, updated_at
+                   is_root boolean default false, approved_by → users null, approved_at null, created_at, updated_at
 
 refresh_tokens     id, user_id → users cascade, family_id, token_hash unique, expires_at,
                    revoked_at null, created_at                       idx(user_id), idx(family_id)
@@ -211,14 +211,16 @@ Limits: JSON 1 MB; audio 500 MB; transcript 10 MB; segment `rsml` 20,000 chars; 
 
 ### User administration (super admin)
 
-| Method | Path                        | Notes                                    |
-| ------ | --------------------------- | ---------------------------------------- |
-| GET    | `/users?status=&role=`      | list                                     |
-| POST   | `/users/:userId/approve`    | `{role: 'admin' \| 'annotator'}` (D-042) |
-| POST   | `/users/:userId/reject`     |                                          |
-| POST   | `/users/:userId/deactivate` | revokes all refresh tokens               |
-| POST   | `/users/:userId/reactivate` |                                          |
-| PATCH  | `/users/:userId`            | `{role}`                                 |
+| Method | Path                        | Notes                                     |
+| ------ | --------------------------- | ----------------------------------------- |
+| GET    | `/users?status=&role=`      | list                                      |
+| POST   | `/users/:userId/approve`    | `{role}`, including `super_admin` (D-099) |
+| POST   | `/users/:userId/reject`     |                                           |
+| POST   | `/users/:userId/deactivate` | revokes all refresh tokens                |
+| POST   | `/users/:userId/reactivate` |                                           |
+| PATCH  | `/users/:userId`            | `{role}` (D-099)                          |
+
+One super admin is **root**: the first one, seeded from the server settings. Any super admin can make someone a super admin. Only root can change or deactivate another super admin, nobody can change root or their own account here, and every user object carries `isRoot` (D-099).
 
 ### Projects and members ✅ implemented (D-052)
 

@@ -132,7 +132,8 @@ describe("access tokens", () => {
   it("stops working as soon as the account is deactivated", async () => {
     const ctx = testApp();
     const { user, accessToken } = await signedInAccount(ctx);
-    await ctx.services.users.deactivate(user.id);
+    const actor = await createAccount(ctx, { role: "super_admin" });
+    await ctx.services.users.deactivate(user.id, actor);
 
     const res = await request(ctx.app)
       .get("/api/v1/auth/me")
@@ -187,7 +188,8 @@ describe("refresh", () => {
   it("refuses to refresh for a deactivated account", async () => {
     const ctx = testApp();
     const { user, cookie } = await signedInAccount(ctx);
-    await ctx.services.users.deactivate(user.id);
+    const actor = await createAccount(ctx, { role: "super_admin" });
+    await ctx.services.users.deactivate(user.id, actor);
 
     const res = await request(ctx.app).post("/api/v1/auth/refresh").set("Cookie", cookie);
     expect([401, 403]).toContain(res.status);

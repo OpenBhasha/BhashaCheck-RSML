@@ -1,11 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { apiErrorSchema, userResponseSchema, usersResponseSchema } from "@bhashacheck/contracts";
+import {
+  apiErrorSchema,
+  authResponseSchema,
+  userResponseSchema,
+  usersResponseSchema,
+} from "@bhashacheck/contracts";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { bearer, createAccount, signedInAccount } from "../helpers/auth";
 import { type TestApp, useTestApp } from "../helpers/testApp";
 
 const testApp = useTestApp();
+
+const ROOT = { name: "Root", email: "root@example.com", password: "seeded super admin pw" };
 
 async function asSuperAdmin(ctx: TestApp) {
   const { accessToken } = await signedInAccount(ctx, { role: "super_admin" });
@@ -108,28 +115,72 @@ describe("user administration", () => {
     expect(userResponseSchema.parse(res.body).user.role).toBe("admin");
   });
 
-  it("never lets the API promote anyone to super admin or change a super admin", async () => {
+  it("lets a super admin grant super admin access, at approval or later", async () => {
     const ctx = testApp();
     const auth = await asSuperAdmin(ctx);
+    const pending = await createAccount(ctx, { status: "pending" });
     const annotator = await createAccount(ctx);
-    const otherSuperAdmin = await createAccount(ctx, { role: "super_admin" });
 
-    const promote = await request(ctx.app)
+    const approved = await request(ctx.app)
+      .post(`/api/v1/users/${pending.id}/approve`)
+      .set("Authorization", auth)
+      .send({ role: "super_admin" });
+    const promoted = await request(ctx.app)
       .patch(`/api/v1/users/${annotator.id}`)
       .set("Authorization", auth)
       .send({ role: "super_admin" });
-    expect(promote.status).toBe(400);
 
-    const demote = await request(ctx.app)
-      .patch(`/api/v1/users/${otherSuperAdmin.id}`)
-      .set("Authorization", auth)
-      .send({ role: "annotator" });
-    expect(demote.status).toBe(409);
+    for (const res of [approved, promoted]) {
+      expect(userResponseSchema.parse(res.body).user).toMatchObject({
+        role: "super_admin",
+        isRoot: false,
+      });
+    }
+  });
 
-    const deactivate = await request(ctx.app)
-      .post(`/api/v1/users/${otherSuperAdmin.id}/deactivate`)
-      .set("Authorization", auth);
-    expect(deactivate.status).toBe(409);
+  it("lets only the root super admin demote or deactivate a super admin", async () => {
+    const ctx = testApp();
+    await ctx.services.users.seedSuperAdmin(ROOT);
+    const root = await request(ctx.app)
+      .post("/api/v1/auth/login")
+      .send({ email: ROOT.email, password: ROOT.password });
+    const rootAuth = bearer(authResponseSchema.parse(root.body).accessToken);
+    const auth = await asSuperAdmin(ctx);
+    const other = await createAccount(ctx, { role: "super_admin" });
+
+    const demote = (as: string) =>
+      request(ctx.app)
+        .patch(`/api/v1/users/${other.id}`)
+        .set("Authorization", as)
+        .send({ role: "admin" });
+    const deactivate = (as: string) =>
+      request(ctx.app).post(`/api/v1/users/${other.id}/deactivate`).set("Authorization", as);
+
+    expect((await demote(auth)).status).toBe(403);
+    expect((await deactivate(auth)).status).toBe(403);
+    expect((await deactivate(rootAuth)).status).toBe(200);
+    expect((await demote(rootAuth)).status).toBe(200);
+  });
+
+  it("never lets anyone change the root super admin or their own access", async () => {
+    const ctx = testApp();
+    await ctx.services.users.seedSuperAdmin(ROOT);
+    const login = await request(ctx.app)
+      .post("/api/v1/auth/login")
+      .send({ email: ROOT.email, password: ROOT.password });
+    const { user: root, accessToken } = authResponseSchema.parse(login.body);
+    const me = await signedInAccount(ctx, { role: "super_admin" });
+
+    for (const [auth, userId] of [
+      [bearer(accessToken), root.id],
+      [bearer(me.accessToken), root.id],
+      [bearer(me.accessToken), me.user.id],
+    ] as const) {
+      const res = await request(ctx.app)
+        .post(`/api/v1/users/${userId}/deactivate`)
+        .set("Authorization", auth);
+      expect(res.status).toBe(409);
+    }
   });
 
   it("returns 404 for an unknown account and 400 for a malformed id", async () => {
