@@ -1,5 +1,5 @@
 import type { MemberUser } from "@bhashacheck/contracts";
-import { and, asc, eq, getTableColumns, inArray, ne, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
 import type { Executor } from "../../db/client";
 import { projectMembers, tasks, taskViewers, users } from "../../db/schema";
 
@@ -31,22 +31,15 @@ export async function listViewerCandidates(
   return executor
     .select(userColumns)
     .from(users)
+    .innerJoin(
+      projectMembers,
+      and(eq(projectMembers.userId, users.id), eq(projectMembers.projectId, projectId)),
+    )
     .where(
       and(
         eq(users.status, "approved"),
         ne(users.role, "super_admin"),
-        notExists(
-          executor
-            .select({ one: sql`1` })
-            .from(projectMembers)
-            .where(
-              and(
-                eq(projectMembers.userId, users.id),
-                eq(projectMembers.projectId, projectId),
-                sql`'admin' = any(${projectMembers.roles})`,
-              ),
-            ),
-        ),
+        sql`not ('admin' = any(${projectMembers.roles}))`,
       ),
     )
     .orderBy(asc(users.name));

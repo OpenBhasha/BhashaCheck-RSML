@@ -33,7 +33,7 @@ export function createSharingService({
     const candidates = await taskViewers.candidates(projectId);
     if (!candidates.some((user) => user.id === userId)) {
       throw new RuleViolationError(
-        "Only approved accounts that don't already see every task can be added",
+        "Only this project's annotators, reviewers and viewers can be added",
       );
     }
   }

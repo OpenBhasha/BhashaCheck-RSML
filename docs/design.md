@@ -47,7 +47,7 @@ Inside a project, an annotator account is a member as either an **annotator** or
 
 **Adding people (D-088).** Several people can be added at once, each with their own access and roles. On a project, a `viewer` member sees every task and changes nothing. On a task, "can edit" makes a person its annotator or reviewer (one of each at a time) and adds them to the project with that role; any number can view.
 
-**View-only sharing (D-087).** Project admins and the super admin can share a single task with any approved account. A viewer opens it read only: audio, transcript, RSML download, insights, versions and edits, without anyone's active time. A viewer who isn't a member sees the project with only the shared tasks (`access: "view"`). Removing a member removes their shares in that project.
+**View-only sharing (D-087).** Project admins and the super admin can share a single task with any of the project's annotators, reviewers or viewers (D-103). A viewer opens it read only: audio, transcript, RSML download, insights, versions and edits, without anyone's active time. A viewer who isn't a member sees the project with only the shared tasks (`access: "view"`). Removing a member removes their shares in that project.
 
 "Own projects" means the admin is a member of that project. Anything a user can't see returns **404**. A visible task they may not change returns 403 (D-052); an account-status block returns 403. Each stage's submit saves an `.rsml` file to storage (D-057), and anyone who can open a task can also download its current transcript (D-068).
 

@@ -7,6 +7,12 @@ Every decision that shapes the system is recorded here, newest first within each
 Format for new entries:
 
 ```md
+### D-103 — Viewers come from the project only
+
+- Date: 2027-01-01 · Status: decided (owner: "only to the people in that project")
+- Decision: a task can be shared for viewing only with the project's annotators, reviewers and viewers. The candidates list and `POST /tasks/:taskId/people` with view access both enforce it. Replaces "any approved account" in D-087.
+- Consequences: earlier shares to people outside the project keep working until an admin removes them. No migration.
+
 ### D-102 — Progress: every member, and annotation or review
 
 - Date: 2026-12-23 · Status: decided

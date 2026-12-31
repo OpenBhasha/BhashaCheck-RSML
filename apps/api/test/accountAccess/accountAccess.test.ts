@@ -7,7 +7,7 @@ import {
 import { eq, sql } from "drizzle-orm";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { passwordResets } from "../../src/db/schema";
+import { passwordResets, taskViewers } from "../../src/db/schema";
 import { bearer, createAccount, refreshCookie, signIn } from "../helpers/auth";
 import { insertMember, insertProject, insertTask } from "../helpers/factories";
 import { projectWithTeam } from "../helpers/scenario";
@@ -98,9 +98,7 @@ describe("password reset links", () => {
       createdBy: superAdmin.user.id,
     });
     const share = (taskId: string, userId: string) =>
-      post(ctx, `/tasks/${taskId}/people`, superAdmin.auth)
-        .send({ people: [{ userId, access: "view" }] })
-        .expect(201);
+      ctx.db.insert(taskViewers).values({ taskId, userId, addedBy: superAdmin.user.id });
 
     await share(mine.id, stranger.id);
     await post(ctx, `/users/${stranger.id}/password-reset`, admin.auth).expect(404);

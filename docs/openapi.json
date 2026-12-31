@@ -7489,7 +7489,7 @@
     "/tasks/{taskId}/viewer-candidates": {
       "get": {
         "tags": ["Sharing"],
-        "summary": "Approved accounts the task can be shared with",
+        "summary": "Project members the task can be shared with",
         "description": "**Who:** Project admin or super admin.",
         "operationId": "getTasksTaskIdViewerCandidates",
         "parameters": [

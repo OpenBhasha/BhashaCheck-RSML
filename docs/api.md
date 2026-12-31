@@ -61,7 +61,7 @@ Download links (`audio.url`, `audio.peaksUrl`, version downloads) are signed and
 
 ## Roles and permissions
 
-An account has one **type** (`super_admin`, `admin`, `annotator`) and one **status** (`pending`, `approved`, `rejected`, `deactivated`). Inside a project, a member has a **member role** (`admin`, `annotator`, `reviewer`, `viewer`). A `viewer` sees every task and changes nothing (D-088). Project and task rights come from the member role, except for super admins, who have every right in every project. One super admin is **root** (`isRoot` on a user): only root can change or deactivate another super admin, and nobody can change root or their own account through `/users` (D-099). Separately, a single task can be shared with any approved account for viewing only (D-087).
+An account has one **type** (`super_admin`, `admin`, `annotator`) and one **status** (`pending`, `approved`, `rejected`, `deactivated`). Inside a project, a member has a **member role** (`admin`, `annotator`, `reviewer`, `viewer`). A `viewer` sees every task and changes nothing (D-088). Project and task rights come from the member role, except for super admins, who have every right in every project. One super admin is **root** (`isRoot` on a user): only root can change or deactivate another super admin, and nobody can change root or their own account through `/users` (D-099). Separately, a single task can be shared for viewing only with the project's annotators, reviewers and viewers (D-087, D-103).
 
 | Status                    | Allowed                                               |
 | ------------------------- | ----------------------------------------------------- |
@@ -197,25 +197,25 @@ Categories: `hesitations`, `isolatedParalinguistics`, `isolatedOther`, `disfluen
 
 A task moves through two stages, `transcription` then `verification`, with status `unassigned`, `assigned`, `in_progress` or `completed`.
 
-| Method | Path                                                     | Who             | Notes                                               |
-| ------ | -------------------------------------------------------- | --------------- | --------------------------------------------------- |
-| GET    | `/projects/{projectId}/tasks?stage=&status=&assigneeId=` | Member          | Others get only their own and shared tasks          |
-| POST   | `/projects/{projectId}/task-uploads`                     | Admin           | Signed upload URL                                   |
-| POST   | `/projects/{projectId}/tasks`                            | Admin           | Create from an upload                               |
-| GET    | `/tasks/{taskId}`                                        | Viewer          | Task, project, audio, speakers, segments, `canEdit` |
-| PATCH  | `/tasks/{taskId}`                                        | Admin           | `{name}`                                            |
-| DELETE | `/tasks/{taskId}`                                        | Admin           | 204                                                 |
-| GET    | `/tasks/{taskId}/audio`                                  | Viewer          | Fresh signed links                                  |
-| POST   | `/tasks/{taskId}/assign`                                 | Admin           | `{userId \| null}`; transcription only              |
-| POST   | `/tasks/{taskId}/assign-reviewer`                        | Admin           | `{userId \| null}`; before completion               |
-| POST   | `/tasks/{taskId}/start`                                  | Worker          | `assigned` → `in_progress`                          |
-| POST   | `/tasks/{taskId}/submit`                                 | Worker          | `{message?}`; next stage, or `completed`            |
-| POST   | `/tasks/{taskId}/send-back`                              | Reviewer, Admin | `{message?}`; back to transcription                 |
-| POST   | `/tasks/{taskId}/reopen`                                 | Admin           | `completed` → verification                          |
-| GET    | `/tasks/{taskId}/viewers`                                | Admin           | `{viewers: [{user, addedAt}]}`                      |
-| GET    | `/tasks/{taskId}/viewer-candidates`                      | Admin           | `{users}` the task can be shared with               |
-| POST   | `/tasks/{taskId}/people`                                 | Admin           | `{people}` → 201 `{task, viewers}`                  |
-| DELETE | `/tasks/{taskId}/viewers/{userId}`                       | Admin           | 204                                                 |
+| Method | Path                                                     | Who             | Notes                                                |
+| ------ | -------------------------------------------------------- | --------------- | ---------------------------------------------------- |
+| GET    | `/projects/{projectId}/tasks?stage=&status=&assigneeId=` | Member          | Others get only their own and shared tasks           |
+| POST   | `/projects/{projectId}/task-uploads`                     | Admin           | Signed upload URL                                    |
+| POST   | `/projects/{projectId}/tasks`                            | Admin           | Create from an upload                                |
+| GET    | `/tasks/{taskId}`                                        | Viewer          | Task, project, audio, speakers, segments, `canEdit`  |
+| PATCH  | `/tasks/{taskId}`                                        | Admin           | `{name}`                                             |
+| DELETE | `/tasks/{taskId}`                                        | Admin           | 204                                                  |
+| GET    | `/tasks/{taskId}/audio`                                  | Viewer          | Fresh signed links                                   |
+| POST   | `/tasks/{taskId}/assign`                                 | Admin           | `{userId \| null}`; transcription only               |
+| POST   | `/tasks/{taskId}/assign-reviewer`                        | Admin           | `{userId \| null}`; before completion                |
+| POST   | `/tasks/{taskId}/start`                                  | Worker          | `assigned` → `in_progress`                           |
+| POST   | `/tasks/{taskId}/submit`                                 | Worker          | `{message?}`; next stage, or `completed`             |
+| POST   | `/tasks/{taskId}/send-back`                              | Reviewer, Admin | `{message?}`; back to transcription                  |
+| POST   | `/tasks/{taskId}/reopen`                                 | Admin           | `completed` → verification                           |
+| GET    | `/tasks/{taskId}/viewers`                                | Admin           | `{viewers: [{user, addedAt}]}`                       |
+| GET    | `/tasks/{taskId}/viewer-candidates`                      | Admin           | `{users}` in the project the task can be shared with |
+| POST   | `/tasks/{taskId}/people`                                 | Admin           | `{people}` → 201 `{task, viewers}`                   |
+| DELETE | `/tasks/{taskId}/viewers/{userId}`                       | Admin           | 204                                                  |
 
 Each task carries `metadata`, the string pairs from the `[metadata]` section of its transcript file. It is set when a task is created with a transcript, and replaced when an admin imports a file that has the section. It can be edited with `PUT /tasks/{taskId}/metadata`. Each task also carries `scores`: the mean, min and max of every numeric value on its segments' metadata lines. `progress` counts its segments (transcribed, verified, flagged) and speakers, and gives speech, verified and active time in milliseconds, plus word counts, average segment and minute WER against the imported text and words Δ.
 
