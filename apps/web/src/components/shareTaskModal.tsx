@@ -103,7 +103,8 @@ export function ShareTaskModal({ task, onClose }: { task: Task; onClose: () => v
         closeMenuOnSelect={false}
         isLoading={candidates.isPending}
         theme={selectTheme}
-        menuPosition="fixed"
+        menuPortalTarget={document.body}
+        styles={{ menuPortal: (base) => ({ ...base, zIndex: 90 }) }}
       />
       <PeopleRows
         people={drafts}
